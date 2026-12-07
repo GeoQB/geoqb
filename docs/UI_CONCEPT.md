@@ -53,10 +53,12 @@ Was daraus folgt und gebaut ist:
   Bibliothek zeigt, in welchen Stapeln sie liegt.
 - **Version und Abweichung.** Jede Änderung an Tags, Größen-Tag oder Zählweise erhöht die
   Version, eine an Name, Beschreibung oder Thema nicht. Bereits gebaute Schichten ändern sich
-  dadurch **nicht** von selbst; Bibliothek, Editor und Stapel-Ansicht markieren sie als
-  "out of date", und sie werden einzeln mit "update" nachgezogen. Unterscheiden sich Tags
-  oder Größen-Tag, wird dabei neu gebaut, sonst nicht. Stillschweigendes Ändern aller Stapel
-  würde Ergebnisse ändern, die jemand schon verwendet hat.
+  dadurch **nicht** von selbst; der Editor sagt das vor dem Speichern einer solchen Änderung.
+  Bibliothek, Editor und Stapel-Ansicht markieren danach jede Schicht, die von der neuen
+  Definition abweicht, als "out of date", und sie wird einzeln mit "update" nachgezogen.
+  Unterscheiden sich Tags oder Größen-Tag, wird dabei neu gebaut, sonst nicht.
+  Stillschweigendes Ändern aller Stapel würde Ergebnisse ändern, die jemand schon verwendet
+  hat.
 - **Lokale Abweichung ist erlaubt.** Eine Schicht darf im Stapel anders eingestellt werden
   als ihre Definition (etwa kürzere Reichweite in einer dichten Innenstadt). Ist die
   Definition seit dem Bau oder dem letzten "update" unverändert, zeigt die Oberfläche dann

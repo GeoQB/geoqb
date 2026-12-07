@@ -29,6 +29,7 @@ import {
   loadsDifferentData,
   newRow,
   rowsFromTags,
+  sameDefinition,
   tagProblems,
   tagsFromRows,
   valueTagProblem,
@@ -259,6 +260,9 @@ function Editor() {
   const tagsValid = Object.keys(rowProblems).length === 0 && !valueTagError
   const valid = tagsValid && Object.keys(scoringErrors).length === 0 && !nameError
   const dirty = saved === null || JSON.stringify(payloadOf(form)) !== JSON.stringify(saved)
+  // Same test as the API's: only a change to these fields raises the version of a library
+  // definition. Name, description and topic do not.
+  const definitionChanged = saved !== null && !sameDefinition(definition, saved)
 
   // A message about the form is out of date as soon as the form changes
   const [messagesFor, setMessagesFor] = useState(form)
@@ -329,7 +333,7 @@ function Editor() {
 
   const applyToUse = (use: LayerAssetUse, state: Exclude<LibraryState, 'current'>) => {
     const question = applyQuestion(state, form.name.trim(), use.layer_name, use.workspace_name)
-    if (!confirm(dirty ? `${question}\n\nYour changes to the definition are saved first.` : question)) {
+    if (!confirm(dirty ? `${question}\n\nYour unsaved changes are saved first.` : question)) {
       return
     }
     const { workspace_id: workspaceId, layer_id: useLayerId } = use
@@ -746,11 +750,11 @@ function Editor() {
                     there too.
                   </p>
                 )}
-                {asset && dirty && asset.uses.length > 0 && (
-                  <p className="text-sm text-amber-200 leading-snug">
-                    Saving does not change the {asset.uses.length === 1 ? 'layer' : `${asset.uses.length} layers`}{' '}
-                    already built from this definition. They are listed below as out of date until
-                    you update them.
+                {asset && definitionChanged && asset.uses.length > 0 && (
+                  <p className="text-sm text-amber-200 leading-snug" data-testid="uses-note">
+                    {asset.uses.length === 1
+                      ? 'Saving does not change the layer already built from this definition. If it differs from the new definition, it is listed below as out of date until you update it.'
+                      : `Saving does not change the ${asset.uses.length} layers already built from this definition. Those that differ from the new definition are listed below as out of date until you update them.`}
                   </p>
                 )}
               </>
