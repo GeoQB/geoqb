@@ -1,5 +1,8 @@
 """Tests for uploaded layers, the two-step floating catchment area and the Huff model."""
 
+import json
+import math
+
 import h3
 import pytest
 from fastapi import status
@@ -352,3 +355,82 @@ def test_huff_reports_demand_out_of_reach(client, auth_headers, base):
     data = response.json()
     assert data["summary"]["demand_without_store_in_reach"] == 1000
     assert data["stores"] == []
+
+
+# ---------------------------------------------------------------------------
+# Numbers JSON does not have
+# ---------------------------------------------------------------------------
+
+
+def post_text(client, auth_headers, url, data):
+    """
+    Post data as JSON text with NaN and Infinity, which json.dumps writes and
+    the API's JSON reader accepts, although JSON has no such numbers.
+    """
+    return client.post(
+        url,
+        headers={**auth_headers, "Content-Type": "application/json"},
+        content=json.dumps(data),
+    )
+
+
+def test_non_finite_numbers_are_refused(client, auth_headers, base):
+    # An infinite value used to be stored, and listing the layers then failed
+    points = [{"lat": A[0], "lon": A[1], "value": math.inf}]
+    response = post_text(
+        client,
+        auth_headers,
+        f"{base}/layers/upload",
+        {"name": "Residents", "features": points},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    # The answer repeats the body, with the number as text
+    assert response.json()["body"]["features"][0]["value"] == "inf"
+    response = client.get(f"{base}/layers", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+    # Large values add up to infinity: refused as well
+    points = [{"lat": A[0], "lon": A[1], "value": 1e308}] * 2
+    response = client.post(
+        f"{base}/layers/upload",
+        headers=auth_headers,
+        json={"name": "Residents", "features": points},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    # NaN fails a range check, and the answer that says so is valid JSON
+    response = post_text(
+        client,
+        auth_headers,
+        "/api/v1/workspaces",
+        {"name": "Erfurt", "center_lat": math.nan, "center_lon": 11.03, "radius_km": 3},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.json()["body"]["center_lat"] == "nan"
+
+    layers, center = stores_around_demand(client, auth_headers, base, 1)
+    for attractiveness in (math.inf, 1e300):
+        candidate = {
+            "lat": center[0],
+            "lon": center[1],
+            "attractiveness": attractiveness,
+        }
+        response = post_text(
+            client,
+            auth_headers,
+            f"{base}/query/huff",
+            {**layers, "alpha": 2, "candidate": candidate},
+        )
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    response = post_text(
+        client,
+        auth_headers,
+        f"{base}/query/score",
+        {
+            "locations": [{"lat": center[0], "lon": center[1]}],
+            "weights": {layers["store_layer_id"]: math.nan},
+        },
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY

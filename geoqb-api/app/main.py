@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
+import math
 import time
 
 from app.config import get_settings
@@ -48,6 +49,11 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 
+def _finite_or_text(value: float):
+    """NaN and Infinity, which JSON lacks, as text: "nan", "inf", "-inf"."""
+    return value if math.isfinite(value) else str(value)
+
+
 # Exception handlers
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -55,10 +61,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         # Custom validators put the raised exception into the error context,
-        # which the plain JSON encoder cannot serialize.
+        # which the plain JSON encoder cannot serialize. Python's JSON reader
+        # accepts NaN and Infinity, so the body and the errors can hold them.
         content=jsonable_encoder(
             {"detail": exc.errors(), "body": exc.body},
-            custom_encoder={Exception: str},
+            custom_encoder={Exception: str, float: _finite_or_text},
         ),
     )
 

@@ -2,7 +2,14 @@
 
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, EmailStr, Field, model_validator, validator
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field,
+    FiniteFloat,
+    model_validator,
+    validator,
+)
 
 # ============================================================================
 # Authentication Schemas
@@ -408,6 +415,10 @@ class APIKeyCreated(APIKeyResponse):
 # ============================================================================
 
 
+# Largest value of an uploaded point and largest attractiveness of a Huff candidate
+MAX_VALUE = 1e9
+
+
 class Location(BaseModel):
     """A point, optionally with a label to recognize it in the answer."""
 
@@ -432,8 +443,9 @@ class ScoreRequest(BaseModel):
     reach_m: float = Field(default=1000, gt=0, le=10000)
     # Name of a profile of this workspace whose weights to use
     profile: Optional[str] = None
-    # Signed weights for this request only: {layer_id: weight}
-    weights: Optional[Dict[str, float]] = None
+    # Signed weights for this request only: {layer_id: weight}. Not limited, but
+    # finite: Python's JSON reader accepts NaN and Infinity.
+    weights: Optional[Dict[str, FiniteFloat]] = None
 
 
 class UploadFeature(BaseModel):
@@ -441,7 +453,8 @@ class UploadFeature(BaseModel):
 
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
-    value: float = Field(default=1.0, ge=0)
+    # Bounded, so that the sum of up to 50 000 values stays a finite number
+    value: FiniteFloat = Field(default=1.0, ge=0, le=MAX_VALUE)
     name: Optional[str] = Field(None, max_length=255)
 
 
@@ -475,7 +488,8 @@ class HuffCandidate(BaseModel):
 
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
-    attractiveness: float = Field(default=1.0, gt=0)
+    # Bounded, so that attractiveness ** alpha stays a finite number
+    attractiveness: FiniteFloat = Field(default=1.0, gt=0, le=MAX_VALUE)
     label: Optional[str] = Field(None, max_length=255)
 
 
