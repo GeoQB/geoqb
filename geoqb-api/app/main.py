@@ -13,7 +13,7 @@ import time
 
 from app.config import get_settings
 from app.database import init_db
-from app.api.v1 import api_keys, auth, catalog, layers, query, workspaces
+from app.api.v1 import api_keys, auth, catalog, layer_assets, layers, query, workspaces
 
 settings = get_settings()
 
@@ -110,6 +110,7 @@ app.include_router(layers.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
 app.include_router(query.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
 app.include_router(api_keys.router, prefix=settings.API_V1_PREFIX)
 app.include_router(catalog.router, prefix=settings.API_V1_PREFIX)
+app.include_router(layer_assets.router, prefix=settings.API_V1_PREFIX)
 
 
 if __name__ == "__main__":

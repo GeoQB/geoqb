@@ -13,6 +13,7 @@ import {
   X,
   User,
   CreditCard,
+  Library,
 } from 'lucide-react'
 import { useAuthStore } from '@/lib/store'
 import { authApi } from '@/lib/api'
@@ -52,7 +53,8 @@ export default function DashboardLayout({
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Workspaces', href: '/dashboard/workspaces', icon: Layers },
+    { name: 'Stacks', href: '/dashboard/workspaces', icon: Layers },
+    { name: 'Layer library', href: '/dashboard/layers', icon: Library },
     { name: 'Settings', href: '/dashboard/settings', icon: Settings },
     { name: 'Billing', href: '/dashboard/billing', icon: CreditCard },
   ]
@@ -81,7 +83,8 @@ export default function DashboardLayout({
           {/* Navigation */}
           <nav className="flex-1 px-4 py-6 space-y-1">
             {navigation.map((item) => {
-              const isActive = pathname === item.href
+              const isActive =
+                item.href === '/dashboard' ? pathname === item.href : pathname.startsWith(item.href)
               const Icon = item.icon
               return (
                 <Link
@@ -155,7 +158,8 @@ export default function DashboardLayout({
             {/* Navigation */}
             <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
               {navigation.map((item) => {
-                const isActive = pathname === item.href
+                const isActive =
+                item.href === '/dashboard' ? pathname === item.href : pathname.startsWith(item.href)
                 const Icon = item.icon
                 return (
                   <Link

@@ -12,7 +12,7 @@ from sqlalchemy import (
     Text,
     Enum as SQLEnum,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 import enum
 
 from app.database import Base
@@ -251,3 +251,62 @@ class APIKey(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=True)
+
+
+class LayerAsset(Base):
+    """
+    A reusable layer definition in a user's library.
+
+    An asset says what a layer loads and how it counts, without an area. Adding
+    it to a workspace creates a Layer that is built for that workspace's area.
+    """
+
+    __tablename__ = "layer_assets"
+
+    id = Column(String(36), primary_key=True, index=True)
+    user_id = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+
+    name = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    topic = Column(String(64), nullable=True)
+
+    tags = Column(JSON, nullable=False)
+    polarity = Column(String(16), default="positive", nullable=False)
+    weight = Column(Float, default=1.0, nullable=False)
+    reach_m = Column(Float, nullable=True)
+    max_count = Column(Integer, default=3, nullable=False)
+    value_tag = Column(String(64), nullable=True)
+
+    # Catalog entry the definition started from, if any
+    catalog_id = Column(String(64), nullable=True)
+    # Counts changes to the definition, so layers built from an older one show
+    version = Column(Integer, default=1, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+
+    uses = relationship(
+        "LayerAssetUse", back_populates="asset", cascade="all, delete-orphan"
+    )
+
+
+class LayerAssetUse(Base):
+    """Which layer of a workspace was made from which version of an asset."""
+
+    __tablename__ = "layer_asset_uses"
+
+    # A separate table instead of columns on "layers": tables are created on
+    # startup but never altered, so this works with existing databases.
+    layer_id = Column(String(36), ForeignKey("layers.id"), primary_key=True)
+    asset_id = Column(
+        String(36), ForeignKey("layer_assets.id"), nullable=False, index=True
+    )
+    asset_version = Column(Integer, nullable=False)
+
+    asset = relationship("LayerAsset", back_populates="uses")
+    layer = relationship(
+        "Layer",
+        backref=backref("asset_use", uselist=False, cascade="all, delete-orphan"),
+    )

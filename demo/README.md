@@ -49,6 +49,16 @@ vorher `demo/start.sh stop` aufrufen.
 Neu anfangen: API beenden und `demo/.data/` löschen. Der nächste Start legt ein neues
 Demo-Konto mit neuem Key an.
 
+## Weboberfläche
+
+```bash
+cd geoqb-web && npm install && npm run dev
+```
+
+Danach unter `http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt.
+Stapel, Schichtbibliothek und Schicht-Editor sind in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md)
+beschrieben. Voraussetzung ist Node.js 18 oder neuer.
+
 ## Demos
 
 | Demo | Inhalt |

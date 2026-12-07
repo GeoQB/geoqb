@@ -1,448 +1,381 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  Plus,
-  Trash2,
-  RefreshCw,
+  BarChart3,
+  BookMarked,
+  Loader2,
   MapPin,
-  Clock,
-  AlertCircle,
-  CheckCircle2,
-  Loader2
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react'
-import Link from 'next/link'
-import { workspaceApi, layerApi, Layer, LayerCreateData } from '@/lib/api'
+import {
+  Layer,
+  LayerAsset,
+  LayerStats,
+  assetApi,
+  errorMessage,
+  layerApi,
+  statsApi,
+  workspaceApi,
+} from '@/lib/api'
+import { isBuilding, needsRebuild } from '@/components/layers/BuildStatus'
+import {
+  Card,
+  Notice,
+  ScoringSummary,
+  StatusBadge,
+  TagSummary,
+  buttonPrimary,
+  buttonQuiet,
+  buttonSecondary,
+  formatCount,
+  formatPercent,
+} from '@/components/layers/ui'
 
-export default function WorkspaceDetailPage({ params }: { params: { id: string } }) {
-  const router = useRouter()
+const MapView = dynamic(() => import('@/components/MapView'), { ssr: false })
+
+export default function StackPage({ params }: { params: { id: string } }) {
   const queryClient = useQueryClient()
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [newLayer, setNewLayer] = useState<LayerCreateData>({
-    name: '',
-    layer_type: 'amenity',
-    tags: { amenity: 'hospital' },
-    bbox: [52.4, 13.2, 52.6, 13.5],
-    resolution: 9
-  })
+  const [error, setError] = useState<string | null>(null)
+  const [statsRequested, setStatsRequested] = useState(false)
 
-  const { data: workspace, isLoading: workspaceLoading } = useQuery({
+  const { data: stack, isLoading, error: stackError } = useQuery({
     queryKey: ['workspace', params.id],
     queryFn: () => workspaceApi.get(params.id),
   })
-
   const { data: layers, isLoading: layersLoading } = useQuery({
     queryKey: ['layers', params.id],
     queryFn: () => layerApi.list(params.id),
+    refetchInterval: (query) => (query.state.data?.some(isBuilding) ? 2000 : false),
+    staleTime: 0,
+  })
+  const { data: assets } = useQuery({ queryKey: ['assets'], queryFn: assetApi.list })
+  // Statistics count as a query against the quota, so they load on request
+  const {
+    data: stats,
+    isFetching: statsLoading,
+    refetch: loadStats,
+  } = useQuery({
+    queryKey: ['stack-stats', params.id],
+    queryFn: () => statsApi.get(params.id),
+    enabled: statsRequested,
+    staleTime: Infinity,
   })
 
-  const createMutation = useMutation({
-    mutationFn: (data: any) => layerApi.create(params.id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['layers', params.id] })
-      queryClient.invalidateQueries({ queryKey: ['workspace', params.id] })
-      setShowCreateModal(false)
-      setNewLayer({
-        name: '',
-        layer_type: 'amenity',
-        tags: { amenity: 'hospital' },
-        bbox: [52.4, 13.2, 52.6, 13.5],
-        resolution: 9
-      })
-    },
-  })
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['layers', params.id] })
+    queryClient.invalidateQueries({ queryKey: ['workspace', params.id] })
+    queryClient.invalidateQueries({ queryKey: ['assets'] })
+  }
+  const onError = (e: unknown) => setError(errorMessage(e))
 
-  const deleteMutation = useMutation({
+  const remove = useMutation({
     mutationFn: (layerId: string) => layerApi.delete(params.id, layerId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['layers', params.id] })
-      queryClient.invalidateQueries({ queryKey: ['workspace', params.id] })
-    },
+    onSuccess: refresh,
+    onError,
   })
-
-  const reingestMutation = useMutation({
+  const rebuild = useMutation({
     mutationFn: (layerId: string) => layerApi.reingest(params.id, layerId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['layers', params.id] })
-    },
+    onSuccess: refresh,
+    onError,
+  })
+  const update = useMutation({
+    mutationFn: ({ asset, layerId }: { asset: LayerAsset; layerId: string }) =>
+      assetApi.applyToLayer(asset.id, params.id, layerId),
+    onSuccess: refresh,
+    onError,
+  })
+  const keep = useMutation({
+    mutationFn: (layerId: string) => assetApi.fromLayer(params.id, layerId),
+    onSuccess: refresh,
+    onError,
   })
 
-  const handleCreateLayer = (e: React.FormEvent) => {
-    e.preventDefault()
-    createMutation.mutate(newLayer)
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed': return 'text-green-400 bg-green-500/10'
-      case 'processing': return 'text-blue-400 bg-blue-500/10'
-      case 'failed': return 'text-red-400 bg-red-500/10'
-      default: return 'text-gray-400 bg-gray-500/10'
-    }
-  }
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'completed': return <CheckCircle2 className="w-4 h-4" />
-      case 'processing': return <Loader2 className="w-4 h-4 animate-spin" />
-      case 'failed': return <AlertCircle className="w-4 h-4" />
-      default: return <Clock className="w-4 h-4" />
-    }
-  }
-
-  if (workspaceLoading) {
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex justify-center py-24">
         <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
       </div>
     )
   }
+  if (stackError || !stack) {
+    return <Notice tone="error">{errorMessage(stackError)}</Notice>
+  }
+
+  const hasArea = stack.center_lat != null && stack.center_lon != null && stack.radius_km != null
+  const area = hasArea
+    ? { lat: stack.center_lat as number, lon: stack.center_lon as number, radiusKm: stack.radius_km as number }
+    : null
+  const building = layers?.filter(isBuilding).length ?? 0
+  const failed = layers?.filter((l) => l.status === 'failed').length ?? 0
+  const assetOf = (layerId: string) =>
+    assets?.find((a) => a.uses.some((use) => use.layer_id === layerId)) ?? null
+  const addHref = `/dashboard/layers?stack=${stack.id}`
 
   return (
     <div className="max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-8">
-        <Link
-          href="/dashboard/workspaces"
-          className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-4 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Workspaces
-        </Link>
+      <Link
+        href="/dashboard/workspaces"
+        className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-3"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        All stacks
+      </Link>
 
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">{workspace?.name}</h1>
-            {workspace?.description && (
-              <p className="text-gray-400">{workspace.description}</p>
-            )}
-            <p className="text-sm text-gray-500 mt-2">
-              TigerGraph: {workspace?.tigergraph_graphname}
-            </p>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-5 mb-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="text-3xl font-bold text-white break-words min-w-0">{stack.name}</h1>
+            <Link href={addHref} className={buttonPrimary}>
+              <Plus className="w-4 h-4" />
+              Add layer
+            </Link>
           </div>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            Add Layer
-          </button>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-1">Total Layers</p>
-          <p className="text-3xl font-bold text-white">{layers?.length || 0}</p>
-        </div>
-        <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-1">Total Features</p>
-          <p className="text-3xl font-bold text-white">
-            {layers?.reduce((sum, l) => sum + l.feature_count, 0) || 0}
+          {stack.description && <p className="text-gray-400 mt-2">{stack.description}</p>}
+          <p className="text-sm text-gray-400 mt-2">
+            {hasArea
+              ? `Area: ${stack.radius_km} km around ${stack.center_lat?.toFixed(4)}, ${stack.center_lon?.toFixed(4)}`
+              : 'No area: each layer has its own bounding box'}
+            {stack.resolution != null && ` · grid: H3 resolution ${stack.resolution}`}
           </p>
+
+          <div className="grid grid-cols-3 gap-3 mt-5">
+            <Card className="px-4 py-3">
+              <p className="text-2xl font-bold text-white tabular-nums">{layers?.length ?? 0}</p>
+              <p className="text-xs text-gray-400">layers</p>
+            </Card>
+            <Card className="px-4 py-3">
+              <p className="text-2xl font-bold text-white tabular-nums">
+                {formatCount(layers?.reduce((sum, l) => sum + l.feature_count, 0) ?? 0)}
+              </p>
+              <p className="text-xs text-gray-400">features</p>
+            </Card>
+            <Card className="px-4 py-3">
+              <p className="text-2xl font-bold text-white tabular-nums">
+                {building > 0 ? building : failed}
+              </p>
+              <p className="text-xs text-gray-400">{building > 0 ? 'building' : 'failed builds'}</p>
+            </Card>
+          </div>
         </div>
-        <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-1">Processing</p>
-          <p className="text-3xl font-bold text-white">
-            {layers?.filter(l => l.status === 'processing').length || 0}
-          </p>
-        </div>
+        {area && <MapView area={area} className="h-52" />}
       </div>
 
-      {/* Layers List */}
-      <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-        <h2 className="text-xl font-bold text-white mb-6">Layers</h2>
-
-        {layersLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
-          </div>
-        ) : layers && layers.length > 0 ? (
-          <div className="space-y-4">
-            {layers.map((layer) => (
-              <LayerCard
-                key={layer.id}
-                layer={layer}
-                onDelete={() => {
-                  if (confirm('Are you sure you want to delete this layer?')) {
-                    deleteMutation.mutate(layer.id)
-                  }
-                }}
-                onReingest={() => {
-                  if (confirm('Re-ingest this layer? This will fetch fresh data from OSM.')) {
-                    reingestMutation.mutate(layer.id)
-                  }
-                }}
-                getStatusColor={getStatusColor}
-                getStatusIcon={getStatusIcon}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-16">
-            <MapPin className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-400 mb-2">No layers yet</h3>
-            <p className="text-gray-500 mb-6">
-              Add your first spatial layer to start analyzing data
-            </p>
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
-            >
-              <Plus className="w-5 h-5" />
-              Add Layer
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Create Layer Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="bg-gray-800 border border-gray-700 rounded-xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-white mb-6">Add New Layer</h2>
-
-            <form onSubmit={handleCreateLayer} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Layer Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newLayer.name}
-                  onChange={(e) => setNewLayer({ ...newLayer, name: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., Berlin Hospitals"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Layer Type
-                </label>
-                <select
-                  value={newLayer.layer_type}
-                  onChange={(e) => setNewLayer({ ...newLayer, layer_type: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="amenity">Amenity</option>
-                  <option value="building">Building</option>
-                  <option value="highway">Highway</option>
-                  <option value="landuse">Land Use</option>
-                  <option value="natural">Natural</option>
-                  <option value="shop">Shop</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  OSM Tag Value
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={Object.values(newLayer.tags)[0] as string}
-                  onChange={(e) => setNewLayer({
-                    ...newLayer,
-                    tags: { [newLayer.layer_type]: e.target.value }
-                  })}
-                  className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g., hospital, school, restaurant"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Bounding Box (min lat, min lon)
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={newLayer.bbox[0]}
-                      onChange={(e) => setNewLayer({
-                        ...newLayer,
-                        bbox: [parseFloat(e.target.value), newLayer.bbox[1], newLayer.bbox[2], newLayer.bbox[3]]
-                      })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Lat"
-                    />
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={newLayer.bbox[1]}
-                      onChange={(e) => setNewLayer({
-                        ...newLayer,
-                        bbox: [newLayer.bbox[0], parseFloat(e.target.value), newLayer.bbox[2], newLayer.bbox[3]]
-                      })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Lon"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Bounding Box (max lat, max lon)
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={newLayer.bbox[2]}
-                      onChange={(e) => setNewLayer({
-                        ...newLayer,
-                        bbox: [newLayer.bbox[0], newLayer.bbox[1], parseFloat(e.target.value), newLayer.bbox[3]]
-                      })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Lat"
-                    />
-                    <input
-                      type="number"
-                      step="0.001"
-                      required
-                      value={newLayer.bbox[3]}
-                      onChange={(e) => setNewLayer({
-                        ...newLayer,
-                        bbox: [newLayer.bbox[0], newLayer.bbox[1], newLayer.bbox[2], parseFloat(e.target.value)]
-                      })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Lon"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  H3 Resolution (6-15)
-                </label>
-                <input
-                  type="number"
-                  min="6"
-                  max="15"
-                  required
-                  value={newLayer.resolution}
-                  onChange={(e) => setNewLayer({ ...newLayer, resolution: parseInt(e.target.value) })}
-                  className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Higher resolution = more detail, but more data. Recommended: 9
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="flex-1 px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  className="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded-lg transition font-medium"
-                >
-                  {createMutation.isPending ? 'Creating...' : 'Create Layer'}
-                </button>
-              </div>
-            </form>
-          </div>
+      {error && (
+        <div className="mb-4">
+          <Notice tone="error">{error}</Notice>
         </div>
       )}
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-lg font-semibold text-white">Layers</h2>
+          {layers && layers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => (statsRequested ? loadStats() : setStatsRequested(true))}
+              disabled={statsLoading}
+              title="Feature counts, cells and coverage per layer. Counts as one query."
+              className={buttonSecondary}
+            >
+              {statsLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <BarChart3 className="w-4 h-4" />
+              )}
+              {stats ? 'Refresh statistics' : 'Show statistics'}
+            </button>
+          )}
+        </div>
+
+        {layersLoading ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="w-6 h-6 text-blue-500 animate-spin" />
+          </div>
+        ) : layers && layers.length > 0 ? (
+          <ul className="space-y-3">
+            {layers.map((layer) => (
+              <LayerRow
+                key={layer.id}
+                layer={layer}
+                asset={assetOf(layer.id)}
+                assetsLoaded={assets !== undefined}
+                stats={stats?.layers.find((s) => s.layer_id === layer.id)}
+                busy={remove.isPending || rebuild.isPending || update.isPending || keep.isPending}
+                onRebuild={() => rebuild.mutate(layer.id)}
+                onDelete={() => {
+                  if (confirm(`Delete the layer “${layer.name}” and its data from this stack?`)) {
+                    remove.mutate(layer.id)
+                  }
+                }}
+                onUpdate={(asset) => update.mutate({ asset, layerId: layer.id })}
+                onKeep={() => keep.mutate(layer.id)}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className="text-center py-12">
+            <MapPin className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+            <h3 className="text-base font-semibold text-gray-300 mb-1">No layers yet</h3>
+            <p className="text-sm text-gray-400 mb-5">
+              Pick layers from the library or define your own to give this area its context.
+            </p>
+            <Link href={addHref} className={buttonPrimary}>
+              <Plus className="w-4 h-4" />
+              Add layer
+            </Link>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }
 
-function LayerCard({
+function LayerRow({
   layer,
+  asset,
+  assetsLoaded,
+  stats,
+  busy,
+  onRebuild,
   onDelete,
-  onReingest,
-  getStatusColor,
-  getStatusIcon
+  onUpdate,
+  onKeep,
 }: {
   layer: Layer
+  asset: LayerAsset | null
+  assetsLoaded: boolean
+  stats?: LayerStats
+  busy: boolean
+  onRebuild: () => void
   onDelete: () => void
-  onReingest: () => void
-  getStatusColor: (status: string) => string
-  getStatusIcon: (status: string) => React.ReactNode
+  onUpdate: (asset: LayerAsset) => void
+  onKeep: () => void
 }) {
+  const editHref = `/dashboard/layers/edit?workspace=${layer.workspace_id}&layer=${layer.id}`
+  const use = asset?.uses.find((u) => u.layer_id === layer.id)
+  const upload = layer.layer_type === 'upload'
+
   return (
-    <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 hover:border-blue-500/50 transition">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <h3 className="text-lg font-semibold text-white mb-1">{layer.name}</h3>
-          <p className="text-sm text-gray-400">
-            {layer.layer_type}: {JSON.stringify(layer.tags)}
-          </p>
+    <li className="rounded-lg bg-gray-900/60 border border-gray-700 p-4" data-layer={layer.name}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={editHref}
+              className="text-base font-semibold text-white hover:text-blue-300 break-words min-w-0"
+            >
+              {layer.name}
+            </Link>
+            <StatusBadge status={layer.status} />
+            {needsRebuild(layer) && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium text-amber-200 bg-amber-500/15">
+                definition changed, data is old
+              </span>
+            )}
+          </div>
+          <div className="mt-2">
+            <TagSummary tags={layer.tags} />
+          </div>
+          <div className="mt-2">
+            <ScoringSummary definition={layer} />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {layer.status !== 'processing' && (
+
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <Link href={editHref} className={buttonQuiet} title="Edit this layer">
+            <Pencil className="w-4 h-4" />
+            Edit
+          </Link>
+          {!upload && !isBuilding(layer) && (
             <button
-              onClick={onReingest}
-              className="p-2 text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition"
-              title="Re-ingest data"
+              type="button"
+              onClick={onRebuild}
+              disabled={busy}
+              title="Load the data again from OpenStreetMap"
+              className={buttonQuiet}
             >
               <RefreshCw className="w-4 h-4" />
+              Rebuild
             </button>
           )}
           <button
+            type="button"
             onClick={onDelete}
-            className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
-            title="Delete layer"
+            disabled={busy}
+            aria-label={`Delete ${layer.name}`}
+            title="Delete this layer"
+            className={`${buttonQuiet} hover:text-red-300`}
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Status</p>
-          <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(layer.status)}`}>
-            {getStatusIcon(layer.status)}
-            <span className="capitalize">{layer.status}</span>
-          </div>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Features</p>
-          <p className="text-sm font-semibold text-white">{layer.feature_count.toLocaleString()}</p>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Resolution</p>
-          <p className="text-sm font-semibold text-white">H3-{layer.resolution}</p>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Created</p>
-          <p className="text-sm font-semibold text-white">
-            {new Date(layer.created_at).toLocaleDateString()}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 pt-3 border-t border-gray-800 text-xs text-gray-400">
+        <span className="text-gray-200 tabular-nums">{formatCount(layer.feature_count)} features</span>
+        {stats && (
+          <span className="tabular-nums">
+            in {formatCount(stats.cells_with_features)} of {formatCount(stats.cells_in_area)} cells ·
+            coverage {formatPercent(stats.coverage)}
+          </span>
+        )}
+        {stats && stats.top_values.length > 0 && (
+          <span className="font-mono truncate max-w-full">
+            {stats.top_values
+              .slice(0, 3)
+              .map((v) => `${v.tag} ${formatCount(v.count)}`)
+              .join(' · ')}
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-2">
+          {asset && use ? (
+            <>
+              <Link href={`/dashboard/layers/edit?asset=${asset.id}`} className="hover:text-white">
+                <BookMarked className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
+                {asset.name}
+              </Link>
+              {!use.is_current && (
+                <button
+                  type="button"
+                  onClick={() => onUpdate(asset)}
+                  disabled={busy}
+                  title="The library definition differs from this layer. Updating applies it; if the tags differ, the layer is rebuilt."
+                  className="font-medium text-amber-200 underline hover:text-white"
+                >
+                  differs from library · update
+                </button>
+              )}
+            </>
+          ) : (
+            assetsLoaded &&
+            !upload && (
+              <button
+                type="button"
+                onClick={onKeep}
+                disabled={busy}
+                title="Keep this definition in the layer library, to reuse it in other stacks"
+                className="hover:text-white underline"
+              >
+                not in library · keep
+              </button>
+            )
+          )}
+        </span>
       </div>
 
-      {layer.error_message && (
-        <div className="mt-4 p-3 bg-red-500/10 border border-red-500/50 rounded-lg">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-300">{layer.error_message}</p>
-          </div>
+      {layer.status === 'failed' && layer.error_message && (
+        <div className="mt-3">
+          <Notice tone="error">{layer.error_message}</Notice>
         </div>
       )}
-
-      <div className="mt-4 pt-4 border-t border-gray-700">
-        <p className="text-xs text-gray-500">
-          Bbox: [{layer.bbox.map(n => n.toFixed(3)).join(', ')}]
-        </p>
-      </div>
-    </div>
+    </li>
   )
 }
