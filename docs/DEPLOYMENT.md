@@ -42,7 +42,13 @@ Known problems *(not run)*:
   set only because the settings class requires some of them.
 - The API container mounts `./pyGeoQB`, which the API does not use.
 - The `version: '3.8'` line is obsolete for current Docker Compose.
-- `DEBUG: "True"` is set, so `/docs` works here, unlike in the demo.
+- `DEBUG: "True"` is set, so `/docs` works here, unlike in the demo, and the API logs every SQL
+  statement.
+- The PostgreSQL password is written in the file, and Redis has no password. Since December
+  2026 all four ports (PostgreSQL 5432, Redis 6379, API 8000, dashboard 3000) are published on
+  `127.0.0.1` only, as `docker compose config` shows; before, they were open on every network
+  interface of the host. To use the setup from another machine, change the bindings and set
+  real passwords first.
 
 Of all the drafts, this one is the most likely to work, because the API and the dashboard
 need nothing beyond a database and environment variables.
