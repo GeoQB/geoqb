@@ -147,8 +147,9 @@ pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'
 
 Sonst teilen sich alte und neue API die Datenbank, und die alte überschreibt später den Status
 der Schichten, die sie noch gebaut hat. Sofort beenden lässt sie sich mit
-`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; ihre Schichten bleiben dann
-`processing`, bis man sie mit `reingest` neu aufbaut.
+`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; die Schichten, die sie gerade
+baute oder noch bauen wollte, bleiben dann `processing` oder `pending`, bis man sie mit
+`reingest` neu aufbaut.
 
 Neu anfangen: API beenden und `demo/.data/` löschen. Der nächste Start legt ein neues
 Demo-Konto mit neuem Key an und schreibt ihn in `.mcp.json`. Einen laufenden Agenten danach neu

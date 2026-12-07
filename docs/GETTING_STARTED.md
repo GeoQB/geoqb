@@ -440,8 +440,8 @@ pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'
 
 Otherwise the new API shares the database with the old one, and the old one later overwrites
 the status of the layers it was building. To end it at once, run
-`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; the layers it was building then
-stay `processing` until you rebuild them with `reingest`.
+`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; the layers it was building or
+had queued then stay `processing` or `pending` until you rebuild them with `reingest`.
 
 To start from scratch, stop the API and delete `demo/.data/` (database, cached Overpass
 answers, key and log). The next `demo/start.sh` creates a new demo account and key and writes

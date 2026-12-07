@@ -104,7 +104,8 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
   `demo/start.sh stop` sends it) lets all running and queued builds finish first, which takes
   many minutes when the Overpass servers do not answer; the port is closed meanwhile, so a new
   API can start on the same database while the old one still writes to it. A crash or a kill
-  leaves the layers `processing`, and they need a `reingest`.
+  leaves the layers it was building `processing` and the queued ones `pending`; they need a
+  `reingest`.
 - **In-memory queries.** A query loads the features of all layers of the stack. A stack with
   the 14 000 residential buildings of Erfurt answers in seconds on a laptop; very large stacks
   will be slow. `top-cells` refuses more than 50 000 candidate cells.
