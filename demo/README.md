@@ -120,7 +120,8 @@ GeoQB-Werkzeuge und auf alle Stapel des Demo-Kontos.
 `demo/.data/` und `.mcp.json` enthalten den API-Key und sind von git ausgenommen.
 
 Die interaktive API-Dokumentation unter `/docs` ist in der Demo abgeschaltet. Wer sie
-braucht, startet die Demo so (die API schreibt dann jede SQL-Anweisung ins Protokoll):
+braucht, startet die Demo so (die API schreibt dann jede SQL-Anweisung ins Protokoll, ohne
+die Parameterwerte):
 
 ```bash
 DEBUG=true demo/start.sh
@@ -135,40 +136,28 @@ demo/start.sh stop
 Einstellungen wie `DEBUG` oder `OVERPASS_URLS` wirken nur beim Start der API. Läuft sie schon,
 vorher `demo/start.sh stop` aufrufen.
 
-`demo/start.sh stop` meldet die API nach höchstens 10 Sekunden als beendet. Baut sie noch
-Schichten, läuft sie aber weiter, bis alle laufenden und wartenden Aufbauten fertig sind, mit
-den alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Vor dem
-nächsten Start warten, bis dieser Befehl nichts mehr ausgibt (bei anderem `GEOQB_DEMO_PORT`
-diesen Port einsetzen):
-
-```bash
-pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'
-```
-
-Sonst teilen sich alte und neue API die Datenbank, und die alte überschreibt später den Status
-der Schichten, die sie noch gebaut hat. Sofort beenden lässt sie sich mit
-`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; die Schichten, die sie gerade
-baute oder noch bauen wollte, bleiben dann `processing` oder `pending`, bis man sie mit
-`reingest` neu aufbaut.
+`demo/start.sh stop` wartet bis zu 10 Sekunden, bis die API beendet ist. Baut sie noch
+Schichten, läuft sie weiter, bis alle laufenden und wartenden Aufbauten fertig sind, mit den
+alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Dann sagt
+das Skript das, nennt den Prozess und endet mit Status 1, und `demo/start.sh` startet keine
+zweite API, solange dieser Prozess läuft: Sonst teilten sich alte und neue API die Datenbank,
+und die alte überschriebe später den Status der Schichten, die sie noch gebaut hat. Später
+`demo/start.sh stop` noch einmal aufrufen; ist der Prozess beendet, meldet es „GeoQB API
+stopped.“ oder „GeoQB API is not running.“. Sofort beenden lässt sie sich mit dem
+`kill -9`-Befehl, den das Skript ausgibt; die Schichten, die sie gerade baute oder noch bauen
+wollte, bleiben dann `processing` oder `pending`, bis man sie mit `reingest` neu aufbaut.
 
 Neu anfangen: API beenden und `demo/.data/` löschen. Der nächste Start legt ein neues
 Demo-Konto mit neuem Key an und schreibt ihn in `.mcp.json`. Einen laufenden Agenten danach neu
 starten: Der MCP-Server liest den Key nur beim Start, mit dem alten antwortet jedes Werkzeug
-mit Fehler 401. Dasselbe gilt nach einem Start mit anderem `GEOQB_DEMO_PORT`.
+mit Fehler 401. Dasselbe gilt nach einem Start mit anderem `GEOQB_DEMO_PORT`. Das Skript
+erinnert daran, wenn es einen neuen Key oder eine neue Adresse in `.mcp.json` schreibt.
 
-Nach `git pull` die Pakete aktualisieren, denn `demo/start.sh` installiert nur in fehlende
-Umgebungen:
-
-```bash
-demo/start.sh stop
-geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt
-geoqb-mcp/.venv/bin/pip install -e geoqb-mcp
-demo/start.sh
-```
-
-Wer `geoqb-api/.venv` und `geoqb-mcp/.venv` löscht, erreicht dasselbe: Der nächste Start
-installiert alles neu. Ob die Datenbank neu angelegt werden muss, steht unter „Notes for
-upgrading“ im [CHANGELOG](../CHANGELOG.md) (englisch).
+Nach `git pull` die Demo mit `demo/start.sh stop` und `demo/start.sh` neu starten: Das Skript
+installiert die Pakete neu, wenn `geoqb-api/requirements.txt` oder `geoqb-mcp/pyproject.toml`
+neuer ist als die letzte Installation, aber nicht, solange die API läuft. Einen laufenden
+Agenten danach neu starten, damit er den neuen MCP-Server nutzt. Ob die Datenbank neu angelegt
+werden muss, steht unter „Notes for upgrading“ im [CHANGELOG](../CHANGELOG.md) (englisch).
 
 ## Weboberfläche
 
@@ -218,17 +207,16 @@ for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/a
 done
 ```
 
-Dann die Liste vor dem Start auf die Server einschränken, die antworten. Zwischen `stop` und
-dem neuen Start warten, bis die alte API beendet ist (siehe oben):
+Dann die Liste vor dem Start auf die Server einschränken, die antworten:
 
 ```bash
 demo/start.sh stop
-pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'   # wiederholen, bis nichts mehr kommt
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
 
-Die alte API baut Schichten, die beim `stop` noch liefen, mit der alten Liste zu Ende. Danach
-die gescheiterten mit `reingest` neu aufbauen.
+Die alte API baut Schichten, die beim `stop` noch liefen, mit der alten Liste zu Ende. Bis
+dahin melden `stop` und der neue Start das und brechen ab; beide später wiederholen (siehe
+oben). Danach die gescheiterten Schichten mit `reingest` neu aufbauen.
 
 Antworten werden 24 Stunden in der Demo-Datenbank zwischengespeichert. Ein zweiter Lauf ist
 deshalb schnell und unabhängig von den Servern.

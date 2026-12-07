@@ -102,8 +102,9 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
   lock that serializes Overpass requests is per process. Several API processes or replicas
   would query Overpass in parallel and could get banned. A normal stop (`SIGTERM`, as
   `demo/start.sh stop` sends it) lets all running and queued builds finish first, which takes
-  many minutes when the Overpass servers do not answer; the port is closed meanwhile, so a new
-  API can start on the same database while the old one still writes to it. A crash or a kill
+  many minutes when the Overpass servers do not answer. The port is closed meanwhile, so a new
+  API could start on the same database while the old one still writes to it; `demo/start.sh`
+  refuses to start one while the old process runs and says so. A crash or a kill
   leaves the layers it was building `processing` and the queued ones `pending`; they need a
   `reingest`.
 - **In-memory queries.** A query loads the features of all layers of the stack. A stack with

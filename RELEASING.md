@@ -96,8 +96,9 @@ Before:
       the date, add a new empty `[Unreleased]` section and update the compare links.
 - [ ] If `geoqb-api/requirements.txt`, `geoqb-mcp/pyproject.toml` or
       `geoqb-web/package-lock.json` changed since the previous release: say under "Notes for
-      upgrading" in the changelog that the packages must be installed again
-      (`demo/start.sh` installs them only into missing environments).
+      upgrading" in the changelog that the packages must be installed again. `demo/start.sh`
+      does that for the API and the MCP server when their files are newer than its last
+      install, though not while the API runs; the dashboard needs `npm ci`.
 - [ ] If an existing table in `geoqb-api/app/models.py` changed since the previous release
       (columns, types, constraints): say in the changelog that older databases must be
       recreated, until migrations exist. New tables need nothing; they are created at startup.

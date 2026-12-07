@@ -157,12 +157,11 @@ OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo
 DEBUG=true demo/start.sh
 ```
 
-The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement with
-its parameter values, including e-mail addresses and password hashes, to
-`demo/.data/api.log`). If the API is already running, stop it first with `demo/start.sh stop`;
-settings only apply when the API starts. The script reports the API stopped after at most 10
-seconds, but an API that is still building layers finishes those builds first, with its old
-settings; wait until it has ended before you start it again
+The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement,
+without parameter values, to `demo/.data/api.log`). If the API is already running, stop it
+first with `demo/start.sh stop`; settings only apply when the API starts. An API that is still
+building layers finishes those builds first, with its old settings; `demo/start.sh stop` then
+says so and exits with 1, and `demo/start.sh` does not start a second API until it has ended
 ([Getting started](GETTING_STARTED.md#7-stop-and-reset)).
 
 `GEOQB_API_URL` and `GEOQB_API_KEY` have the same names as the MCP server's settings. If they

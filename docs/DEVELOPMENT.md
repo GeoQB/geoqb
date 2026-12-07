@@ -43,9 +43,11 @@ python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-`demo/start.sh` creates the same environment, but only when it is missing: after a pull that
-changes `requirements.txt`, run `.venv/bin/pip install -r requirements.txt` again, or the tests
-and linters run with the old versions. To run the API by hand, set the required settings
+`demo/start.sh` creates the same environment and installs the packages again when
+`requirements.txt` is newer than its last install, though not while the API runs. If you do
+not run the script after a pull that changes `requirements.txt`, run
+`.venv/bin/pip install -r requirements.txt` again, or the tests and linters run with the old
+versions. To run the API by hand, set the required settings
 ([Configuration](CONFIGURATION.md#required)), for example in `geoqb-api/.env`:
 
 ```bash
@@ -98,16 +100,14 @@ Tables are created at startup with SQLAlchemy's `create_all`, which creates miss
 but never changes existing ones. There are no migrations, although `alembic` is in the
 requirements. **After a change to an existing table in `app/models.py`, use a fresh database.** New tables
 are created at startup, so adding a table (as the layer library did with `layer_assets` and
-`layer_asset_uses`) works with an existing database. For the demo (if the API was still
-building layers, wait after the stop until it has ended; see
-[Getting started](GETTING_STARTED.md#7-stop-and-reset)):
+`layer_asset_uses`) works with an existing database. For the demo:
 
 ```bash
-demo/start.sh stop
-rm demo/.data/geoqb-demo.db
-demo/start.sh
+demo/start.sh stop && rm demo/.data/geoqb-demo.db && demo/start.sh
 ```
 
+If the API is still building layers, `demo/start.sh stop` says so and exits with 1, and the
+database stays; run the line again later ([Getting started](GETTING_STARTED.md#7-stop-and-reset)).
 This deletes all accounts, stacks and cached Overpass answers; the next start creates a new
 demo account and key and writes it to `.mcp.json`. Restart a running agent afterwards: the MCP
 server reads the key only when it starts, and with the old one every tool answers with error

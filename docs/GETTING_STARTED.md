@@ -61,9 +61,9 @@ The script
    `geoqb-local-demo`, issues an API key (stored in `demo/.data/api-key`) and writes
    `.mcp.json` in the repository root.
 
-The first run takes about a minute; later runs start in seconds. Running it again while the
-API is up only refreshes the agent configuration. `demo/.data/` and `.mcp.json` are ignored
-by git; they contain the key.
+The first run takes about a minute; later runs start in seconds, unless the packages changed.
+Running it again while the API is up only refreshes the agent configuration. `demo/.data/`
+and `.mcp.json` are ignored by git; they contain the key.
 
 Check that the API answers:
 
@@ -429,40 +429,28 @@ demo/start.sh stop
 GeoQB API stopped.
 ```
 
-The script sends the API a stop signal and reports it stopped after at most 10 seconds. An API
-that is still building layers keeps running until all running and queued builds are done, with
-the settings it was started with; when Overpass servers do not answer, that can take many
-minutes. Before you start the API again, wait until this prints nothing (with another
-`GEOQB_DEMO_PORT`, use that port):
-
-```bash
-pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'
-```
-
-Otherwise the new API shares the database with the old one, and the old one later overwrites
-the status of the layers it was building. To end it at once, run
-`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; the layers it was building or
-had queued then stay `processing` or `pending` until you rebuild them with `reingest`.
+The script waits up to 10 seconds for the API to end. An API that is still building layers
+keeps running until all running and queued builds are done, with the settings it was started
+with; when Overpass servers do not answer, that can take many minutes. The script then says
+so, names the process and exits with status 1, and `demo/start.sh` does not start a second API
+while that process runs: the two would share the database, and the old one would later
+overwrite the status of the layers it was building. Run `demo/start.sh stop` again later: it
+prints "GeoQB API stopped." or "GeoQB API is not running." once the process has ended. To end
+it at once, use the `kill -9` command it prints; the layers it was building or had queued then
+stay `processing` or `pending` until you rebuild them with `reingest`.
 
 To start from scratch, stop the API and delete `demo/.data/` (database, cached Overpass
 answers, key and log). The next `demo/start.sh` creates a new demo account and key and writes
 the key to `.mcp.json`. An agent that is already running keeps the old key, because the MCP
 server reads it only when it starts: restart the agent, or every GeoQB tool answers with error
-401. The same holds after starting the demo on another `GEOQB_DEMO_PORT`.
+401. The same holds after starting the demo on another `GEOQB_DEMO_PORT`. The script reminds
+you when it writes a new key or address to `.mcp.json`.
 
-**After pulling a new version**, install the packages again, because `demo/start.sh` installs
-them only when a virtual environment is missing:
-
-```bash
-demo/start.sh stop
-geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt
-geoqb-mcp/.venv/bin/pip install -e geoqb-mcp
-demo/start.sh
-```
-
-Deleting `geoqb-api/.venv` and `geoqb-mcp/.venv` has the same effect: the next
-`demo/start.sh` installs everything anew. "Notes for upgrading" in the
-[CHANGELOG](../CHANGELOG.md) says when a database has to be recreated.
+**After pulling a new version**, run `demo/start.sh stop` and `demo/start.sh`: the script
+installs the packages again when `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is
+newer than the last install, though not while the API runs. Restart a running agent, so that
+it uses the new MCP server. "Notes for upgrading" in the [CHANGELOG](../CHANGELOG.md) says when
+a database has to be recreated.
 
 ## When layers fail: Overpass
 
@@ -504,13 +492,13 @@ between them, and caches every answer for 24 hours. If layers fail or building i
 
    ```bash
    demo/start.sh stop
-   pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'   # repeat until it prints nothing
    OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
    ```
 
-   A stopped API first finishes the layers it was still building, with the old server list,
-   so wait until it has ended ([Stop and reset](#7-stop-and-reset)). Then rebuild the layers
-   that failed with `reingest`.
+   A stopped API first finishes the layers it was still building, with the old server list.
+   Until it has ended, `demo/start.sh stop` says so and `demo/start.sh` refuses to start;
+   run both again later ([Stop and reset](#7-stop-and-reset)). Then rebuild the layers that
+   failed with `reingest`.
 
 4. Check the timestamp: a server can answer with old data. The `osm3s.timestamp_osm_base` field
    of a raw Overpass answer says how current it is.

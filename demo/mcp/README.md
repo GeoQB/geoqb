@@ -149,10 +149,10 @@ Aufzeichnungen 1 bis 8).
   von 07 liegen beide Lücken am Rand (5,4 und 5,9 km vom Zentrum), in 08 alle drei gut
   versorgten Zellen; die Läufe weisen jeweils darauf hin. Mehr dazu unter „Edge of the data“
   in [Methods](../../docs/METHODS.md#7-limitations) (englisch).
-- **Nachfrage im Einzugsbereich ist gewichtet** (08). Die Spalte „Nachfrage im
-  Einzugsbereich“ der Kita-Tabelle ist der Wert `demand_in_catchment` der API: nach
+- **Nachfrage im Einzugsbereich ist gewichtet** (08). Die Spalte „Nachfrage, nach
+  Entfernung gewichtet“ der Kita-Tabelle ist der Wert `demand_in_catchment` der API: nach
   Entfernung gewichtet (Gauß, 1000 m) und damit deutlich kleiner als die Nachfrage, die
-  tatsächlich im Umkreis liegt
+  tatsächlich im Umkreis liegt; der Lauf sagt das unter der Tabelle
   ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
 - Die Koordinaten der Treffpunkte im Drehbuch sind von Hand gesetzt und ungefähr.
 - Lokale Demo: SQLite, ein Demo-Zugang, API nur auf 127.0.0.1. Nicht für geteilten Betrieb.
@@ -177,14 +177,13 @@ Die weiteren voreingestellten Server: `https://overpass.kumi.systems/api/interpr
 `https://maps.mail.ru/osm/tools/overpass/api/interpreter`.
 
 **API nur mit funktionierenden Servern starten** (die Variable muss vor dem Start gesetzt
-sein, die API übernimmt sie). Nach `stop` warten, bis die alte API beendet ist: Sie baut
-Schichten, die noch liefen, mit der alten Serverliste zu Ende und überschreibt deren Status
-später auch dann, wenn die neue API sie inzwischen gebaut hat
+sein, die API übernimmt sie). Baut die alte API nach `stop` noch Schichten, macht sie das mit
+der alten Serverliste zu Ende. Bis dahin melden `stop` und der neue Start das und brechen ab,
+damit keine zweite API dieselbe Datenbank nutzt; beide später wiederholen
 ([`../README.md`](../README.md#starten)):
 
 ```bash
 demo/start.sh stop
-pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'   # wiederholen, bis nichts mehr kommt
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
 

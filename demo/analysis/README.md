@@ -42,9 +42,10 @@ der aufgezeichnete Lauf.
 ## Mit dem Agenten weiterfragen
 
 Nach `demo/start.sh` hat ein im Hauptverzeichnis gestarteter Agent Zugriff auf den Stapel.
-Am besten mit einem der drei Profile fragen: Ohne Profil zählt jede Schicht mit ihrem eigenen
-Gewicht, und dann zieht auch die Schicht der Wohngebäude als Näherung für die Nachfrage mit
-Gewicht 1 an und führt die besten Zellen an. Fragen, die sich für eine Vorführung eignen:
+Ohne Profil zählt jede Schicht mit ihrem eigenen Gewicht; die Schicht der Wohngebäude, die
+Näherung für die Nachfrage, hat Gewicht 0 und zählt dann nicht mit. Das Skript setzt das bei
+jedem Lauf, auch in einem Stapel aus einem früheren Lauf. Fragen, die sich für eine Vorführung
+eignen:
 
 - „Welche Stapel gibt es in GeoQB? Zeig mir die Schichten und Profile von Demo Erfurt.“
 - „Wo in Erfurt ist es für das Profil lernreise am besten, und welche Einrichtungen liegen
@@ -68,12 +69,13 @@ Gewicht 1 an und führt die besten Zellen an. Fragen, die sich für eine Vorfüh
 - **Lücken in OpenStreetMap.** Fehlt eine Einrichtung in den Daten, fehlt sie im Ergebnis.
 - **Flächen als Punkte.** Parks, Gewerbegebiete und Straßenabschnitte zählen als ein Punkt in
   ihrer Mitte.
-- **Nachfrage im Einzugsbereich ist gewichtet.** Die Spalte „Wohngeschosse im
-  Einzugsbereich“ der Apotheken-Tabelle ist der Wert `demand_in_catchment` der API: die
-  Nachfrage nach Entfernung gewichtet wie im Modell (Gauß, 1.000 m). Er ist deutlich kleiner
-  als die Zahl der Wohngeschosse, die tatsächlich im Umkreis von 1.000 m liegen, für die
-  Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal. Die Tabelle ordnet nach diesem Wert;
-  nach den Wohngeschossen im Umkreis stünden andere Apotheken vorn
+- **Nachfrage im Einzugsbereich ist gewichtet.** Die Spalte „Wohngeschosse, nach Entfernung
+  gewichtet“ der Apotheken-Tabelle ist der Wert `demand_in_catchment` der API: die Nachfrage
+  nach Entfernung gewichtet wie im Modell (Gauß, 1.000 m); der Bericht sagt das unter der
+  Tabelle. Er ist deutlich kleiner als die Zahl der Wohngeschosse, die tatsächlich im Umkreis
+  von 1.000 m liegen, für die Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal. Die
+  Tabelle ordnet nach diesem Wert; nach den Wohngeschossen im Umkreis stünden andere Apotheken
+  vorn
   ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
 - **Rand des Gebiets.** Die Daten reichen mindestens 2 km über das Gebiet hinaus (in den Ecken
   des geladenen Quadrats mehr). Apotheken und Supermärkte in diesem Rand zählen als Angebot,
