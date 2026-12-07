@@ -328,9 +328,12 @@ function LayerRow({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 pt-3 border-t border-gray-800 text-xs text-gray-400">
         <span className="text-gray-200 tabular-nums">{formatCount(layer.feature_count)} features</span>
         {stats && (
-          <span className="tabular-nums">
+          <span
+            className="tabular-nums"
+            title="Counted over the box the layer was loaded for: the stack's area plus a 2 km margin."
+          >
             in {formatCount(stats.cells_with_features)} of {formatCount(stats.cells_in_area)} cells ·
-            coverage {formatPercent(stats.coverage)}
+            coverage {formatPercent(stats.coverage)} of the loaded box
           </span>
         )}
         {stats && stats.top_values.length > 0 && (

@@ -37,7 +37,7 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
           <p className="text-xl font-semibold text-white tabular-nums">
             {formatPercent(stats.coverage)}
           </p>
-          <p className="text-xs text-gray-400">coverage</p>
+          <p className="text-xs text-gray-400">coverage of the loaded box</p>
         </div>
       </div>
       {stats.feature_count === 0 && (
@@ -67,8 +67,10 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
         </div>
       )}
       <p className="text-xs text-gray-400 leading-snug">
-        Coverage is the share of H3 cells in the loaded area that hold at least one feature. Low
-        coverage can mean the topic is rare there, or that OpenStreetMap is incomplete.
+        Features, cells and coverage count the whole loaded box, which for a stack with an area
+        reaches 2 km beyond it. Coverage is the share of its H3 cells that hold at least one
+        feature. Low coverage can mean the topic is rare there, or that OpenStreetMap is
+        incomplete.
       </p>
       {layer?.metadata?.source ? (
         <p className="text-xs text-gray-500">

@@ -230,7 +230,7 @@ export default function PreviewPanel({
               <p className="text-xl font-semibold text-white tabular-nums">
                 {formatPercent(preview.coverage)}
               </p>
-              <p className="text-xs text-gray-400">of the area has one</p>
+              <p className="text-xs text-gray-400">of the loaded box has one</p>
             </div>
           </div>
 
@@ -240,7 +240,7 @@ export default function PreviewPanel({
               ? 'Every feature is a dot.'
               : `${formatCount(preview.points.length)} of ${formatCount(preview.feature_count)} features shown as dots.`}{' '}
             Circle: the stack&apos;s area. Dashed box: what is loaded, {' '}2 km wider so scores at
-            the edge are not too low.
+            the edge are not too low. Features, cells and coverage count the whole box.
           </p>
 
           <Reading preview={preview} reach={reach} maxCount={maxCount} />

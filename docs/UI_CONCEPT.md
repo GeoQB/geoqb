@@ -146,9 +146,12 @@ Schreibweise an. Solange etwas falsch ist, sind Vorschau und Speichern gesperrt.
 ![Prüfung beim Tippen](images/ui/editor-validation.png)
 
 **Vorschau.** Zählt, was die Tags im Gebiet des gewählten Stapels finden: Anzahl der Objekte,
-belegte H3-Zellen, Abdeckung, häufigste Tag-Werte, Beispiele mit Link zu OpenStreetMap und
-eine Karte mit Gebiet (Kreis), geladenem Ausschnitt (gestrichelt) und den Objekten als
-Punkte. Dazu eine Lesehilfe, die Vorschau und Zählweise verbindet: "An average spot has about
+belegte H3-Zellen, Abdeckung (Anteil der Zellen mit mindestens einem Objekt), häufigste
+Tag-Werte, Beispiele mit Link zu OpenStreetMap und eine Karte mit Gebiet (Kreis), geladenem
+Ausschnitt (gestrichelt) und den Objekten als Punkte. Objekte, Zellen und Abdeckung zählen im
+ganzen geladenen Ausschnitt mit 2-km-Rand; das steht bei der Abdeckung und unter der Karte.
+Bei einem kleinen Stapel in einer Innenstadt liegt die Abdeckung darum deutlich unter der im
+Kreis allein. Dazu eine Lesehilfe, die Vorschau und Zählweise verbindet: "An average spot has about
 0.6 of these within 1 km; the nearest 3 count", mit Warnung, wenn die Schicht so dicht ist,
 dass sie überall fast voll zählt, wenn ein Tag nichts findet oder wenn kaum ein Objekt den
 Größen-Tag trägt. Die Vorschau kostet kein Schicht-Kontingent und nutzt dieselbe
