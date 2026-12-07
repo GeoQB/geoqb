@@ -115,7 +115,7 @@ Wie die zehn im Vergleich dastehen:
   echten Zahlen des Kunden wären sie die stärksten. Das Hochladen kommt in keinem der
   Drehbücher vor. `geoqb_upload_layer` nimmt die Punkte im Werkzeugaufruf selbst, das passt
   für einige hundert Punkte; größere Daten wie ein Zensus-Gitter über die API hochladen
-  (`POST …/layers/upload`, siehe [Getting started](../../docs/GETTING_STARTED.md#4-supply-demand-and-competition))
+  (`POST …/layers/upload`, siehe [Getting started](../../docs/GETTING_STARTED.md#5-supply-demand-and-competition))
   und dem Agenten die Schicht-ID geben.
 - **Am leichtesten zu überschätzen** ist 10. Nur zeigen, wenn die Einschränkung mitgesagt wird.
 - **Die Innenstadt gewinnt** überall dort, wo nur Dichte zählt (01, 05, 06, 10 für

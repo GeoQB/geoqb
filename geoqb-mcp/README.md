@@ -4,7 +4,7 @@ Lets an AI agent put together its own stack of layers for an area, have GeoQB bu
 OpenStreetMap and then ask questions about locations.
 
 The server is a thin wrapper around the [GeoQB API](../geoqb-api/). It keeps no state and
-contains no logic of its own. Status: preview, 17 tools, MCP Python SDK 2.x, Python 3.10 or
+contains no logic of its own. Status: preview, 19 tools, MCP Python SDK 2.x, Python 3.10 or
 later.
 
 The quickest way to try it is `demo/start.sh` in the repository root, which installs the
@@ -17,6 +17,8 @@ How agents use GeoQB is described in [Agents](../docs/AGENTS.md); what the numbe
 | Tool | Purpose |
 |------|---------|
 | `geoqb_search_tags` | Find ready-made layer definitions for a topic |
+| `geoqb_list_examples` | Ready-made example stacks, their questions and your copy |
+| `geoqb_set_up_example` | Set up the example stack in your account, or rebuild the failed layers of your copy |
 | `geoqb_create_stack` | Create a stack for an area (center, radius and an H3 resolution from 7 to 10) |
 | `geoqb_add_layer` | Add a layer and start building it |
 | `geoqb_get_stack` | Show layers, build status and `needs_rebuild`, optionally wait for the build |
@@ -108,6 +110,9 @@ Keep the key out of version control.
 [`agents/lernort-analyst.md`](agents/lernort-analyst.md) is a role description for an agent
 that looks for learning places in a city.
 
+Without a role description, ask for "the GeoQB example": the agent sets up the example stack
+with `geoqb_set_up_example` and can answer the questions it lists.
+
 ## Tests
 
 The tests replace the API with a fake, so they need no running API. In `geoqb-mcp/`:
@@ -140,12 +145,13 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
 - `geoqb_upload_layer` takes the points inside the tool call; the server cannot read a file or
   a URL. That suits up to a few hundred points. Upload larger data, such as a census grid, with
   `POST /api/v1/workspaces/{id}/layers/upload`
-  ([Getting started](../docs/GETTING_STARTED.md#4-supply-demand-and-competition)) and give the
+  ([Getting started](../docs/GETTING_STARTED.md#5-supply-demand-and-competition)) and give the
   agent the layer id.
-- There is no tool to change a stack or a layer, rebuild a layer in place (`reingest`), delete
-  a profile, use the layer library or the preview (`/layer-assets`, `/layer-preview`), or
-  manage API keys; use the API for those. A layer that is removed and added again gets a new
-  id: set the profiles that used it again (`geoqb_set_profile`), or it has weight 0 there.
+- There is no tool to change a stack or a layer, rebuild a layer in place (`reingest`; only
+  `geoqb_set_up_example` rebuilds the failed layers of the example), delete a profile, use the
+  layer library or the preview (`/layer-assets`, `/layer-preview`), or manage API keys; use the
+  API for those. A layer that is removed and added again gets a new id: set the profiles that
+  used it again (`geoqb_set_profile`), or it has weight 0 there.
 
 OpenStreetMap data is © OpenStreetMap contributors and available under the
 [Open Database License](https://www.openstreetmap.org/copyright).

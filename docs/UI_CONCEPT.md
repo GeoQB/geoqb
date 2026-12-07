@@ -5,9 +5,9 @@ die Schicht als eigenständiges Gut ("Asset") spielt und was davon gebaut ist. D
 selbst ist englisch wie die übrige Web-App und die API; hier stehen die deutschen Begriffe
 aus [`AGENT_OPERATIONS.md`](AGENT_OPERATIONS.md) mit dem Namen in der Oberfläche in Klammern.
 
-**Gebaut** sind Schichtbibliothek, Schicht-Editor mit Vorschau, Stapel-Ansicht und
-Stapel-Anlage. **Nur entworfen** sind Profile, Analysen und Agenten-Aktivität
-(Abschnitt 5).
+**Gebaut** sind Schichtbibliothek, Schicht-Editor mit Vorschau, Stapel-Ansicht, Stapel-Anlage
+und der Beispielstapel (Abschnitt 4.5). **Nur entworfen** sind Profile, Analysen und
+Agenten-Aktivität (Abschnitt 5).
 
 ## 1. Wer damit arbeitet
 
@@ -82,7 +82,7 @@ Bewusst **nicht** in dieser Fassung:
 | Versionsverlauf mit Vergleich und Zurücksetzen | heute nur ein Zähler; ein Verlauf lohnt erst, wenn geteilt wird |
 | Statistik einer Definition über alle Stapel, Aktualitätsregeln ("monatlich neu bauen") | braucht Hintergrundjobs |
 | Hochgeladene Daten als Asset | sie haben keine Definition, die man woanders anwenden könnte |
-| Agenten lesen und schreiben die Bibliothek über MCP | der MCP-Server hat dafür noch keine Werkzeuge (siehe [`AGENTS.md`](AGENTS.md#the-17-tools)); die API-Endpunkte stehen bereit |
+| Agenten lesen und schreiben die Bibliothek über MCP | der MCP-Server hat dafür noch keine Werkzeuge (siehe [`AGENTS.md`](AGENTS.md#the-19-tools)); die API-Endpunkte stehen bereit |
 
 ## 3. Objekte und Wege
 
@@ -212,6 +212,34 @@ reicht er, für regelmäßige Arbeit im Team braucht es einen anderen Anbieter. 
 Punkte zeichnet die Karte selbst; sie bleiben sichtbar, wenn der Kachel-Server nicht
 antwortet.
 
+### 4.5 Beispielstapel
+
+![Beispielstapel mit den besten Orten](images/ui/example.png)
+
+Ein neues Konto ist leer, und ein leerer Stapel erklärt nichts. Deshalb legt jedes Konto auf
+Wunsch einen vorbereiteten Stapel an: „Learning places in Erfurt“ (in der API
+`learning-places-erfurt`), die vier Schichten und das Profil `lernreise` des Bildes im README,
+für 2 km um die Altstadt. Der Knopf "Set up the example" steht auf der Übersicht als eigene
+Kachel zwischen "Create a stack" und "View Documentation", in den leeren Zuständen und auf der
+Stapel-Liste, solange das Konto keine Kopie hat. Danach heißt die Kachel "Open the example",
+und der Stapel trägt das Zeichen "Example".
+
+Die Stapel-Seite der Kopie erklärt sich selbst ("About this example"). Zuerst steht, wie weit
+der Aufbau ist; sind Schichten gescheitert, baut "Try again" sie neu. Darunter steht, was das
+Beispiel zeigt, was das Profil tut und mit welchen Gewichten, und vier Fragen mit dem Weg zur
+Antwort. Zwei beantwortet die Seite selbst, jede als eine Abfrage auf Knopfdruck: "Show
+statistics" (die Zahlen erscheinen in den Schichten darunter) und "Show the best places", die
+fünf besten Zellen für das Profil mit Score und Entfernung zum nächsten Ort jeder Schicht,
+nummeriert auch auf der Karte, die dafür an die Zellen heranzoomt. Für die anderen beiden sagt
+sie, dass die Oberfläche sie noch nicht stellt, nennt die Abfrage der API und verweist auf
+"Getting started". Jede Schicht zeigt ihre Rolle im Beispiel und ihr Gewicht im Profil, oder
+dass das Profil sie auslässt. Am Ende schlägt die Seite eine Änderung vor, die die Rangfolge
+bewegt (die Reichweite einer Schicht), und den Weg zu einem eigenen Stapel; dabei sagt sie,
+dass die Schichten des Beispiels gegen das Schicht-Kontingent zählen.
+
+Die besten Orte sind die erste, bewusst kleine Antwort in der Oberfläche. Sie stehen nur beim
+Beispiel; die Analysen aus Abschnitt 5 kommen später und für jeden Stapel.
+
 ## 5. Entwurf: was als Nächstes kommt
 
 Diese Bildschirme sind nicht gebaut. Die API dafür gibt es bereits, außer für die Aktivität
@@ -234,7 +262,9 @@ und sofort die Wirkung, etwa die zehn besten Zellen je Profil auf einer Karte ne
 Schicht), "Reicht das Angebot?" (2SFCA: Angebots- und Nachfrageschicht wählen, unterversorgte
 Zellen), "Wer gewinnt welchen Anteil, was brächte ein neuer Standort?" (Huff: Standort auf
 die Karte setzen). Jede Antwort trägt Methode, Datenstand und Lizenz und lässt sich als
-Bericht für den Leser speichern. Diese Seite ist der Einstieg für die Rolle "Leser".
+Bericht für den Leser speichern. Diese Seite ist der Einstieg für die Rolle "Leser". Einen
+ersten, kleinen Teil gibt es beim Beispielstapel: die fünf besten Zellen für sein Profil als
+Liste und auf der Karte (Abschnitt 4.5).
 
 **Agenten-Aktivität** (Reiter im Stapel und global). Zeitleiste: welcher API-Key hat wann
 welchen Stapel angelegt, welche Schicht gebaut, welche Abfrage gestellt. Bei jeder vom Agenten
@@ -270,3 +300,11 @@ Datenmodell: zwei **neue** Tabellen, `layer_assets` und `layer_asset_uses` (welc
 aus welcher Version welcher Definition stammt). Bestehende Tabellen sind unverändert, damit
 vorhandene Datenbanken ohne Migration weiterlaufen; die neuen Tabellen entstehen beim Start.
 Die Berechnung der Scores ist nicht angefasst.
+
+Für den Beispielstapel neu in `api/v1/examples.py` und `app/examples.py`: `GET /examples`
+(Beispiele mit der eigenen Kopie) und `POST /examples/{id}` (anlegen über dieselben Wege wie
+Stapel, Schichten und Profile von Hand; gibt es die Kopie schon, 200 ohne Neues, gescheiterte
+Schichten werden neu gebaut). Er braucht keine neue Tabelle: welcher Stapel die Kopie ist, hält
+ein Nutzungsereignis `example_created` fest. Startet die Antwort Aufbauten, schließt sie die
+Verbindung; sonst wartete die nächste Anfrage des Browsers auf demselben Weg, bis alle
+Schichten gebaut sind, und die Stapel-Seite könnte dem Aufbau nicht folgen.

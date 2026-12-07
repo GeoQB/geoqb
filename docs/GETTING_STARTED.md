@@ -10,12 +10,13 @@ do not build on 3.13, and the MCP server needs 3.10 or later), `curl`, and inter
 an Overpass server. Node.js 22.13 or later is only needed for the dashboard.
 
 - [1. Start the demo](#1-start-the-demo)
-- [2. Build a stack with curl](#2-build-a-stack-with-curl)
-- [3. Query the stack](#3-query-the-stack)
-- [4. Supply, demand and competition](#4-supply-demand-and-competition)
-- [5. Ask an agent](#5-ask-an-agent)
-- [6. Run the dashboard](#6-run-the-dashboard)
-- [7. Stop and reset](#7-stop-and-reset)
+- [2. Start from the example](#2-start-from-the-example)
+- [3. Build a stack with curl](#3-build-a-stack-with-curl)
+- [4. Query the stack](#4-query-the-stack)
+- [5. Supply, demand and competition](#5-supply-demand-and-competition)
+- [6. Ask an agent](#6-ask-an-agent)
+- [7. Run the dashboard](#7-run-the-dashboard)
+- [8. Stop and reset](#8-stop-and-reset)
 - [When layers fail: Overpass](#when-layers-fail-overpass)
 
 ## 1. Start the demo
@@ -91,7 +92,83 @@ docs at `/docs` are off in the demo. To get them, restart the API in debug mode 
 restart a running API. In debug mode the API also writes every SQL statement, without its
 parameter values, to `demo/.data/api.log` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
 
-## 2. Build a stack with curl
+## 2. Start from the example
+
+GeoQB can set up a ready-made stack in any account on request: "Learning places in Erfurt". A
+team planning a learning journey (Lernreise) looks for places where it can meet people who
+learn, teach and organize. The example is a stack for 2 km around the old town with four layers
+from OpenStreetMap, community centers, libraries, public transport and cafés, and the profile
+`lernreise`, which weighs them 9, 8, 6 and 4. These are the layers and weights of the picture
+in the [README](../README.md).
+
+- **In the dashboard** ([section 7](#7-run-the-dashboard)), click **Set up the example** on the
+  overview. The stack page explains the example, follows the build and, once the layers are
+  built, shows the five best places on request.
+- **With an agent** ([section 6](#6-ask-an-agent)), ask "Set up the GeoQB example and show me
+  the best places."
+- **With curl**, with the key the demo stored (with Docker,
+  `docker exec geoqb-demo geoqb-demo key` prints it):
+
+```bash
+B=http://127.0.0.1:8000/api/v1
+H="X-API-Key: $(cat demo/.data/api-key)"
+curl -s -X POST $B/examples/learning-places-erfurt -H "$H"
+```
+
+```json
+{"created":true,
+ "example":{"id":"learning-places-erfurt","name":"Learning places in Erfurt",
+            "description":"A team plans a learning journey (Lernreise) to Erfurt …",
+            "layers":[{"catalog_id":"community_spaces","name":"Community centers and social spaces",
+                       "role":"Where local groups, clubs and initiatives meet: …",…},…],
+            "questions":[…,{"question":"Where are the best places for the team?","query":"top-cells",
+                            "arguments":{"profile":"lernreise","limit":5}},…],
+            "workspace_id":"ea2b6dae-…"},
+ "workspace":{"id":"ea2b6dae-…","name":"Learning places in Erfurt","radius_km":2.0,"resolution":9,"layer_count":4,…},
+ "layers":[{"name":"Community centers and social spaces","status":"pending",…},…],
+ "profiles":[{"name":"lernreise","weights":{"894f006b-…":9.0,"83f01d76-…":8.0,"830dc1fb-…":6.0,"cf8c5d78-…":4.0},…}]}
+```
+
+The layers build one after the other, as in [section 3](#3-build-a-stack-with-curl); in our
+runs that took one to two minutes, and seconds when the same data had been loaded in the last
+24 hours. Asking again creates nothing: the answer is `"created":false` with your copy, and
+layers of it that failed to build are built again. To start over, delete the stack and ask
+again. `GET $B/examples` lists the examples, their questions and your copy.
+
+When the layers are built, ask the example's questions. Where are the best places for the team?
+
+```bash
+WS=ea2b6dae-…   # "workspace_id"
+curl -s "$B/workspaces/$WS/query/top-cells?profile=lernreise&limit=5" -H "$H"
+```
+
+```json
+{"profile":"lernreise","resolution":9,"cells_evaluated":130,
+ "cells":[{"h3_index":"891fad31237ffff","lat":50.978567,"lon":11.027401,"score":0.893,
+           "breakdown":[{"name":"Community centers and social spaces","weight":9.0,"nearest_distance_m":53,…},…]},
+          {"h3_index":"891fad31223ffff","score":0.874,…},{"h3_index":"891fad31227ffff","score":0.848,…},…],…}
+```
+
+These three are the numbered cells of the README picture. Which is the better base, the
+cathedral square or the main station?
+
+```bash
+curl -s -X POST $B/workspaces/$WS/query/score -H "$H" -H 'Content-Type: application/json' \
+  -d '{"profile": "lernreise", "locations": [{"label": "Domplatz", "lat": 50.9776, "lon": 11.0235}, {"label": "Hauptbahnhof", "lat": 50.9726, "lon": 11.0381}]}'
+```
+
+```json
+{"locations":[{"label":"Domplatz","score":0.911,…},
+              {"label":"Hauptbahnhof","score":0.532,
+               "breakdown":[{"name":"Community centers and social spaces","nearest_distance_m":419,"potential":0.386,…},
+                            {"name":"Libraries","nearest_distance_m":938,"potential":0.156,…},…]}],…}
+```
+
+The main station has the best connections, but community centers and libraries are far away.
+A point can score higher than the best cell, because cells are scored at their center. The
+next sections build a stack by hand and explain every query.
+
+## 3. Build a stack with curl
 
 Set a few variables first:
 
@@ -199,7 +276,7 @@ The first column is the layer id. Keep the ids: the profiles and models below as
 A `failed` layer names every Overpass server and what went wrong. See
 [When layers fail](#when-layers-fail-overpass).
 
-## 3. Query the stack
+## 4. Query the stack
 
 Every query answer ends with `layers_not_ready` and a `provenance` block with source, license
 and fetch time of each layer. When you show results, credit "© OpenStreetMap contributors"
@@ -224,7 +301,7 @@ Counts and coverage refer to the layer's bounding box, the area plus the margin:
 or 608 cells. The 2 km area itself holds about 120 to 130 cells and, for example, 11 of the 16
 libraries.
 
-**What is around a point?** Here the cathedral square:
+**What is around a point?** Here the Fischmarkt, the square in front of the town hall:
 
 ```bash
 curl -s -X POST $B/workspaces/$WS/query/describe -H "$H" -H "$J" \
@@ -243,13 +320,13 @@ polarity:
 
 ```bash
 curl -s -X POST $B/workspaces/$WS/query/score -H "$H" -H "$J" \
-  -d '{"locations": [{"lat": 50.9777, "lon": 11.0292, "label": "Domplatz"}, {"lat": 50.9726, "lon": 11.0381, "label": "Hauptbahnhof"}]}'
+  -d '{"locations": [{"lat": 50.9777, "lon": 11.0292, "label": "Fischmarkt"}, {"lat": 50.9726, "lon": 11.0381, "label": "Hauptbahnhof"}]}'
 ```
 
 ```json
 {"method":"Potential score between -1 and 1. …",
  "weights":{"9427fe03-…":1.0,"8188997f-…":1.0,"c07fbf2a-…":-1.0,"35e55c14-…":1.0},
- "locations":[{"label":"Domplatz","score":0.593,
+ "locations":[{"label":"Fischmarkt","score":0.593,
                "breakdown":[{"name":"Libraries","weight":1.0,"reach_m":1500.0,"nearest_distance_m":235,"count_within_reach":9,"potential":0.895,"contribution":0.895},
                             {"name":"Cafés","weight":1.0,"reach_m":500.0,"nearest_distance_m":49,"count_within_reach":42,"potential":0.951,"contribution":0.951},
                             {"name":"Major roads","weight":-1.0,"nearest_distance_m":null,"count_within_reach":0,"potential":0.0,"contribution":-0.0},
@@ -309,7 +386,7 @@ curl -s "$B/workspaces/$WS/query/compare-profiles?profile_a=student&profile_b=fa
  "cells_where_b_scores_higher":[{"h3_index":"891fad3136fffff","score_a":0.067,"score_b":0.408,"difference":-0.341},…],…}
 ```
 
-## 4. Supply, demand and competition
+## 5. Supply, demand and competition
 
 These models need a **demand layer**: points with a number of people. OpenStreetMap has no
 population, so upload your own. The values below are made up for the example:
@@ -382,10 +459,10 @@ with the listed ones: with it, Nahkauf keeps 238.9 − 10.9 = 228.0 of its deman
 ([Methods](METHODS.md#6-market-shares-huff-model)). The exponents α and β are assumptions;
 present shares as estimates and say which values you used.
 
-## 5. Ask an agent
+## 6. Ask an agent
 
 `demo/start.sh` wrote `.mcp.json` in the repository root. An MCP-capable agent started there,
-for example Claude Code, finds the GeoQB server and its 17 tools and works on the stacks of the
+for example Claude Code, finds the GeoQB server and its 19 tools and works on the stacks of the
 demo account:
 
 ```bash
@@ -397,6 +474,7 @@ confirm it. `/mcp` shows whether the server is connected.
 
 Questions to try:
 
+- "Set up the GeoQB example and tell me what it shows."
 - "Which GeoQB stacks are there? Show the layers of Erfurt Altstadt."
 - "Where in Erfurt Altstadt is it best for the student profile, and what is there?"
 - "Build a stack for Weimar with libraries, cafés and public transport and show the five best
@@ -407,13 +485,13 @@ How agents use GeoQB, and the tool reference, are in [Agents](AGENTS.md) and
 is [`demo/analysis/`](../demo/analysis/); scripted agent walkthroughs for ten target groups,
 with recorded runs, are in [`demo/mcp/`](../demo/mcp/README.md) (both in German).
 
-## 6. Run the dashboard
+## 7. Run the dashboard
 
-The dashboard is a preview: you can sign up, log in, create stacks on a map, build layers
-from the layer library with an editor and a live preview, and rebuild or delete them. On
-request it shows the statistics of a stack, and in the editor those of a built layer; each
-load is one `stats` query against the quota. It runs no other query and has no profiles yet.
-In a second terminal:
+The dashboard is a preview: you can sign up, log in, set up the example, create stacks on a
+map, build layers from the layer library with an editor and a live preview, and rebuild or
+delete them. On request it shows the statistics of a stack, in the editor those of a built
+layer, and the example's best places; each load is one query against the quota. It runs no
+other query and cannot manage profiles yet. In a second terminal:
 
 ```bash
 cd geoqb-web
@@ -422,14 +500,15 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
 Open `http://localhost:3000/auth/login` and log in with `demo@geoqb.local.example.com` /
-`geoqb-local-demo`. The dashboard lists the demo stacks with their layers; **Layer library**
-in the side bar leads to the catalog and the editor. The first page load
+`geoqb-local-demo`. The dashboard lists the demo stacks with their layers; **Set up the
+example** on the overview adds the example stack; **Layer library** in the side bar leads to
+the catalog and the editor. The first page load
 compiles the app and can take half a minute. Use `localhost:3000`, not `127.0.0.1:3000`: the
 API only accepts browser requests from the origins in `CORS_ORIGINS`.
 
 See [`geoqb-web/README.md`](../geoqb-web/README.md) for what works and what is only a design preview.
 
-## 7. Stop and reset
+## 8. Stop and reset
 
 ```bash
 demo/start.sh stop
@@ -507,7 +586,7 @@ between them, and caches every answer for 24 hours. If layers fail or building i
 
    A stopped API first finishes the layers it was still building, with the old server list.
    Until it has ended, `demo/start.sh stop` says so and `demo/start.sh` refuses to start;
-   run both again later ([Stop and reset](#7-stop-and-reset)). Then rebuild the layers that
+   run both again later ([Stop and reset](#8-stop-and-reset)). Then rebuild the layers that
    failed with `reingest`.
 
 4. Check the timestamp: a server can answer with old data. The `osm3s.timestamp_osm_base` field

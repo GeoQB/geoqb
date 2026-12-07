@@ -18,8 +18,8 @@ flowchart LR
 | Component | Path | Technology | Role |
 |---|---|---|---|
 | API | [`geoqb-api/`](../geoqb-api/) | Python 3.10–3.12, FastAPI, SQLAlchemy, `h3` | The only place with logic: accounts, keys, quotas, layer building, all queries |
-| MCP server | [`geoqb-mcp/`](../geoqb-mcp/) | Python ≥ 3.10, MCP Python SDK 2.x, `httpx` | Thin wrapper that turns 17 tools into API calls. No state, no logic of its own |
-| Dashboard | [`geoqb-web/`](../geoqb-web/) | Next.js 16, React 19, TanStack Query, Tailwind, Leaflet | Preview UI: stacks, layer library, layer editor with preview |
+| MCP server | [`geoqb-mcp/`](../geoqb-mcp/) | Python ≥ 3.10, MCP Python SDK 2.x, `httpx` | Thin wrapper that turns 19 tools into API calls. No state, no logic of its own |
+| Dashboard | [`geoqb-web/`](../geoqb-web/) | Next.js 16, React 19, TanStack Query, Tailwind, Leaflet | Preview UI: stacks, layer library, layer editor with preview, the example stack |
 | Demo | [`demo/`](../demo/) | Bash, Python | Starts the API locally and connects an agent |
 | pyGeoQB | [`pyGeoQB/`](../pyGeoQB/) | Python, TigerGraph | The original 2022 library and CLI; not used by the components above |
 

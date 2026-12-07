@@ -9,7 +9,7 @@ list of endpoints. For a walk through every query with real output see
 - `GET /openapi.json` returns the OpenAPI schema with every request field. It describes the
   response fields of accounts, workspaces, layers, profiles, API keys and the layer library,
   but not the answers of queries, of the catalog and of the layer preview: those are shown in
-  [Getting started](GETTING_STARTED.md#3-query-the-stack) and explained in
+  [Getting started](GETTING_STARTED.md#4-query-the-stack) and explained in
   [Methods](METHODS.md). The schema is always served.
 - `/docs` (Swagger UI) and `/redoc` are only served when the API runs with `DEBUG=true`. The
   demo (`demo/start.sh`) does not set it, so `/docs` returns 404 there unless you restart the
@@ -110,8 +110,9 @@ Each account has a plan with two limits ([Configuration](CONFIGURATION.md#quotas
 
 Listing, reading and changing workspaces, layers, profiles and library definitions does not
 count, and neither does `POST /layer-preview`. Building a layer from a library definition
-(`POST /layer-assets/{id}/layers`) counts as a new layer. There is no
-endpoint that reports current usage.
+(`POST /layer-assets/{id}/layers`) counts as a new layer. Setting up an example
+(`POST /examples/{id}`) creates its layers as new layers; it needs room for all of them and
+otherwise answers 403 and creates nothing. There is no endpoint that reports current usage.
 
 ## Errors
 
@@ -123,8 +124,8 @@ answers 500 with the plain text `Internal Server Error`.
 | 400 | Signup with an e-mail that exists | `"Email already registered"` |
 | 401 | Wrong password, invalid or expired token, unknown or expired API key | `"Incorrect email or password"`, `"Could not validate credentials"` |
 | 403 | No credentials at all | `"Not authenticated"` |
-| 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"` |
-| 404 | Workspace, layer, profile, library definition or key not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"Layer asset not found"`, `"The supply layer was not found or is not built yet"` |
+| 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"`, `"The example needs 4 layers, but your plan allows 5 and 2 are in use. …"` |
+| 404 | Workspace, layer, profile, library definition, key or example not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"Layer asset not found"`, `"The supply layer was not found or is not built yet"`, `"Example 'x' not found. Examples: learning-places-erfurt"` |
 | 409 | An uploaded layer: `reingest`, or `PATCH` with tags, `bbox`, `resolution` or `value_tag` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."`, `"Uploaded layers cannot change bbox, resolution or value_tag. Upload the data again."` |
 | 409 | `PATCH` of a layer with a resolution other than its workspace's | `"The workspace sets the resolution of all its layers to 9."` |
 | 409 | Layer library: `from-layer` with an uploaded layer or with one that already belongs to a definition; `apply` to an uploaded layer or to a layer built from another definition | `"Uploaded layers have no definition that could be reused"`, `"This layer already belongs to an asset"`, `"Uploaded layers cannot take a definition"`, `"This layer belongs to another asset"` |
@@ -146,7 +147,7 @@ Every query answer has the same frame:
 | Field | Content |
 |---|---|
 | `workspace_id`, `workspace_name` | The stack |
-| (query-specific fields) | Examples in [Getting started](GETTING_STARTED.md#3-query-the-stack), meaning in [Methods](METHODS.md) |
+| (query-specific fields) | Examples in [Getting started](GETTING_STARTED.md#4-query-the-stack), meaning in [Methods](METHODS.md) |
 | `method` | For score, top-cells, compare-profiles, supply-demand and huff: a one-paragraph description of the method |
 | `layers_not_ready` | Layers that are pending, processing or failed and were left out, each with `status` and `error_message`. A failed layer's `note` says that building failed and that the layer stays out until a rebuild succeeds; a pending or processing one says "Layer is not built yet". |
 | `provenance` | Source, license, fetch time and `needs_rebuild` per layer ([Concepts](CONCEPTS.md#provenance)) |
@@ -159,6 +160,27 @@ the 6 km Erfurt demo stack, a `top-cells` query with `reach_m=10000` took 1.6 s,
 call sent during it waited 1.3 s, and two such queries sent together both answered after
 3.0 s. Sending queries in parallel therefore does not make them faster. See
 [Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design).
+
+## Example stacks
+
+`GET /examples` lists ready-made stacks that any account can set up: for each, what it shows
+(`summary`, `description`), its area, its `layers` (catalog entries with the `role` each plays),
+its `profiles` (weights by catalog id) and its `questions`, each with the `query` (`stats`,
+`top-cells`, `describe` or `score`) and the `arguments` that answer it. `workspace_id` is your
+copy of the example, or `null`.
+
+`POST /examples/{example_id}` sets an example up. It creates the workspace, its layers and its
+profiles as `POST /workspaces`, `POST /workspaces/{id}/layers` and
+`PUT /workspaces/{id}/profiles/{name}` do, so the layers build in the background and count
+against the layer quota. The answer, 201, has `created: true`, the `example`, the `workspace`,
+its `layers` (status `pending`) and its `profiles`. If you already have the example, nothing is
+created: the answer is 200 with `created: false` and your copy, and layers of it whose build
+failed are built again. After you delete the stack, the next `POST` sets the example up anew.
+When the answer starts builds, it closes the connection (`Connection: close`): the builds run
+on it after the answer, and a request sent over it next would wait for them.
+
+There is one example, `learning-places-erfurt`. [Getting started](GETTING_STARTED.md#2-start-from-the-example)
+sets it up and asks its questions with curl.
 
 ## Endpoints
 

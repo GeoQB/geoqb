@@ -113,7 +113,7 @@ demo/start.sh
 Das Skript installiert beim ersten Lauf API und MCP-Server in zwei getrennte virtuelle
 Umgebungen (etwa eine Minute), startet die API auf `http://127.0.0.1:8000`, legt ein
 Demo-Konto mit API-Key an und schreibt `.mcp.json` ins Hauptverzeichnis. Ein MCP-fähiger
-Agent, der dort gestartet wird (zum Beispiel Claude Code), hat damit Zugriff auf die 17
+Agent, der dort gestartet wird (zum Beispiel Claude Code), hat damit Zugriff auf die 19
 GeoQB-Werkzeuge und auf alle Stapel des Demo-Kontos.
 
 | | |
@@ -180,6 +180,14 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 `localhost` öffnen, nicht mit `127.0.0.1`: Die API erlaubt Anfragen aus dem Browser nur von
 `http://localhost:3000` (`CORS_ORIGINS`). Stapel, Schichtbibliothek und Schicht-Editor sind
 in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) beschrieben.
+
+Ein neues Konto ist leer. **Set up the example** auf der Übersicht legt den Beispielstapel
+„Learning places in Erfurt“ an: einen Stapel für 2 km um die Altstadt mit vier Schichten aus
+OpenStreetMap und dem Profil `lernreise`, also den Schichten und Gewichten des Bildes im README.
+Die Stapel-Seite erklärt das Beispiel, zeigt den Aufbau und auf Wunsch die fünf besten Orte. Ein
+Agent legt es auf Bitte an („Richte das GeoQB-Beispiel ein“), über die API geht es mit
+`POST /api/v1/examples/learning-places-erfurt`. Angelegt wird es nur auf Wunsch, auch im
+Demo-Konto.
 
 ## Demos
 

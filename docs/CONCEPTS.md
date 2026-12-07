@@ -31,6 +31,18 @@ workspace lack an area or a resolution.
 
 The area and the resolution cannot be changed after the workspace is created.
 
+### Example stack
+
+Every account can set up a ready-made stack on request: "Learning places in Erfurt"
+(`learning-places-erfurt`), a stack for 2 km around the old town of Erfurt with four layers from
+the [catalog](#catalog) and the [profile](#profile) `lernreise`, for a team that looks for places
+and people for a learning journey. Its definition says what each layer is for and which
+questions the stack answers. Setting it up (`POST /api/v1/examples/learning-places-erfurt`, the
+MCP tool `geoqb_set_up_example` or **Set up the example** in the dashboard) creates an ordinary
+workspace with ordinary layers and a profile, which you can change or delete like any other. An
+account has one copy at a time: asking again returns it, and after it is deleted the example can
+be set up again.
+
 ## Layer
 
 A **layer** is one kind of place in the stack's area: all libraries, all bus stops, all

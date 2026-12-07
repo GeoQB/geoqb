@@ -83,12 +83,24 @@ flowchart LR
    Angebot und Nachfrage, Marktanteile.
 5. **Aufräumen:** Stapel löschen oder für Menschen im Dashboard stehen lassen.
 
+Bittet der Nutzer um ein Beispiel oder einen Einstieg, ersetzt `geoqb_set_up_example` die
+Schritte 1 bis 3: Es legt den Beispielstapel „Learning places in Erfurt“ im Konto an und nennt
+die Fragen, die er beantwortet, jede mit Abfrage und Argumenten. Ein zweiter Aufruf legt keine
+zweite Kopie an, sondern baut gescheiterte Schichten neu.
+
 ## 6. Werkzeuge des MCP-Servers
 
 Bewusst wenige Werkzeuge mit strukturierten Parametern. Freie Abfragesprachen (GSQL, SPARQL,
-Overpass QL) gibt es für Agenten nicht. Der Server hat 17 Werkzeuge; jedes ist ein oder zwei
+Overpass QL) gibt es für Agenten nicht. Der Server hat 19 Werkzeuge; jedes ist ein oder zwei
 Aufrufe der API, nur `geoqb_get_stack` fragt beim Warten alle 3 s nach den Schichten. Die
 vollständige Beschreibung steht in [`geoqb-mcp/README.md`](../geoqb-mcp/README.md).
+
+### Beispiel
+
+| Werkzeug | Zweck | API |
+|----------|-------|-----|
+| `geoqb_list_examples()` | Zeigt die fertigen Beispielstapel: was sie zeigen, ihre Schichten und Profile, die Fragen, die sie beantworten, und die eigene Kopie, falls es sie gibt. | `GET /examples` |
+| `geoqb_set_up_example(example_id)` | Legt einen Beispielstapel im eigenen Konto an, heute nur „learning-places-erfurt“. Gibt es die Kopie schon, entsteht nichts Neues; gescheiterte Schichten werden neu gebaut. | `POST /examples/{id}` |
 
 ### Erkunden
 
@@ -154,6 +166,7 @@ Angebot und Nachfrage und eigene Schichten.
 | Profile | Umgesetzt. Benannte Gewichtssätze je Workspace, Vergleich zweier Profile Zelle für Zelle. |
 | Eigene Schichten und Werte | Umgesetzt. Hochladen von Punkten mit Werten; Werte aus OSM-Tags (`value_tag`). |
 | Angebot und Nachfrage, Wettbewerb | Umgesetzt. 2SFCA (`supply-demand`) und Huff-Modell (`huff`). |
+| Beispielstapel | Umgesetzt. `GET /examples` und `POST /examples/{id}`: ein fertiger Stapel auf Wunsch in jedem Konto, angelegt über dieselben Wege wie Stapel, Schichten und Profile von Hand. Keine Änderung an der Datenbank; die Kopie erkennt die API an einem Nutzungsereignis. |
 
 ## 8. Leitplanken
 
@@ -174,7 +187,7 @@ Angebot und Nachfrage und eigene Schichten.
 |-------|--------|-------|
 | 0 | API startet, Dashboard baut. | Erledigt. |
 | 1 | API abfragbar machen: Abschnitt 7. | Erledigt. Geprüft mit einem Lernort-Stapel für Erfurt gegen echte OpenStreetMap-Daten. |
-| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, lokal über stdio. | Erledigt. 17 Werkzeuge. Geprüft über den MCP-Python-Client gegen die lokale Demo-API. |
+| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, lokal über stdio. | Erledigt. 19 Werkzeuge. Geprüft über den MCP-Python-Client gegen die lokale Demo-API. |
 | 2a | Bewertung als Potential mit Profilen, Modelle für Angebot und Nachfrage (2SFCA) und Wettbewerb (Huff), eigene Schichten. | Erledigt. Durchlauf für Erfurt in `demo/analysis/` mit aufgezeichnetem Bericht. |
 | 2b | Demo mit einem Befehl: `demo/start.sh` startet die API auf SQLite, legt ein Demo-Konto mit API-Key an und verbindet einen Agenten über `.mcp.json`. | Erledigt. |
 | 3 | Interne Demos mit Fachagenten. Erster Agent: Lernort-Analyse für Lernreisen, Rollenbeschreibung in `geoqb-mcp/agents/lernort-analyst.md`. | Läuft. Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |

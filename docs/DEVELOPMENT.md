@@ -14,14 +14,17 @@ geoqb-api/            REST API (FastAPI): the core of GeoQB
     schemas.py        request and response models
     auth.py           passwords, JWT, API keys
     catalog.py        ready-made layer definitions
-    api/v1/           routers: auth, api_keys, workspaces, layers, query, catalog, layer_assets
+    examples.py       example stacks that accounts set up on request
+    api/v1/           routers: auth, api_keys, workspaces, layers, query, catalog, layer_assets,
+                      examples
     services/         overpass, ingestion, geo, potential, query, spatial_models, quota,
                       layer_preview
   tests/              pytest suite
 geoqb-mcp/            MCP server for agents
-  geoqb_mcp/server.py all 17 tools
+  geoqb_mcp/server.py all 19 tools
   agents/             role descriptions for agents (German)
-geoqb-web/            dashboard (Next.js 16); src/components/layers/ holds the layer editor
+geoqb-web/            dashboard (Next.js 16); src/components/layers/ holds the layer editor,
+                      src/components/examples/ the example's guide
 demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/; the Docker
                       demo's services in docker-compose.yml and its image in docker/
 docs/                 documentation; docs/scripts/ holds documentation tooling
@@ -109,7 +112,7 @@ demo/start.sh stop && rm demo/.data/geoqb-demo.db && demo/start.sh
 ```
 
 If the API is still building layers, `demo/start.sh stop` says so and exits with 1, and the
-database stays; run the line again later ([Getting started](GETTING_STARTED.md#7-stop-and-reset)).
+database stays; run the line again later ([Getting started](GETTING_STARTED.md#8-stop-and-reset)).
 This deletes all accounts, stacks and cached Overpass answers; the next start creates a new
 demo account and key and writes it to `.mcp.json`. Restart a running agent afterwards: the MCP
 server reads the key only when it starts, and with the old one every tool answers with error
@@ -148,6 +151,24 @@ Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
 5. Update the table of entries in [Concepts](CONCEPTS.md#catalog).
 
 The API reads the catalog at startup; restart it to see the change.
+
+### Add or change an example
+
+Examples live in `EXAMPLES` in `geoqb-api/app/examples.py`. An example has an `id`, a `name`, a
+`summary` (it becomes the stack's description), a `description`, an `area`, `layers` as catalog
+ids with the `role` each plays, `profiles` with weights by catalog id, and `questions`, each with
+the `query` (`stats`, `top-cells`, `describe` or `score`) and its `arguments`. The layers take
+name, tags and counting settings from the catalog.
+
+1. Keep it small. `test_example_definitions_are_valid` checks that the layers fit the free
+   plan's default layer limit with room to spare, that profiles weigh only the example's layers
+   and that questions use known queries and profiles.
+2. Choose an area the stack page's map shows well: at its default height the map shows a radius
+   of up to about 2 km at zoom 12; larger areas appear small.
+3. Set it up against the real Overpass servers and ask every question;
+   `test_example_answers_its_questions` asks them against fixed data.
+4. The dashboard offers the first example in the list. Copies that accounts set up earlier keep
+   their old layers and profiles: they are ordinary stacks.
 
 ### Add or change an endpoint
 

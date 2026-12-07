@@ -28,10 +28,10 @@ GeoQB is a **preview**. There is no tagged release yet.
 
 | Component | Path | Status |
 |---|---|---|
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 143 tests. |
-| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview; an example stack that any account can set up. 143 tests. |
+| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 19 tools that let an agent build and query stacks or set up the example. |
 | Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
-| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; statistics on request, no other queries and no profiles yet; the settings and billing pages are design previews. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview, and the example stack, which explains itself and shows its best places; statistics and those best places on request, no other queries and no profile editing yet; the settings and billing pages are design previews. |
 | Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.dev.yml`](docker-compose.dev.yml), [`start.sh`](start.sh), [`start.bat`](start.bat), [`Makefile`](Makefile), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
 | pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
 | Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
@@ -54,6 +54,11 @@ The script installs the API and the MCP server into two virtual environments, st
 at `http://127.0.0.1:8000` with a local SQLite database, creates a demo account with an API
 key and writes `.mcp.json`. Then:
 
+- **Start from the example.** Click **Set up the example** in the dashboard, or ask an agent to
+  "set up the GeoQB example". GeoQB builds the four layers and the profile of the picture above
+  for 2 km around the old town of Erfurt in your account and says which questions to ask; with
+  curl it is `POST /api/v1/examples/learning-places-erfurt`
+  ([Getting started](docs/GETTING_STARTED.md#2-start-from-the-example)).
 - **Ask an agent.** Start an MCP-capable agent such as Claude Code in the repository root. It
   finds the GeoQB tools. On first start it asks whether to use the `geoqb` server from
   `.mcp.json`; confirm it. In Claude Code `/mcp` shows whether the server is connected. Ask,
@@ -67,8 +72,8 @@ key and writes `.mcp.json`. Then:
 - **Watch an agent at work.** `geoqb-mcp/.venv/bin/python demo/mcp/lernort_walkthrough.py`
   plays a scripted analysis through the MCP server; [`demo/mcp/`](demo/mcp/) has ten of them
   with recorded runs (in German).
-- **Open the dashboard.** Create stacks and build layers with the editor; see
-  [`geoqb-web/`](geoqb-web/).
+- **Open the dashboard.** Set up the example, create stacks and build layers with the editor;
+  see [`geoqb-web/`](geoqb-web/).
 
 `demo/start.sh stop` stops the API. The `start.sh` in the repository root is something else: a
 draft that starts the development stack in `docker-compose.dev.yml`, with PostgreSQL and Redis

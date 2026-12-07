@@ -65,8 +65,8 @@ Before:
 - [ ] Dashboard checks pass: `npm run lint`, `npm run type-check`, `npm run build` in
       `geoqb-web/`.
 - [ ] From a fresh clone: `demo/start.sh` works, the demo account can log in to the
-      dashboard, an agent sees 17 tools, `demo/analysis/run_demo.py` completes, and
-      `demo/start.sh stop` stops the API.
+      dashboard, an agent sees 19 tools, the demo account can set up the example in the
+      dashboard, `demo/analysis/run_demo.py` completes, and `demo/start.sh stop` stops the API.
 - [ ] The endpoint table is current:
       `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`.
 - [ ] No broken links or anchors in Markdown files: `python3 docs/scripts/check_links.py`.

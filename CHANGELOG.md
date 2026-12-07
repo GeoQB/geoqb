@@ -51,7 +51,7 @@ this work.
   `Lärmschutz`, find nothing. A query has at most 100 characters (422 otherwise). `parks`
   covers `leisure=park` and `leisure=nature_reserve`, with the keywords Parkanlage, Grünanlage
   and Grünfläche, but not `leisure=garden`, which mostly marks private and allotment gardens.
-- **MCP server** (`geoqb-mcp/`) with 17 tools, so that AI agents can build and query stacks,
+- **MCP server** (`geoqb-mcp/`) with 19 tools, so that AI agents can build and query stacks,
   and a role description for a learning-place analyst agent (German). `geoqb_upload_layer`
   takes `polarity`, `weight`, `reach_m` and `max_count` with the API's defaults, so that a
   demand layer can get weight 0 and stay out of scores. The instructions and tool descriptions
@@ -131,6 +131,20 @@ this work.
 - **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
   real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
   the profile Lernreise on H3 resolution 9.
+- **Example stack on request.** Every account can set up "Learning places in Erfurt"
+  (`learning-places-erfurt`): the four layers and the profile lernreise of the README picture,
+  for 2 km around the old town of Erfurt on H3 resolution 9, with a description, the role of
+  each layer and four questions, each with the query and arguments that answer it.
+  `GET /api/v1/examples` lists the examples and the account's copy;
+  `POST /api/v1/examples/{example_id}` sets one up through the same code as creating a
+  workspace, its layers and its profile by hand, so building, checks and quotas are the same.
+  It needs room for all four layers and otherwise creates nothing. Asking again returns the
+  existing copy and builds its failed layers again; after the stack is deleted, the example is
+  set up anew. Definitions in `geoqb-api/app/examples.py`. MCP tools `geoqb_list_examples` and
+  `geoqb_set_up_example`. In the dashboard, **Set up the example** is on the overview and the
+  stacks page; the example's stack page explains the example and its layers, follows the build
+  (with **Try again** for failed layers) and shows its five best places on request (one query),
+  numbered on the map.
 
 ### Changed
 
@@ -220,6 +234,9 @@ this work.
   `geoqb-web/` and turns off the Next.js upgrade reminders. This takes up the Dependabot pull
   requests #13 to #16 (Next.js, PostCSS, ESLint, glob, fast-xml-parser); `npm audit` reports
   no advisories for the dashboard.
+- `docs/GETTING_STARTED.md`: the point 50.9777, 11.0292 is called Fischmarkt instead of
+  Domplatz; it is the square in front of the town hall. A new section 2 sets up the example; the
+  later sections are numbered one higher.
 
 ### Fixed
 
@@ -350,5 +367,7 @@ this work.
   is past its end of life). CI, `geoqb-web/Dockerfile` and `geoqb-web/Dockerfile.dev`, used
   by the `frontend` service of `docker-compose.dev.yml`, now use Node.js 22 instead of 20 and 18.
   Run `npm ci` in `geoqb-web/` again after pulling.
+- The example needs no database change: the account's copy is found through a usage event
+  (`example_created`). Existing databases, the demo's Docker volume included, keep working.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/393955c...HEAD

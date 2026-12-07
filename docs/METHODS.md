@@ -91,7 +91,7 @@ outside the circle is **the margin**: 2 km wide at the sides and (radius + 2 km)
 radius in the corners, 3.7 km for a 2 km radius and 5.3 km for 6 km. For small areas most of
 the loaded square is margin: 80 % of it for a 2 km radius, 56 % for 6 km and 33 % for 25 km.
 How much of the data lies there depends on where the places are: in the 2 km stack of
-[Getting started](GETTING_STARTED.md#4-supply-demand-and-competition), 29 of the 67
+[Getting started](GETTING_STARTED.md#5-supply-demand-and-competition), 29 of the 67
 supermarkets do. The margin exists so that places near the edge of the area see the features
 just outside it; without it their scores would be too low (the edge effect; see Van Meter et
 al. 2010 in the references).
@@ -217,7 +217,7 @@ Scores and potentials are rounded to three decimals in answers.
 features, not the worst places of the area: cells farther from every feature are never
 listed, although they score 0 with attracting layers and are often the real gaps. With
 `layer_id` the candidates come from that layer alone. In the stack of
-[Getting started](GETTING_STARTED.md#3-query-the-stack), `order=worst&layer_id=<libraries>`
+[Getting started](GETTING_STARTED.md#4-query-the-stack), `order=worst&layer_id=<libraries>`
 reports 0.468 as the worst cell, while three cells in the area have no library within reach
 and score 0. Ranking a repelling layer alone with `order=best` lists the least affected cells
 next to its features, not the places free of it. To find gaps, score chosen points with
@@ -279,7 +279,7 @@ The answer contains:
 | Field | Meaning |
 |---|---|
 | `summary.facilities`, `summary.total_capacity` | all facilities of the supply layer, those in the margin included |
-| `summary.capacity_per_demand_overall` | total capacity / total demand, ignoring distance. The capacity includes the margin, the demand does not (see below), so the ratio overstates the area's supply, most for small areas: in the 2 km stack of [Getting started](GETTING_STARTED.md#4-supply-demand-and-competition) only 38 of the 67 supermarkets lie inside the area, and 0.016341 would be 0.009268 with those alone. Compare `mean_accessibility` instead. |
+| `summary.capacity_per_demand_overall` | total capacity / total demand, ignoring distance. The capacity includes the margin, the demand does not (see below), so the ratio overstates the area's supply, most for small areas: in the 2 km stack of [Getting started](GETTING_STARTED.md#5-supply-demand-and-competition) only 38 of the 67 supermarkets lie inside the area, and 0.016341 would be 0.009268 with those alone. Compare `mean_accessibility` instead. |
 | `summary.mean_accessibility` | demand-weighted mean of *A_i* |
 | `summary.share_of_demand_without_access` | share of demand in cells with *A_i* = 0 |
 | `underserved_cells` | lowest *A_i* first, larger demand first among equals |

@@ -162,7 +162,7 @@ without parameter values, to `demo/.data/api.log`). If the API is already runnin
 first with `demo/start.sh stop`; settings only apply when the API starts. An API that is still
 building layers finishes those builds first, with its old settings; `demo/start.sh stop` then
 says so and exits with 1, and `demo/start.sh` does not start a second API until it has ended
-([Getting started](GETTING_STARTED.md#7-stop-and-reset)).
+([Getting started](GETTING_STARTED.md#8-stop-and-reset)).
 
 `GEOQB_API_URL` and `GEOQB_API_KEY` have the same names as the MCP server's settings. If they
 are still exported for another API, the scripts in `demo/mcp/` build their stacks there; unset

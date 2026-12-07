@@ -4,9 +4,10 @@ A web dashboard for the [GeoQB API](../geoqb-api/), built with Next.js 16, React
 TanStack Query, Zustand, Tailwind CSS and Leaflet.
 
 Status: **preview.** You can create stacks on a map, build layers from a layer library with an
-editor and a live preview, and look at what an agent or a script has built. Profiles and the
-queries (scores, supply and demand, market shares) are not in the dashboard yet; use the API
-or an agent for those.
+editor and a live preview, set up an example stack that explains itself, and look at what an
+agent or a script has built. Profiles and the queries (scores, supply and demand, market
+shares) are not in the dashboard yet, apart from the example's best places; use the API or an
+agent for those.
 
 The design, the idea of a layer definition as a reusable asset and the screens are described in
 [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) (German).
@@ -17,17 +18,18 @@ The design, the idea of a layer definition as a reusable asset and the screens a
 |---|---|---|
 | Landing page | `/` | Static page: what GeoQB does, license and OpenStreetMap attribution |
 | Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage. There is no password reset, and the login page says so: neither the dashboard nor the API can reset or change a password, and whoever runs the server can only replace it directly in the database ([Security](../SECURITY.md#security-properties-of-the-api)). A login lasts 30 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES` in the API) and is not renewed. After that, actions fail with "Could not validate credentials" or "Not authenticated", and lists can look empty; reloading the page leads to the login. |
-| Overview | `/dashboard` | Lists stacks, counts layers and shows the plan. It does not show query usage, because the API has no endpoint for it. |
-| Stacks | `/dashboard/workspaces` | List and delete stacks; create a stack by picking center and radius (up to 25 km) on a map |
-| Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("out of date · update" when the definition changed, "differs from library · reset" when the layer was changed in the stack, both ask before they overwrite; "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query) |
+| Overview | `/dashboard` | Lists stacks, counts layers and shows the plan; sets up the example or opens it. It does not show query usage, because the API has no endpoint for it. |
+| Stacks | `/dashboard/workspaces` | List and delete stacks; create a stack by picking center and radius (up to 25 km) on a map; set up the example |
+| Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("out of date · update" when the definition changed, "differs from library · reset" when the layer was changed in the stack, both ask before they overwrite; "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query); for the example stack: what it shows, the role and profile weight of each layer, the build progress, four questions to ask, and its five best places on request (counts as one query), numbered on the map |
 | Layer library | `/dashboard/layers` | Your saved layer definitions, searched by name, description, topic and tags, and the catalog, which the API also searches by German keywords such as "bibliothek"; build a definition in a stack with one click. Each card counts the layers built from it that are out of date or differ from it. |
 | Layer editor | `/dashboard/layers/edit` | Define tags, value tag, polarity, weight, reach and `max_count`, with checks as you type, a decay curve for the reach, and a preview of what the tags find around a stack, in the box a build loads (counts, coverage, examples, map). Save to the library, or save and build; a saved definition without changes is built as it is ("Build in …"). The editor shows a layer's statistics on request (Show statistics), as the stack page does; each load counts as one query. |
 | Settings | `/dashboard/settings` | **Design preview.** Shows name, e-mail and plan. Profile and password changes, two-factor authentication and notifications are not implemented, in the dashboard or in the API; the forms are disabled and the page says so. It also says that there is no supported way yet to change a password or e-mail address or to delete an account. |
 | Billing | `/dashboard/billing` | **Design preview.** Plans and prices are not real and there is no billing backend; the page says so, and its buttons are disabled. |
 
-Not there yet: profiles, any query or analysis screen, uploads, API keys, an agent activity
-view and hexagon maps. `docs/UI_CONCEPT.md` section 5 sketches some of them. An agent or a
-script needs an API key of the account it works for; create one with a login token and
+Not there yet: editing profiles, query and analysis screens (apart from statistics, the
+example's best places are the only answer shown), uploads, API keys, an agent activity view
+and hexagon maps. `docs/UI_CONCEPT.md` section 5 sketches some of them. An agent or a script
+needs an API key of the account it works for; create one with a login token and
 `POST /api/v1/api-keys`, see [API key](../docs/API.md#api-key-scripts-agents).
 
 A stack layer or a library definition may have no reach of its own, for example one an agent

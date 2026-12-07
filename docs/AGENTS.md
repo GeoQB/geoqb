@@ -24,7 +24,7 @@ entries or OpenStreetMap tags, weights and profiles.
 The quickest way is the demo: `demo/start.sh` starts a local API, creates an API key for the
 demo account and writes `.mcp.json` in the repository root. Claude Code, or any MCP client that
 reads `.mcp.json`, started in the repository root gets the GeoQB tools. See
-[Getting started](GETTING_STARTED.md#5-ask-an-agent).
+[Getting started](GETTING_STARTED.md#6-ask-an-agent).
 
 For another API or account, install the server in its own virtual environment and configure
 `GEOQB_API_URL` and `GEOQB_API_KEY` as described in the
@@ -64,10 +64,15 @@ The server sends these instructions to the agent when it connects (`INSTRUCTIONS
    `geoqb_market_shares` (Huff). A demand layer also counts in scores like any other layer,
    so it gets weight 0 (`geoqb_upload_layer` and `geoqb_add_layer` both take a `weight`).
 
+When the user asks for an example or a place to start, `geoqb_set_up_example` takes the place of
+steps 1 to 3: it sets up the example stack "Learning places in Erfurt" in the account and
+returns what it shows and the questions it answers, each with the query and its arguments.
+Asking again creates no second copy; it builds the copy's failed layers again.
+
 `geoqb_upload_layer` takes the points inside the tool call, and the MCP server cannot read a
 file or a URL. That suits up to a few hundred points. Upload larger data, such as a census
 grid, with `POST /api/v1/workspaces/{id}/layers/upload`
-([Getting started](GETTING_STARTED.md#4-supply-demand-and-competition)) and give the agent the
+([Getting started](GETTING_STARTED.md#5-supply-demand-and-competition)) and give the agent the
 layer id.
 
 `geoqb_create_stack` takes an H3 resolution from 7 to 10; the API refuses others (422). Its
@@ -82,11 +87,12 @@ license and fetch time from the `provenance` block. A layer with `needs_rebuild`
 was changed after its data was fetched, so the answer used its old data; `geoqb_get_stack`
 shows the same flag.
 
-## The 17 tools
+## The 19 tools
 
 | Group | Tools |
 |---|---|
 | Explore | `geoqb_search_tags` |
+| Examples | `geoqb_list_examples`, `geoqb_set_up_example` |
 | Compose and build | `geoqb_create_stack`, `geoqb_add_layer`, `geoqb_upload_layer`, `geoqb_get_stack`, `geoqb_list_stacks`, `geoqb_remove_layer`, `geoqb_delete_stack` |
 | Ask | `geoqb_layer_stats`, `geoqb_top_cells`, `geoqb_describe_location`, `geoqb_score_locations` |
 | Profiles | `geoqb_set_profile`, `geoqb_list_profiles`, `geoqb_compare_profiles` |
@@ -97,7 +103,8 @@ Some API functions have no tool: changing a stack or a layer, rebuilding a layer
 `/layer-preview`), and API key management. Agents remove and add a layer instead of changing
 or rebuilding it. The layer added again gets a new id, and profiles refer to layers by id: set
 every profile that used the old layer again with the new id (`geoqb_set_profile`), or the
-layer has weight 0 in it.
+layer has weight 0 in it. For the example, `geoqb_set_up_example` rebuilds failed layers in
+place and keeps the profile.
 
 ## What agents should and should not conclude
 
