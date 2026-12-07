@@ -2,7 +2,7 @@
 
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import create_engine
@@ -74,7 +74,8 @@ def test_second_request_is_answered_from_the_cache(sessions, server):
 def test_expired_answer_is_fetched_again_and_replaced(sessions, server):
     queries, _ = server
     db = sessions()
-    old = datetime.utcnow() - timedelta(hours=25)
+    # Naive UTC like the column's values, without the deprecated datetime.utcnow().
+    old = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=25)
     db.add(
         OverpassCache(
             cache_key=overpass._cache_key(TAGS, BBOX), fetched_at=old, features=[]
