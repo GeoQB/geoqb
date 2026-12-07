@@ -55,7 +55,8 @@ that means for results.
   clients that query in parallel.
 - Answers are cached in the database for `OVERPASS_CACHE_TTL_HOURS` (24 hours by default),
   keyed by the exact tag set and bounding box. A second layer with the same tags and area, or
-  a rebuild within that time, does not contact Overpass.
+  a rebuild (`reingest`) within that time, gets the cached answer and does not contact
+  Overpass, so it does not pick up recent OpenStreetMap edits either.
 
 ### Features and H3 cells
 
@@ -134,8 +135,8 @@ Consequences:
   1.0 when `max_count` is 1.
 - More features than `max_count` do not raise the potential further. Density saturates on
   purpose, so that a street with forty cafés does not outweigh everything else.
-- Missing features count as 0: a place with one café at 0 m and nothing else gets the same
-  potential as described above, not a higher one.
+- Fewer than `max_count` features within reach count as zeros in the empty ranks. That is why
+  a single feature can never give more than 0.571 when `max_count` is 3.
 
 ### Combining layers
 
@@ -173,9 +174,10 @@ Scores and potentials are rounded to three decimals in answers.
 1. **Resolution.** The stack's resolution if the workspace has one, otherwise the most common
    resolution among its built layers, otherwise 9.
 2. **Candidate cells.** Every cell that holds a feature of any built layer (or of the layer
-   given in `layer_id`), plus the ring of six cells around it. The best spot is often next to
-   a feature rather than on it. Cells without anything nearby are not scored, because their
-   score would be 0 anyway.
+   given in `layer_id`), plus the ring of six cells around it, because the best spot is often
+   next to a feature rather than on it. Cells farther from every feature are not scored, even
+   where a layer with a long reach would give them a score above 0. With resolution 9 the ring
+   reaches roughly 300 to 500 m beyond each feature.
 3. **Clipping.** If the workspace has an area, only cells whose center lies within the radius
    are kept; cells in the margin are dropped. Without an area nothing is clipped.
 4. **Limit.** More than 50 000 candidate cells is refused with status 422; use a smaller area
