@@ -138,6 +138,7 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Removed
 
+- A screenshot of a local configuration file in `pyGeoQB/docs/images/`.
 - Internal business documents, duplicate READMEs, a checked-in virtual environment, editor
   and OS files and pitch material.
 - Generated documents that described features GeoQB does not have (Stripe billing, SendGrid
