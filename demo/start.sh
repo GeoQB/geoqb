@@ -26,6 +26,11 @@ api_pid() {
   fi
 }
 
+# The port that process was started on
+api_port() {
+  ps -p "$1" -o args= 2>/dev/null | sed -n 's/.*--port \([0-9][0-9]*\).*/\1/p' || true
+}
+
 # On a stop the API answers no more requests, but it finishes the layer builds that
 # are running or queued first. With slow Overpass servers that can take many minutes.
 still_building() {
@@ -100,8 +105,18 @@ fi
 if curl -fs "$API_URL/health" >/dev/null 2>&1; then
   echo "GeoQB API is already running at $API_URL."
 elif [ -n "$(api_pid)" ]; then
-  # A stopped API that still builds layers would race a new one on the same database
-  still_building "$(api_pid)"
+  # Only one API per database: a second one would race the first. The first may
+  # answer on another port, or be stopped and still building layers.
+  RUNNING_PID="$(api_pid)"
+  RUNNING_PORT="$(api_port "$RUNNING_PID")"
+  if [ -n "$RUNNING_PORT" ] && [ "$RUNNING_PORT" != "$PORT" ] \
+    && curl -fs "http://127.0.0.1:$RUNNING_PORT/health" >/dev/null 2>&1; then
+    echo "The GeoQB demo API (process $RUNNING_PID) already runs on this database at" >&2
+    echo "http://127.0.0.1:$RUNNING_PORT. Use GEOQB_DEMO_PORT=$RUNNING_PORT, or run" >&2
+    echo "'demo/start.sh stop' first to start it on port $PORT." >&2
+    exit 1
+  fi
+  still_building "$RUNNING_PID"
   exit 1
 else
   echo "Starting the GeoQB API at $API_URL ..."

@@ -169,7 +169,9 @@ are still exported for another API, the scripts in `demo/mcp/` build their stack
 them to use the local demo.
 
 A variable set in front of `demo/start.sh` only reaches that script. With another port, give
-`GEOQB_DEMO_PORT` to the demo scripts as well, or export it once:
+`GEOQB_DEMO_PORT` to the demo scripts as well, or export it once. Stop a running demo first
+(`demo/start.sh stop`): the script runs one API on the demo database, and while one answers
+on another port it says which and starts nothing.
 
 ```bash
 GEOQB_DEMO_PORT=8001 demo/start.sh
