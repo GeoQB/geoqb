@@ -34,7 +34,7 @@ The variables it must set are listed under [Preparation](../README.md#preparatio
 README, together with the population file that some examples need.
 
 ## Step 5 : Setup your virtual environment and install dependencies
-Using the provided **bootstrap.sh** script you create a virtual envionment.
+Using the provided **bootstrap.sh** script you create a virtual environment.
 We activate it and install the required libraries.
 
 In the following example we use **env1** as name of our virtual environment. 

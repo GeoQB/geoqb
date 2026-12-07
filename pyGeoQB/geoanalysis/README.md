@@ -1,10 +1,6 @@
-# pyGeoQB Package
+# geoanalysis (pyGeoQB)
 
-This package contains data structures and functions for context sensitive multi-layer graph-analysis.
-
-It is used to integrate and manage data from Enterprise Knowledge Graphs, 
-from public open data sources, and from traditional databases in multi-layer property graphs in the TigerGraph platform.
-
----
-[Github-flavored Markdown](https://guides.github.com/features/mastering-markdown/)
-is used to write the content.
+The library code of pyGeoQB, the original GeoQB library from 2022: layers of OpenStreetMap
+data from Sophox and Overpass on an H3 grid, kept in a local workspace folder and analyzed in
+TigerGraph. It is not published and is not used by the GeoQB API. See
+[the pyGeoQB README](../README.md).

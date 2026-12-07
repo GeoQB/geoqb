@@ -2,7 +2,11 @@
 > [Graph for All hackathon](https://devpost.com/software/geoqb). It is kept in this repository
 > as a reference and is **not published**: there is no package on PyPI, and it can only be run
 > from a source checkout. It needs a TigerGraph Cloud instance and was last worked on in 2022;
-> its unpinned requirements no longer install as they are (see [Setup today](#setup-today)).
+> its requirements no longer install as they are (see [Setup today](#setup-today)). Several
+> commands and example scripts do not work as the 2022 text promised;
+> [How to use the CLI?](#how-to-use-the-cli) and
+> [How to run the examples?](#how-to-run-the-examples) say which. For this revision the code
+> was read, not run.
 >
 > The current GeoQB is the REST API in [`geoqb-api/`](../geoqb-api/), with the MCP server and
 > the demo. It reimplements the core idea of pyGeoQB, layers from OpenStreetMap on a shared H3
@@ -15,7 +19,7 @@
 
 ## What inspired our work on pyGeoQB?
 
-The Google [data-commons-sustainability initiative](https://blog-google.cdn.ampproject.org/c/s/blog.google/outreach-initiatives/sustainability/data-commons-sustainability/amp/) addresses the same problem as we did when we started GeoQB. Using **pyGeoQB** we can wrap a layer around the **Data Commons Knowledge Graph** which allows fast import and blending of data into existing data structures, modeled in TigerGraph or any other graph database.
+The Google [Data Commons sustainability initiative](https://blog.google/outreach-initiatives/sustainability/data-commons-sustainability/) addresses the same problem as we did when we started GeoQB. We wanted pyGeoQB to wrap knowledge graphs such as Data Commons as layers and blend their data into existing graph structures. A Data Commons connector was never built, and the only graph database pyGeoQB supports is TigerGraph.
 
 <!-- TOC start -->
 - [What is the problem we are solving ... and how?](#what-is-the-problem-we-are-solving-and-how)
@@ -66,7 +70,7 @@ a methodology which allows us to provide contextualized data assets in a form wh
 
 The core concept for our work is named _managed graph layer_.
 Layers are defined by metadata exposed with public datasets, or by queries.
-Sparql queries are used to read data from public triples stores, and Overpass QL is used to query the Oberpass API for OpenStreetmap data.
+Sparql queries are used to read data from public triples stores, and Overpass QL is used to query the Overpass API for OpenStreetmap data.
 The data layers will be staged, indexed and integrated in a unified analysis data model, which is managed in the TigerGraph platform.
 
 
@@ -92,8 +96,7 @@ X: Next Generation Knowledge management to showcase personal decision support fo
 <!-- TOC --><a name="overview"></a>
 # Overview
 Our pyGeoQB package has been created during the [_Graph-FOR-All hackathon_](https://devpost.com/software/geoqb).
-* A presentation about this work has been accepted by the Knowledge Graph Conference (NYC, KGC2022)
-  and will be presented online in May 2022.
+* The work was presented at the Knowledge Graph Conference 2022 (KGC2022, online, May 2022).
 
 <!-- TOC --><a name="introduction"></a>
 ## Introduction:
@@ -114,7 +117,7 @@ But the integration of data models from multiple domains is still a non-trivial 
 Ontologies have been developed to express the knowledge models of existing systems,
 Knowledge graphs are in the focus of many projects, products, and start-ups.
 
-But how can we combine all those knowledge spread across many graphs in such a way that allows us for a flexible information management and data analysis, using ML and AI systems, without becoming an export in all the related domains?
+But how can we combine all those knowledge spread across many graphs in such a way that allows us for a flexible information management and data analysis, using ML and AI systems, without becoming an expert in all the related domains?
 
 Or in short: How can we link data from multiple sources very efficiently to prepare the input for advanced spatial analysis, combined with time-series analysis, structural analysis, and NLP?
 
@@ -134,7 +137,7 @@ But this is far away from convenient information retrieval and requires a lot of
 
 Assume a simple and reusable load operation for the graph database, which maps the raw data into a knowledge model. With this we can establish scalable integrated graph layers, to represent a variety of reusable data models which all fit particular use cases.
 
-We would be interested in investigating individual aspect of, let’s say, sustainability related facts in a particular layer on its own, or any combinations of them. And by adding variable personal preferences to the data structures, we would be able to feed a powerful analytics engine which helps us to understand the interaction of several aspects, represented as graph layers, and to cater to the needs of an individual, a community, or the society. The most important aspect of such an approach would be it’s ability to provide personalized results, rather than just generic maps which are sometimes hard to interprete.
+We would be interested in investigating individual aspect of, let’s say, sustainability related facts in a particular layer on its own, or any combinations of them. And by adding variable personal preferences to the data structures, we would be able to feed a powerful analytics engine which helps us to understand the interaction of several aspects, represented as graph layers, and to cater to the needs of an individual, a community, or the society. The most important aspect of such an approach would be its ability to provide personalized results, rather than just generic maps which are sometimes hard to interpret.
 
 Such a model could help in the future local communities better define needs to become more sustainable. It could become a good decision support for individuals to where they want to settle down or offer the missing services, needed by a sustainable community.
 
@@ -155,7 +158,7 @@ created the following datamodel:
 ![img_0.png](docs/images/img_0.png)
 
 Blending more facts into the datamodel can be done in a systematic way.
-Some facts are relevant for all layers, hence we add them tp the h3-cells
+Some facts are relevant for all layers, hence we add them to the h3-cells
 using a generic link with the observed value and timestamp as link attribute.
 
 ![img_1.png](docs/images/img_schema.png)
@@ -169,7 +172,7 @@ The layer-id attribute is used to manage the multilayer aspects of the graph we 
 <!-- TOC --><a name="how-to-use-this-package"></a>
 # How to use this package?
 
-The __examples__ folder contains several demo script.
+The __examples__ folder contains several demo scripts.
 
 The __script__ folder contains some scripts to prepare the environment.
 
@@ -466,7 +469,8 @@ You can configure the *GEOQB_WORKSPACE* variable in your _env.sh_ file. Point it
 export GEOQB_WORKSPACE=/path/to/geoqb-playground/KGC-2022/
 ```
 
-Support for using _SOLID-Pods_ for sharing your data asset in a well controlled manner is on the way and will be added soon.
+Sharing workspace data through _SOLID pods_ was planned but not built. `geoqb_profiles.py` has
+functions that store an impact profile in a SOLID pod and read it back; no script calls them.
 
 [![img.png](docs/images/temp_logo_pg.png)](https://github.com/GeoQB/geoqb-playground)
 
@@ -477,12 +481,12 @@ GeoQB playground is a Github based data pod with example data used in our hackat
 
 ![img.png](docs/graph-images/clusters-mixed-and-separated.png)
 
-How isolated or how well mixed individual aspectes are, is shown in the above image.
+How isolated or how well mixed individual aspects are, is shown in the above image.
 
 
 ![img.png](docs/graph-images/induced-structure.png)
 
-This figure highlghts the "backbone" of the graph which represents the problem domains.
+This figure highlights the "backbone" of the graph which represents the problem domains.
 
 ----
 
@@ -505,11 +509,11 @@ What Terraform is for managing cloud infrastructure, GeoQB is for multi-layer gr
 
 <!-- TOC --><a name="what-it-does"></a>
 ## What it does
-pyGeoQB is used to manage multiple graph layers from a variety of sources, using "layer definition queries". We keep the metadata in a data pod - so the date can be shared easily. Initially using local folders, or Github based versioned data pods. Support for **SOLID data pods** will come soon!.
+pyGeoQB is used to manage multiple graph layers from a variety of sources, using "layer definition queries". We keep the metadata in a data pod, so the data can be shared easily: a local folder or a versioned GitHub repository. Support for **SOLID data pods** was planned but not built.
 
 <!-- TOC --><a name="how-we-built-it"></a>
 ## How we built it
-The initial version is a Python package for Python3. No active service is needed. This allows you using it in your own applications, e.g., in Flask applications, or in Jupyther notebooks, or in Google Collaborate.
+The initial version is a Python package for Python3. No active service is needed. This allows you using it in your own applications, e.g., in Flask applications, or in Jupyter notebooks, or in Google Colab.
 
 <!-- TOC --><a name="challenges-we-ran-into"></a>
 ## Challenges we ran into
@@ -523,7 +527,7 @@ Mapping object data and metadata into the property graph depends on information 
 
 <!-- TOC --><a name="challenge-3-"></a>
 ### Challenge 3 ###
-Managing complex large distributed data structures requires easy tracebility and transparency over all transformation steps. No matter what role you are in - analysts, algorithm developers, data product creators need transparency along the data processing pipelines - ideally they follow the FAIR data principles. But currently, no standards do exist.
+Managing complex large distributed data structures requires easy traceability and transparency over all transformation steps. No matter what role you are in - analysts, algorithm developers, data product creators need transparency along the data processing pipelines - ideally they follow the FAIR data principles. But currently, no standards do exist.
 
 <!-- TOC --><a name="challenge-4-"></a>
 ### Challenge 4 ###
@@ -545,8 +549,8 @@ An inversion of control and active management of personal information, such as p
 <!-- TOC --><a name="whats-next-for-geoqb"></a>
 ## What's next for GeoQB
 With pyGeoQB we intend to provide a systematic quality analysis of available open data sources with a focus on ESG goals and sustainability information. The question is:
-How can individuals know more about the sustainability aspects in their neighborhood, and it's evolution.
-Missing data can be seen as an indicator of missing awareness. Once the data reaches a critical mass, also awareness will grow, and positive action my start to change the way we interact with our world, using our public data.
+How can individuals know more about the sustainability aspects in their neighborhood, and its evolution.
+Missing data can be seen as an indicator of missing awareness. Once the data reaches a critical mass, also awareness will grow, and positive action may start to change the way we interact with our world, using our public data.
 
 ---
 <!-- TOC --><a name="third-party-files"></a>
