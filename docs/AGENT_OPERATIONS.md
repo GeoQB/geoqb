@@ -146,7 +146,7 @@ Angebot und Nachfrage und eigene Schichten.
 |---|---|
 | API-Keys | Umgesetzt. Erzeugen, Auflisten, Widerrufen; Übergabe als `X-API-Key` oder als Bearer-Token mit Präfix `gqb_`. Ein Key gehört zu einem Benutzer und teilt dessen Kontingent. |
 | Ingestion | Umgesetzt. Overpass-Abfrage aus Tags und Gebiet, H3-Indexierung, Ablage der Objekte in der Datenbank. Ohne pyGeoQB-Abhängigkeiten. |
-| Gebiet am Workspace | Umgesetzt. Mittelpunkt, Radius (höchstens 25 km) und Auflösung; Daten mit 2 km Rand. |
+| Gebiet am Workspace | Umgesetzt. Mittelpunkt, Radius (höchstens 25 km) und Auflösung; Daten im Quadrat um das Gebiet, mindestens 2 km über den Radius hinaus. |
 | Polarität, Gewicht, Reichweite und Anzahl am Layer | Umgesetzt (`polarity`, `weight`, `reach_m`, `max_count`). |
 | Abfrage-Endpunkte | Umgesetzt: `describe`, `score`, `top-cells`, `stats`. Jeder Aufruf, der die Prüfung der Parameter besteht und einen eigenen Stapel nennt, zählt gegen das Abfrage-Kontingent, auch wenn er danach mit 404 oder 422 endet ([API, Quotas](API.md#quotas)). |
 | Tag-Katalog | Umgesetzt. Statische Liste in `geoqb-api/app/catalog.py`, lesbar über `GET /catalog/tags`. |

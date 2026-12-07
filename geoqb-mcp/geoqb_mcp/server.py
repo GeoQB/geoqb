@@ -181,11 +181,11 @@ def geoqb_create_stack(
     """Create a stack: an empty set of layers for one area.
 
     All layers added later cover this area on the same H3 grid, which makes
-    them comparable. Their data is loaded 2 km beyond the radius, so that
-    places near the edge are scored with what lies just outside. Results near
-    the edge are less complete when a reach, catchment_m or max_distance_m is
-    above 2000 m; geoqb_supply_demand and geoqb_market_shares also leave out
-    demand outside the radius.
+    them comparable. Their data is loaded for the square around the area, at
+    least 2 km beyond the radius, so that places near the edge are scored with
+    what lies just outside. Results near the edge are less complete when a
+    reach, catchment_m or max_distance_m is above 2000 m; geoqb_supply_demand
+    and geoqb_market_shares also leave out demand outside the radius.
 
     Args:
         name: Short name, e.g. "Learning places Erfurt".
@@ -432,7 +432,7 @@ def geoqb_score_locations(
         reach_m: Reach for layers that have none of their own, at most 10000.
         profile: Name of a profile whose weights to use.
         weights: Signed weights for single layers, for this call only:
-            {layer_id: weight}. Negative repels.
+            {layer_id: weight}, each from -1e9 to 1e9. Negative repels.
 
     Returns the points ordered from best to worst, each with a score between
     -1 and 1 and the contribution of every layer. The score works as described
