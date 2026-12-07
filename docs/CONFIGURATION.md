@@ -147,5 +147,8 @@ settings only apply when the API starts.
 
 ## Root `.env.example`
 
-[`.env.example`](../.env.example) in the repository root holds the values the draft
-`docker-compose.yml` expects. Docker Compose is not verified; see [Deployment](DEPLOYMENT.md).
+[`.env.example`](../.env.example) in the repository root holds the two values the draft
+`docker-compose.prod.yml` substitutes: `POSTGRES_PASSWORD` and `SECRET_KEY`. Docker Compose
+reads `.env` from the directory of the compose file. `docker-compose.yml` uses fixed local
+values and reads nothing from it. Neither compose file has been run; see
+[Deployment](DEPLOYMENT.md).
