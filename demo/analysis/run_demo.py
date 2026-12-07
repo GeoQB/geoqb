@@ -181,11 +181,22 @@ def ensure_layers(c: httpx.Client, stack_id: str) -> dict:
         # A failed layer is removed and requested again
         for catalog_id in LAYERS:
             entry = entries[catalog_id]
+            # Demand (where people live) feeds supply-demand and huff; with weight 1
+            # it would lead every score without a profile.
+            weight = 0 if entry["topic"] == "demand" else 1.0
             existing = by_name.get(entry["label"])
             if existing and existing["status"] == "failed":
                 log(f"Retrying {catalog_id}: {existing['error_message'][:120]}")
                 call(c, "DELETE", f"/workspaces/{stack_id}/layers/{existing['id']}")
                 existing = None
+            if existing and entry["topic"] == "demand" and existing["weight"] != weight:
+                log(f"Setting the weight of {catalog_id} to {weight:g}")
+                call(
+                    c,
+                    "PATCH",
+                    f"/workspaces/{stack_id}/layers/{existing['id']}",
+                    json={"weight": weight},
+                )
             if not existing:
                 log(f"Adding {catalog_id}")
                 call(
@@ -197,6 +208,7 @@ def ensure_layers(c: httpx.Client, stack_id: str) -> dict:
                         "layer_type": "catalog",
                         "tags": entry["tags"],
                         "polarity": entry["polarity"],
+                        "weight": weight,
                         "reach_m": entry["reach_m"],
                         "max_count": entry["max_count"],
                         "value_tag": entry["value_tag"],
@@ -403,12 +415,18 @@ def report_supply_demand(out, c: httpx.Client, stack_id: str, layers: dict) -> N
             f"| {osm_link(cell['lat'], cell['lon'])} | {cell['demand']:.0f} | {cell['accessibility'] * 1000:.2f} |"
         )
     out.append("")
-    out.append("**Apotheken mit der größten Nachfrage im Einzugsbereich**\n")
-    out.append("| Apotheke | Wohngeschosse im Einzugsbereich |")
+    out.append("**Apotheken mit der größten nach Entfernung gewichteten Nachfrage**\n")
+    out.append("| Apotheke | Wohngeschosse, nach Entfernung gewichtet |")
     out.append("|---|---:|")
     for site in data["facilities_under_most_pressure"]:
         out.append(f"| {site['name'] or 'ohne Namen'} | {site['demand_in_catchment']:.0f} |")
     out.append("")
+    # demand_in_catchment is weighted by the decay, as in step 1 of the 2SFCA
+    out.append(
+        "Gewichtet wie in der Berechnung: Wohngeschosse an der Apotheke zählen voll, "
+        "in 500 m Entfernung etwa ein Drittel, in 1.000 m kaum noch. Die Zahlen sind "
+        "deshalb kleiner als die Wohngeschosse im Umkreis von 1.000 m.\n"
+    )
 
 
 def report_huff(out, c: httpx.Client, stack_id: str, layers: dict) -> None:

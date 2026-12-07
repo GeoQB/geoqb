@@ -117,15 +117,17 @@ Angebot: Apotheken im Gebiet und im 2 km breiten Rand darum, jede mit Kapazität
 | [Karte](https://www.openstreetmap.org/?mlat=50.976567&mlon=11.002985#map=16/50.976567/11.002985) | 143 | 0.00 |
 | [Karte](https://www.openstreetmap.org/?mlat=50.952291&mlon=11.106542#map=16/50.952291/11.106542) | 134 | 0.00 |
 
-**Apotheken mit der größten Nachfrage im Einzugsbereich**
+**Apotheken mit der größten nach Entfernung gewichteten Nachfrage**
 
-| Apotheke | Wohngeschosse im Einzugsbereich |
+| Apotheke | Wohngeschosse, nach Entfernung gewichtet |
 |---|---:|
 | Altstadt Apotheke | 1770 |
 | Germania-Apotheke | 1659 |
 | Apotheke am Dom | 1650 |
 | Lilien-Apotheke | 1615 |
 | Löwen-Apotheke | 1602 |
+
+Gewichtet wie in der Berechnung: Wohngeschosse an der Apotheke zählen voll, in 500 m Entfernung etwa ein Drittel, in 1.000 m kaum noch. Die Zahlen sind deshalb kleiner als die Wohngeschosse im Umkreis von 1.000 m.
 
 ## 3. Wettbewerb (Huff): Was würde ein neuer Supermarkt gewinnen?
 

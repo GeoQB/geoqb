@@ -725,8 +725,14 @@ async def kita(demo: Demo) -> None:
 
     step(6, "Welche Kitas stehen unter dem größten Druck?")
     table(
-        ["Kita", "Kapazität", "Nachfrage im Einzugsbereich", "Kapazität je Nachfrage"],
+        ["Kita", "Kapazität", "Nachfrage, nach Entfernung gewichtet", "Kapazität je Nachfrage"],
         [[f"[{s['name'] or 'ohne Namen'}]({s['osm_url']})", s["capacity"], s["demand_in_catchment"], s["capacity_per_demand"]] for s in data["facilities_under_most_pressure"][:5]],
+    )
+    # demand_in_catchment is weighted by the decay, as in step 1 of the 2SFCA
+    note(
+        "Die Nachfrage ist gewichtet wie in der Berechnung: Nachfrage an der Kita zählt "
+        "voll, in 500 m Entfernung etwa ein Drittel, in 1.000 m kaum noch. Sie ist deshalb "
+        "kleiner als die Nachfrage im Umkreis von 1.000 m."
     )
 
     step(7, "Wie stark hängt das am Einzugsbereich?")

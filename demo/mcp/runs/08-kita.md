@@ -90,13 +90,15 @@ Wartezeit: 0 s.
 
 ## 6. Welche Kitas stehen unter dem größten Druck?
 
-| Kita | Kapazität | Nachfrage im Einzugsbereich | Kapazität je Nachfrage |
+| Kita | Kapazität | Nachfrage, nach Entfernung gewichtet | Kapazität je Nachfrage |
 |---|---|---|---|
 | [Evangelischer Pergamenterkindergarten](https://www.openstreetmap.org/way/273804448) | 1.0 | 1781.9 | 0.000561 |
 | [Lindenparadies](https://www.openstreetmap.org/way/415462783) | 1.0 | 1634.4 | 0.000612 |
 | [Evangelischer Predigerkindergarten](https://www.openstreetmap.org/way/508611852) | 1.0 | 1609.8 | 0.000621 |
 | [Stiftskindergarten](https://www.openstreetmap.org/way/998397012) | 1.0 | 1573.8 | 0.000635 |
 | [Kinderwelt](https://www.openstreetmap.org/way/464882954) | 1.0 | 1478.8 | 0.000676 |
+
+> Die Nachfrage ist gewichtet wie in der Berechnung: Nachfrage an der Kita zählt voll, in 500 m Entfernung etwa ein Drittel, in 1.000 m kaum noch. Sie ist deshalb kleiner als die Nachfrage im Umkreis von 1.000 m.
 
 
 ## 7. Wie stark hängt das am Einzugsbereich?
