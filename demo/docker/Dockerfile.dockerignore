@@ -1,0 +1,15 @@
+# The build context of demo/docker/Dockerfile is the repository root.
+# Send only what the image needs.
+*
+!geoqb-api/requirements.txt
+!geoqb-api/app
+!geoqb-mcp/pyproject.toml
+!geoqb-mcp/README.md
+!geoqb-mcp/geoqb_mcp
+!geoqb-mcp/agents
+!demo
+demo/.data
+demo/analysis/report.md
+**/__pycache__
+**/*.pyc
+**/.venv

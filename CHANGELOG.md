@@ -50,6 +50,9 @@ Changes since the last state of `main` (merge of pull request #6).
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
   contribution guide and a release checklist. Concept for agent-based operations (German).
+- **Docker demo.** `demo/docker-compose.yml` builds and starts the API with the demo scripts
+  and the MCP server (`demo/docker/Dockerfile`) and the dashboard; `docker exec geoqb-demo
+  geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
 
 ### Changed
 
@@ -85,6 +88,10 @@ Changes since the last state of `main` (merge of pull request #6).
 - API code formatted with black and checked with ruff.
 - pyGeoQB: `tornado` raised from 5.0 to 6.3.3 in `pyGeoQB/requirements.txt` (security update
   proposed by Dependabot in 2023).
+- `hiredis` raised from 2.2.3 to 2.3.2: 2.2.3 has no prebuilt wheel for Python 3.12 and
+  needed a compiler.
+- `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
+  tiles.
 
 ### Fixed
 

@@ -18,7 +18,23 @@ for the dashboard.
 
 ## 1. Start the demo
 
-From the repository root:
+**With Docker.** If you have Docker with Compose and do not want to install Python, start
+the API, the MCP server and the dashboard in containers instead:
+
+```bash
+docker compose -f demo/docker-compose.yml up -d --build
+```
+
+The API is then at `http://localhost:8000` and the dashboard at `http://localhost:3000`, both
+bound to `127.0.0.1`. `docker logs geoqb-demo` shows the login; `docker exec geoqb-demo
+geoqb-demo key` prints the API key for the curl examples below, and `docker exec geoqb-demo
+geoqb-demo help` lists the demo commands. The details are in
+[the demo guide](../demo/README.md#mit-docker) (German). The rest of this guide works the same
+way, except that the demo scripts run with `docker exec geoqb-demo geoqb-demo analysis`,
+`... lernort` and `... zielgruppen <name>`, and an agent is connected with
+`docker exec geoqb-demo geoqb-demo mcp-config > .mcp.json`.
+
+**Without Docker.** From the repository root:
 
 ```bash
 demo/start.sh

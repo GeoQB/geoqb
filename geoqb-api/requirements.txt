@@ -20,7 +20,7 @@ httpx==0.25.2
 
 # Caching
 redis==5.0.1
-hiredis==2.2.3
+hiredis==2.3.2
 
 # Email
 sendgrid==6.11.0

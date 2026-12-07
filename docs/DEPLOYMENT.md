@@ -66,9 +66,13 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 - `geoqb-api/Dockerfile` *(not run)*: two-stage build on `python:3.9-slim`, non-root user,
   health check on `/health`. It installs everything in `requirements.txt`, including test and
   lint tools. Python 3.9 reached end of life in October 2025.
-- `geoqb-web/Dockerfile` *(not run)*: three stages on `node:18-alpine` using Next.js
-  standalone output (`output: 'standalone'` is set in `next.config.js`). The first stage
-  (`deps`) is never used. There is no build argument for `NEXT_PUBLIC_API_URL`.
+- `geoqb-web/Dockerfile` *(built and run for the Docker demo)*: two stages on
+  `node:20-alpine` using Next.js standalone output. `NEXT_PUBLIC_API_URL`,
+  `NEXT_PUBLIC_TILE_URL` and `NEXT_PUBLIC_TILE_ATTRIBUTION` are build arguments, because
+  Next.js puts them into the browser code at build time.
+- `demo/docker/Dockerfile` *(built and run)*: the demo image with API, MCP server and demo
+  scripts on `python:3.12-slim`, used by `demo/docker-compose.yml`. It runs the API on SQLite
+  with the demo's settings and is meant for local demos, not for a shared deployment.
 - The two `Dockerfile.dev` files are plain single-stage images for the compose setup above.
 
 ## Makefile, `start.sh`, `start.bat`

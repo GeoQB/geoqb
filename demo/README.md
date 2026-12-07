@@ -1,11 +1,95 @@
 # GeoQB-Demos
 
-Lokale Demos ohne Docker und ohne externe Datenbank. Die API läuft auf SQLite, die Daten
-kommen live aus OpenStreetMap.
+Lokale Demos ohne externe Datenbank. Die API läuft auf SQLite, die Daten kommen live aus
+OpenStreetMap. Es gibt zwei Wege: [mit Docker](#mit-docker), wofür nur Docker nötig ist,
+oder [ohne Docker](#starten) mit Python 3.10 bis 3.12 auf dem eigenen Rechner.
 
 Diese Anleitung ist auf Deutsch, weil die Demos einem deutschsprachigen Team gezeigt werden.
 Die englische Anleitung mit allen Abfragen per curl steht in
 [Getting started](../docs/GETTING_STARTED.md).
+
+## Mit Docker
+
+Voraussetzung ist Docker mit Compose, zum Beispiel Docker Desktop. Python und Node.js
+werden nicht gebraucht. Im Hauptverzeichnis:
+
+```bash
+docker compose -f demo/docker-compose.yml up -d --build
+```
+
+Das baut zwei Images und startet zwei Container:
+
+- `geoqb-demo`: API, MCP-Server und Demo-Skripte; die API auf `http://localhost:8000`.
+- `geoqb-demo-web`: das Dashboard auf `http://localhost:3000`.
+
+Der erste Build dauert ein bis zwei Minuten plus Downloads. Beim ersten Start legt der
+Container das Demo-Konto und einen API-Key an. Adressen, Login und die Befehle für die Demos
+zeigt:
+
+```bash
+docker logs geoqb-demo
+```
+
+Beide Ports sind nur auf dem eigenen Rechner erreichbar (`127.0.0.1`), weil das Passwort des
+Demo-Kontos öffentlich ist. Datenbank, API-Key und der Schlüssel für Logins liegen im
+Docker-Volume `geoqb-demo-data` und überstehen Neustarts. Eine Meldung
+`(trapped) error reading bcrypt version` mit Traceback im Log ist harmlos.
+
+### Demos im Container
+
+Die Demos laufen im Container und sprechen dort mit der API. Berichte gehen auf die
+Standardausgabe, der Fortschritt auf die Fehlerausgabe:
+
+```bash
+docker exec geoqb-demo geoqb-demo analysis > report.md
+```
+
+```bash
+docker exec geoqb-demo geoqb-demo lernort > lernort.md
+```
+
+```bash
+docker exec geoqb-demo geoqb-demo zielgruppen list
+```
+
+```bash
+docker exec geoqb-demo geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md
+```
+
+Was die Demos zeigen, steht unten bei [Demos](#demos). Alle Befehle zeigt
+`docker exec geoqb-demo geoqb-demo help`; den API-Key für curl gibt
+`docker exec geoqb-demo geoqb-demo key` aus.
+
+### Agent verbinden
+
+Der MCP-Server läuft im Container; ein Agent auf dem eigenen Rechner startet ihn über
+`docker exec`. Diese Datei im Hauptverzeichnis anlegen (sie überschreibt eine `.mcp.json` aus
+`demo/start.sh`) und dort Claude Code starten:
+
+```bash
+docker exec geoqb-demo geoqb-demo mcp-config > .mcp.json
+```
+
+Die Datei enthält keinen Schlüssel; der Container liest ihn aus seinem Volume.
+
+### Beenden, zurücksetzen, aktualisieren
+
+```bash
+docker compose -f demo/docker-compose.yml down
+```
+
+Mit `down -v` wird auch das Volume gelöscht: neues Konto, neuer Key, leere Datenbank. Nach
+`git pull` mit `up -d --build` neu bauen.
+
+Ports und Overpass-Server lassen sich vor `up` über Umgebungsvariablen ändern:
+`GEOQB_API_PORT`, `GEOQB_WEB_PORT` und `OVERPASS_URLS`, zum Beispiel:
+
+```bash
+GEOQB_API_PORT=8001 docker compose -f demo/docker-compose.yml up -d --build
+```
+
+Läuft schon eine Demo über `demo/start.sh`, vorher `demo/start.sh stop` aufrufen, denn beide
+nutzen Port 8000.
 
 ## Starten
 

@@ -35,7 +35,9 @@ GeoQB is a **preview**. There is no tagged release yet.
 
 ## Quick start
 
-You need Linux or macOS, Python 3.10 to 3.12 and internet access.
+You need Linux or macOS, Python 3.10 to 3.12 and internet access. With Docker instead of
+Python: `docker compose -f demo/docker-compose.yml up -d --build` starts API, MCP server and
+dashboard in containers; see [the demo guide](demo/README.md#mit-docker) (German).
 
 ```bash
 git clone https://github.com/GeoQB/geoqb.git
