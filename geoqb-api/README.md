@@ -37,7 +37,7 @@ The API listens on `http://127.0.0.1:8000`. `GET /health` reports its status,
 | Area | Endpoints |
 |---|---|
 | Accounts | signup, login (JWT), API keys (`X-API-Key` or `Bearer gqb_…`) |
-| Workspaces ("stacks") | create with an optional area (center, radius up to 25 km, H3 resolution), list, read, rename, delete |
+| Workspaces ("stacks") | create with an optional area (center, radius up to 25 km) and H3 resolution (7 to 10), list, read, rename, delete |
 | Layers | build from OpenStreetMap tags in the background, upload your own points with values, rebuild, delete |
 | Catalog | ready-made layer definitions in seven topics, searchable in English and German |
 | Layer library | save layer definitions with a version, build them in any stack with an area, bring built layers up to date; preview what tags find in an area without building a layer |
