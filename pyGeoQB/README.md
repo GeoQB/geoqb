@@ -204,7 +204,7 @@ The library lives in `geoanalysis/geoqb/`:
 | `geoqb_tg.py`, `geoqb_tg_layer_extract.py`, `geoqb_tg_layer_tag_histogram.py` | TigerGraph connection, loading and extraction |
 | `geoqb_profiles.py`, `calc_impact_score.py` | Profiles and the impact score |
 | `graph_analyser.py`, `geoqb_plots.py` | Node2Vec, clustering and plots |
-| `geoqb_kafka.py`, `data4good/`, `geoqb_zipcodes.py`, `tebiS3Store/` | Kafka topics, population data, ZIP codes, S3 storage |
+| `geoqb_kafka.py`, `data4good/`, `geoqb_zipcodes.py`, `tebiS3Store/` | Kafka topics, population data, ZIP codes (the list it reads is not included, see [Third-party files](#third-party-files)), S3 storage |
 | `cli/` | Helpers for the `gqws`, `gql` and `gqblend` commands in `examples/` |
 
 GSQL queries for TigerGraph are in `geoanalysis/gsql/`. The language is described in
@@ -454,14 +454,12 @@ Missing data can be seen as an indicator of missing awareness. Once the data rea
 <!-- TOC --><a name="third-party-files"></a>
 # Third-party files
 
-The Apache License of this repository covers the pyGeoQB code. The files below come from third
-parties or have no recorded origin; do not assume that the license covers them:
+The Apache License of this repository covers the pyGeoQB code. It does not cover this file,
+which comes from third parties:
 
 | File | Origin | Terms |
 |---|---|---|
-| `data/raw/German-Zip-Codes.csv`, read by `geoqb_zipcodes.py` | A byte-identical copy of the GitHub gist [German-Zip-Codes.csv](https://gist.github.com/jbspeakr/4565964) of January 2013: place names, postcodes, dialing codes and federal states | The gist names no license and no source for its data. |
 | `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
-| `docs/images/Places-like-this-large.png` and `docs/images/Places-like-this.png` | A drawing of a map pin over a grid with the words "Places like this". The large image is marked "© semanpix.de"; the small one is a detail of it. No document uses them. | No recorded source or license. |
 
 The population data that the `data4good` module reads is not stored here. It has to be
 downloaded by hand from HDX into `stage/data4good/` in the workspace folder; the module's
@@ -469,8 +467,17 @@ downloaded by hand from HDX into `stage/data4good/` in the workspace folder; the
 CC BY 4.0; the credit it needs is in
 [`workspace/README.md`](../workspace/README.md#sources-and-licenses).
 
-TigerGraph's GSQL reference card, which used to be in `docs/tigergraph/`, was removed. Use
-TigerGraph's [GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/) instead.
+These files were removed, because no permission to share them was recorded:
+
+- `data/raw/German-Zip-Codes.csv`, the list of German postcodes that `geoqb_zipcodes.py`
+  reads: a copy of the GitHub gist
+  [German-Zip-Codes.csv](https://gist.github.com/jbspeakr/4565964) of January 2013, which
+  names no license and no source for its data. Without it, `geoqb_zipcodes.py` and
+  `examples/experimental/test_szenario_2.py` stop with `FileNotFoundError`.
+- `docs/images/Places-like-this.png` and `Places-like-this-large.png`, an unused drawing
+  marked "© semanpix.de".
+- TigerGraph's GSQL reference card, which was in `docs/tigergraph/`. Use TigerGraph's
+  [GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/) instead.
 
 ---
 <!-- TOC --><a name="resources"></a>
