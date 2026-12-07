@@ -138,13 +138,19 @@ Demo-Konto mit neuem Key an.
 
 ## Weboberfläche
 
+Voraussetzung ist Node.js 22.13 oder neuer. Bei laufender API:
+
 ```bash
-cd geoqb-web && npm install && npm run dev
+cd geoqb-web
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-Danach unter `http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt.
-Stapel, Schichtbibliothek und Schicht-Editor sind in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md)
-beschrieben. Voraussetzung ist Node.js 22.13 oder neuer.
+`npm ci` installiert genau die Versionen aus `package-lock.json`. Danach unter
+`http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt. Die Adresse mit
+`localhost` öffnen, nicht mit `127.0.0.1`: Die API erlaubt Anfragen aus dem Browser nur von
+`http://localhost:3000` (`CORS_ORIGINS`). Stapel, Schichtbibliothek und Schicht-Editor sind
+in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) beschrieben.
 
 ## Demos
 
