@@ -67,25 +67,30 @@ nicht automatisiert geprüft, nur das Drehbuch.
 
 ## Eine Demo je Zielgruppe
 
-Zehn Fragen an dieselbe Stadt. Nummer 1 ist die Lernort-Analyse oben, die anderen neun
-startet man so (`list` zeigt die Namen, `all --save` schreibt alle nach `runs/`):
+Zehn Fragen an dieselbe Stadt. Nummer 1 ist die Lernort-Analyse oben. Die anderen neun
+startet man mit ihrem Namen aus der Spalte „Nr.“, zum Beispiel:
 
 ```bash
 geoqb-mcp/.venv/bin/python demo/mcp/zielgruppen.py 07-einzelhandel
 ```
 
+`list` statt des Namens zeigt alle neun. Ohne `--cleanup` bleibt der Stapel einer Demo im
+Demo-Konto stehen, für Anschlussfragen. `all --save --cleanup` nimmt alle neun neu auf,
+überschreibt die Dateien in `runs/` und löscht die Stapel danach; so sind die Aufzeichnungen
+entstanden.
+
 | Nr. | Zielgruppe | Frage | Ergebnis im aufgezeichneten Lauf | Der Moment, der überzeugt | Wichtigste Einschränkung |
 |---|---|---|---|---|---|
 | 01 | Programmleitung Bildung | Wo treffen wir Lernpartner? | Altstadt 0,875, dann Gegend um die Fachhochschule 0,712 | Vom Score zu Einrichtungen mit Namen und Link | Orte, nicht Bereitschaft |
-| 02 `vertrieb` | Vertriebsleitung | Wo lohnt ein Besuchstag bei Praxen? | 4 Gebiete; am Anger 28 Praxen, 5 Zahnärzte, 7 Apotheken in 500 m | Agent definiert eigene Schichten statt des Katalogs | Adressen, keine Ansprechpartner; Gebiet A hat den höchsten Score, aber nur 7 Praxen |
-| 03 `inserate` | Produktleitung Immobilienportal | Umgebungstext je Inserat? | Lage-Score 0,761 / 0,677 / 0,579 für drei Inserate, je ein Text aus Zahlen | Text besteht nur aus Abfrageergebnissen | Zählt OSM-Einträge, sagt nichts über Qualität |
-| 04 `kaeuferprofile` | Marketing Immobilien | Passt die Wohnung zu wem? | Brühl gewinnt für Familie und Studierende, Rieth für Senioren (0,704) | Dieselbe Schicht zieht ein Profil an und stößt ein anderes ab | Profile sind Annahmen |
-| 05 `veranstaltung` | Operations, HR | Welcher Tagungsort? | Kaisersaal 0,897, alle anderen unter 0,37 | „Was, wenn der Reisebus kommt?“ ändert Gewichte für eine Abfrage | Keine Raumgrößen, Preise, Verfügbarkeit |
-| 06 `buero` | Geschäftsführung, HR | Welche von vier Adressen? | Pendler: Hbf 0,944; Eltern: Hanseviertel 0,817 | Agent prüft die Vorauswahl: Die beste Zelle der Stadt (0,872) liegt über allen vier Adressen (beste 0,739) | Keine Mieten, keine Wohnorte des Teams |
-| 07 `einzelhandel` | Expansionsleitung | Was gewinnt ein neuer Markt? | 8,5 % der Nachfrage ohne Supermarkt in 1000 m; Kandidaten in den Lücken gewinnen 1,1 bis 1,3 %, weniger als ein Markt am Anger (1,5 %) | Eine Lücke ist nicht automatisch ein guter Standort; beta von 1,5 bis 3 verschiebt den Rang von 19 auf 42 | Nachfrage ist nur eine Näherung über Wohngebäude |
-| 08 `kita` | Stadtverwaltung, Träger | Wo ist das Angebot knapp? | 3,2 % der Nachfrage ohne Kita in 1000 m, bei 500 m sind es 18,6 % | Ergebnis hängt sichtbar am Einzugsbereich | `capacity` ist kaum gepflegt: zählt Einrichtungen, nicht Plätze |
-| 09 `paketstationen` | Logistik | Wo fehlt eine Station? | 42,5 % der Nachfrage ohne Station in 500 m; bester neuer Standort versorgt 5,2 % neu | Vom Befund direkt zu drei bewerteten Kandidaten | Alle Betreiber in einer Schicht, Nachfrage genähert |
-| 10 `marketing` | Marketingleitung | Wo häuft sich die Zielgruppe? | Je drei Lagen für Studierende und Familien; Karten korrelieren mit 0,68 | Zwei Zielgruppen, zwei Karten aus einem Stapel | Einrichtungen, keine Passantenzahlen |
+| `02-vertrieb` | Vertriebsleitung | Wo lohnt ein Besuchstag bei Praxen? | 4 Gebiete; am Anger 28 Praxen, 5 Zahnärzte, 7 Apotheken in 500 m | Agent nimmt Ärzte und Apotheken aus dem Katalog und definiert Zahnärzte selbst | Adressen, keine Ansprechpartner; Gebiet A hat den höchsten Score, aber nur 7 Praxen |
+| `03-inserate` | Produktleitung Immobilienportal | Umgebungstext je Inserat? | Lage-Score 0,761 / 0,677 / 0,579 für drei Inserate, je ein Text aus Zahlen | Text besteht nur aus Abfrageergebnissen | Zählt OSM-Einträge, sagt nichts über Qualität |
+| `04-kaeuferprofile` | Marketing Immobilien | Passt die Wohnung zu wem? | Brühl gewinnt für Familie und Studierende, Rieth für Senioren (0,704) | Dieselbe Schicht zieht ein Profil an und stößt ein anderes ab | Profile sind Annahmen |
+| `05-veranstaltung` | Operations, HR | Welcher Tagungsort? | Kaisersaal 0,897, alle anderen unter 0,37 | „Was, wenn der Reisebus kommt?“ ändert Gewichte für eine Abfrage | Keine Raumgrößen, Preise, Verfügbarkeit |
+| `06-buero` | Geschäftsführung, HR | Welche von vier Adressen? | Pendler: Hbf 0,944; Eltern: Hanseviertel 0,817 | Agent prüft die Vorauswahl: Die beste Zelle der Stadt (0,872) liegt über allen vier Adressen (beste 0,739) | Keine Mieten, keine Wohnorte des Teams |
+| `07-einzelhandel` | Expansionsleitung | Was gewinnt ein neuer Markt? | 8,5 % der Nachfrage ohne Supermarkt in 1000 m; Kandidaten in den beiden Lücken am Stadtrand gewinnen 1,1 bis 1,3 %, ein Markt am Anger 1,5 % | Wem ein neuer Markt Kunden abnimmt und wie sehr das an Annahmen hängt: beta von 1,5 bis 3 verschiebt den Rang des Vergleichsstandorts am Anger von 19 auf 42 | Nachfrage nur genähert über Wohngebäude; am Rand fehlt die Nachfrage jenseits des Gebiets, was Kandidaten dort gewinnen, ist unterschätzt |
+| `08-kita` | Stadtverwaltung, Träger | Wo ist das Angebot knapp? | 3,2 % der Nachfrage ohne Kita in 1000 m, bei 500 m sind es 18,6 % | Ergebnis hängt sichtbar am Einzugsbereich | `capacity` ist kaum gepflegt: zählt Einrichtungen, nicht Plätze; die gut versorgten Zellen liegen alle am Rand |
+| `09-paketstationen` | Logistik | Wo fehlt eine Station? | 42,5 % der Nachfrage ohne Station in 500 m; bester neuer Standort versorgt 5,2 % neu | Vom Befund direkt zu drei bewerteten Kandidaten | Alle Betreiber in einer Schicht, Nachfrage genähert |
+| `10-marketing` | Marketingleitung | Wo häufen sich Orte, die die Zielgruppe aufsucht? | Je drei Lagen für Studierende und Familien; Karten korrelieren mit 0,68 | Zwei Zielgruppen, zwei Karten aus einem Stapel | Einrichtungen, keine Passantenzahlen |
 
 Wie die zehn im Vergleich dastehen:
 
@@ -97,10 +102,12 @@ Wie die zehn im Vergleich dastehen:
 - **Am leichtesten zu überschätzen** ist 10. Nur zeigen, wenn die Einschränkung mitgesagt wird.
 - **Die Innenstadt gewinnt** überall dort, wo nur Dichte zählt (01, 05, 06, 10 für
   Studierende). Unterschiede zeigen erst Profile (04, 06) und die Modelle (07 bis 09).
-- In 03 bis 06 liegen die Kandidaten auf Haltestellen; das ÖPNV-Potenzial ist dort überall
-  nahe 1 und sagt nichts.
+- In 03 bis 06 liegen die Kandidaten auf Haltestellen, bis auf den Zughafen Kulturbahnhof in
+  05. Auf einer Haltestelle ist das ÖPNV-Potenzial nahe 1 und sagt nichts; beim Zughafen
+  liegt es bei 0,34.
 
-Kalt dauert ein Drehbuch 1 bis 3 Minuten, mit warmem Cache 2 bis 30 Sekunden.
+Kalt dauert ein Drehbuch 1 bis 3 Minuten, mit warmem Cache wenige Sekunden (in den
+Aufzeichnungen 1 bis 8).
 
 ## Worauf das Publikum achten sollte (Lernort-Analyse)
 
@@ -132,6 +139,13 @@ Kalt dauert ein Drehbuch 1 bis 3 Minuten, mit warmem Cache 2 bis 30 Sekunden.
   liegt der Domplatz bei allen drei Gewichtungen vorn. Die Profile unterscheiden sich
   erst außerhalb des Zentrums deutlich.
 - **Gewichte sind Annahmen** des Drehbuchs bzw. des Agenten, keine gemessenen Präferenzen.
+- **Rand des Gebiets** (07 bis 09). Angebot wird bis 2 km über das Gebiet hinaus geladen,
+  Nachfrage zählt nur innerhalb der 6 km um das Zentrum. Einrichtungen und Kandidaten am
+  Rand bekommen deshalb zu wenig Nachfrage zugerechnet, und Zellen am Rand wirken besser
+  versorgt, als sie sind. In der Aufzeichnung von 07 liegen beide Lücken am Rand (5,4 und
+  5,9 km vom Zentrum), in 08 alle drei gut versorgten Zellen; die Läufe weisen jeweils darauf
+  hin. Mehr dazu unter „Edge of the data“ in [Methods](../../docs/METHODS.md#7-limitations)
+  (englisch).
 - Die Koordinaten der Treffpunkte im Drehbuch sind von Hand gesetzt und ungefähr.
 - Lokale Demo: SQLite, ein Demo-Zugang, API nur auf 127.0.0.1. Nicht für geteilten Betrieb.
 - **Quelle nennen.** Alle Schichten stammen aus OpenStreetMap: © OpenStreetMap-Mitwirkende,
@@ -159,15 +173,8 @@ sein, die API übernimmt sie):
 
 ```bash
 demo/start.sh stop
-```
-
-```bash
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
-
-Zwischen `stop` und dem nächsten Start zwei, drei Sekunden warten. Unmittelbar
-hintereinander hält `start.sh` die noch auslaufende API für laufend und bricht mit
-„Connection refused“ ab; ein zweiter Aufruf von `demo/start.sh` behebt das.
 
 **Einzelne Schicht scheitert** (z. B. „status 504“): Das Drehbuch versucht es einmal
 erneut und arbeitet sonst ohne die Schicht weiter; das Protokoll nennt sie dann bei jedem
