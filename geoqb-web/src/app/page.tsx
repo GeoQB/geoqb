@@ -102,8 +102,8 @@ export default function HomePage() {
 
             <p className="text-xl md:text-2xl text-gray-300 mb-12 max-w-3xl mx-auto">
               Stack OpenStreetMap layers on one H3 grid, score places for different groups of
-              people, find gaps in supply and compare sites: in the browser, through the API or
-              with an AI agent.
+              people, find gaps in supply and compare sites through the API or with an AI agent.
+              In the browser you build and check the layer stacks.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
@@ -167,7 +167,8 @@ export default function HomePage() {
               From Data to Insights in 3 Steps
             </h2>
             <p className="text-xl text-gray-300 max-w-2xl mx-auto">
-              The same three steps work in the dashboard, through the API and for an AI agent.
+              Building stacks works in the dashboard, through the API and for an AI agent. Scores
+              and analyses run through the API or an agent.
             </p>
           </motion.div>
 
@@ -186,8 +187,8 @@ export default function HomePage() {
             />
             <StepCard
               number="03"
-              title="Analyze & Visualize"
-              description="Score places for different profiles, find gaps in supply and compare candidate sites."
+              title="Analyze"
+              description="Score places for different profiles, find gaps in supply and compare candidate sites, through the API or an AI agent."
               icon={<BarChart3 className="w-12 h-12 text-green-400" />}
             />
           </div>
@@ -220,7 +221,7 @@ export default function HomePage() {
             />
             <UseCaseCard
               title="Location profiles"
-              description="Describe the surroundings of an address and compare locations for families, students or seniors."
+              description="Describe the surroundings of a location (latitude and longitude) and compare locations for families, students or seniors."
               metrics={["Profiles with signed weights", "Nearby places with OSM links", "Scores between -1 and 1"]}
             />
             <UseCaseCard
