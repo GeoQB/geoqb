@@ -55,11 +55,19 @@ def test_signup_short_password(client):
         "/api/v1/auth/signup",
         json={
             "email": "test@example.com",
-            "password": "short",
+            "password": "shrt-pw",
             "full_name": "Test User",
         },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    # The answer names the field, but repeats neither the request nor the password
+    errors = response.json()["detail"]
+    assert [(error["loc"], error["type"]) for error in errors] == [
+        (["body", "password"], "string_too_short")
+    ]
+    assert set(response.json()) == {"detail"}
+    assert set(errors[0]) == {"type", "loc", "msg"}
+    assert "shrt-pw" not in response.text
 
 
 def test_login_success(client, test_user):

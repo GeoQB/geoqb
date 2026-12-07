@@ -384,8 +384,10 @@ def test_non_finite_numbers_are_refused(client, auth_headers, base):
         {"name": "Residents", "features": points},
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-    # The answer repeats the body, with the number as text
-    assert response.json()["body"]["features"][0]["value"] == "inf"
+    # The answer names the field, without the value
+    assert [error["loc"] for error in response.json()["detail"]] == [
+        ["body", "features", 0, "value"]
+    ]
     response = client.get(f"{base}/layers", headers=auth_headers)
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == []
@@ -407,7 +409,9 @@ def test_non_finite_numbers_are_refused(client, auth_headers, base):
         {"name": "Erfurt", "center_lat": math.nan, "center_lon": 11.03, "radius_km": 3},
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-    assert response.json()["body"]["center_lat"] == "nan"
+    assert [error["loc"] for error in response.json()["detail"]] == [
+        ["body", "center_lat"]
+    ]
 
     layers, center = stores_around_demand(client, auth_headers, base, 1)
     for attractiveness in (math.inf, 1e300):

@@ -6,11 +6,9 @@ A FastAPI application providing spatial knowledge graph services.
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
-import math
 import time
 
 from app.config import get_settings
@@ -49,24 +47,24 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 
-def _finite_or_text(value: float):
-    """NaN and Infinity, which JSON lacks, as text: "nan", "inf", "-inf"."""
-    return value if math.isfinite(value) else str(value)
-
-
 # Exception handlers
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Handle validation errors."""
+    """
+    Handle validation errors.
+
+    Each error names its field, type and message. The answer does not repeat the
+    request or the refused value, which can be a password; nor the error context,
+    which can hold an exception the JSON encoder cannot write.
+    """
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        # Custom validators put the raised exception into the error context,
-        # which the plain JSON encoder cannot serialize. Python's JSON reader
-        # accepts NaN and Infinity, so the body and the errors can hold them.
-        content=jsonable_encoder(
-            {"detail": exc.errors(), "body": exc.body},
-            custom_encoder={Exception: str, float: _finite_or_text},
-        ),
+        content={
+            "detail": [
+                {"type": error["type"], "loc": list(error["loc"]), "msg": error["msg"]}
+                for error in exc.errors()
+            ]
+        },
     )
 
 
