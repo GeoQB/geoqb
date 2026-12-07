@@ -30,7 +30,8 @@ export default function SettingsPage() {
         <p className="text-sm">
           It shows your account. Profile and password changes, two-factor authentication and
           notifications are not implemented, neither here nor in the API, so these forms are
-          disabled. To change a password, ask whoever runs this GeoQB server.
+          disabled. There is no supported way yet to change a password or e-mail address or to
+          delete an account.
         </p>
       </div>
 
