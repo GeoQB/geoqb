@@ -64,6 +64,5 @@ We provide aliases for the CLI command. You can initialize those using the follo
 source script/set_aliases.sh env1
 ```
 
-The figure shows you the available tools and commands.
-
-![img.png](img.png)
+The commands, and which of them are not implemented, are listed in the README under
+[How to use the CLI?](../README.md#how-to-use-the-cli).

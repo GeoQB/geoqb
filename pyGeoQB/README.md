@@ -301,7 +301,7 @@ afterwards: it empties the file (see [How to use the CLI?](#how-to-use-the-cli))
 <!-- TOC --><a name="how-to-use-the-cli"></a>
 ## How to use the CLI?
 
-The initial set of CLI tools contains:
+The CLI has three tools:
 
 - **gqws** : for managing the workspace
 - **gql** : for managing and processing layers
@@ -310,8 +310,9 @@ The initial set of CLI tools contains:
 Additional tools for _linking to remote assets_ and for _graph query management_ were planned
 but not built.
 
-The tools are shell aliases for the scripts in `examples/`. Create the virtual environment
-`env1` and load the aliases from the `pyGeoQB` folder:
+The tools are shell aliases for the scripts in `examples/`. The aliases use relative paths, so
+run them from the `pyGeoQB` folder. Create the virtual environment `env1` and load the
+aliases:
 
 ```bash
 script/bootstrap.sh env1
@@ -321,10 +322,30 @@ source script/set_aliases.sh env1
 | Tool | Purpose | Commands |
 |------|---------|----------|
 | `gqws` | Manage the workspace | `ls`, `init`, `describe`, `clear`, `delete` |
-| `gql` | Manage and process layers | `ls`, `create`, `rm`, `ingest`, `extract`, `extract-all`, `calc-impact-score`, `clusters` |
-| `gqblend` | Blend additional data into layers | `ls`, `asset`, `topic`, `init`, `clear` |
+| `gql` | Manage and process layers | `ls`, `create`, `ingest`, `extract`, `calc-impact-score`, `clusters`; `rm` and `extract-all` are listed but not implemented |
+| `gqblend` | Blend additional data into layers | `ls`, `asset`, `topic`; `init` and `clear` are listed but not implemented |
 
-Every tool takes the command as its first argument, for example `gql ls` or `gqws ls -f raw`.
+Every tool takes the command as its first argument, for example `gql ls`. Most commands ask
+questions: `gql create`, `ingest`, `extract` and `calc-impact-score` ask for the location
+(press Enter to take the one given on the command line), `create` also asks for the layer type
+(Enter selects Sophox), `gql clusters` waits for Enter, and `gqws init`, `clear` and `delete`
+want `Yes!` as confirmation.
+
+Known problems, found by reading the code; the commands were not run for this revision:
+
+- `gqws init` asks whether to reload the data assets. Any answer but `Yes!` ends with an
+  error. `Yes!` empties the population file and prints a `wget` command to download it again;
+  on a new workspace, where `stage/data4good/` does not exist yet, it ends with an error
+  instead. The workspace folders are created either way.
+- `gqws ls` opens the population file `stage/data4good/population_deu_2019-07-01.csv.zip` for
+  writing: it fails while that folder does not exist, and once it does, it empties the file.
+  Do not run it after downloading the file. `gqws ls -f raw` and `-f stage` print nothing.
+- `gql calc-impact-score` fails with pandas 2 or later (see [Setup today](#setup-today)).
+- `gqblend topic` is a demo: it reads one message from a Kafka topic whose name starts with
+  `GQ` and blends its fields `temp`, `p` and `dp` into the layer stack `Aue`, whatever you
+  have loaded.
+- `gqblend clear` lists the data assets, asks for a folder name and deletes nothing.
+
 A first layer stack for Erfurt:
 
 ```bash
@@ -334,10 +355,14 @@ gql ingest Erfurt
 gql calc-impact-score Erfurt
 ```
 
-To explore without TigerGraph, point `GEOQB_WORKSPACE` at a clone of the
-[geoqb-playground](https://github.com/GeoQB/geoqb-playground) repository and run `gql ls`.
+`gqws init` creates the workspace folders (and ends with an error, see above). `gql create`
+loads the demo layer stack for Erfurt from Sophox into the workspace, `gql ingest` pushes it
+into TigerGraph, and `gql calc-impact-score` computes the impact score from the layers in
+TigerGraph.
 
-![img.png](img.png)
+To explore without TigerGraph, point `GEOQB_WORKSPACE` at the `KGC-2022/` folder of a
+[geoqb-playground](https://github.com/GeoQB/geoqb-playground) clone (keep the trailing slash)
+and run `gql ls`.
 
 <!-- TOC --><a name="how-to-run-the-examples"></a>
 ## How to run the examples?
