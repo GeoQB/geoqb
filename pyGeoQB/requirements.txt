@@ -43,7 +43,7 @@ pyfiglet
 plac
 geopy
 pycurl
-tornado==6.3.3
+tornado==6.6.1
 #pandas==0.23.4
 
 
