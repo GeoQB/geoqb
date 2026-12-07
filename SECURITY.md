@@ -72,11 +72,11 @@ What the API does today, so that you can judge where to run it:
 - The Docker demo (`docker compose up` in the repository root; the services are in
   `demo/docker-compose.yml`) creates a random `SECRET_KEY` for its data volume and publishes
   its ports on `127.0.0.1` only. It uses the same public demo password.
-- `docker-compose.dev.yml` is for one developer machine on a trusted network. It publishes
-  PostgreSQL (port 5432, with the password written in the file), Redis (6379, no password), the
-  API (8000, `DEBUG` on, a fixed `SECRET_KEY`) and the dashboard (3000) on all network
-  interfaces, so other machines on the network can reach them. `make create-user` adds the
-  account `test@example.com` with the password written in the `Makefile`.
+- `docker-compose.dev.yml` is for one developer machine. It publishes PostgreSQL (port 5432,
+  with the password written in the file), Redis (6379, no password), the API (8000, `DEBUG` on,
+  a fixed `SECRET_KEY`) and the dashboard (3000) on `127.0.0.1` only: other machines cannot
+  reach them, but every user of that machine can. `make create-user` adds the account
+  `test@example.com` with the password written in the `Makefile`.
   `docker-compose.prod.yml` falls back to known values for `SECRET_KEY` and the database
   password when no `.env` sets them. `.env.example`, `geoqb-api/.env.example` and
   `k8s/secrets.yaml.example` contain placeholders. Replace all of these values for any shared
