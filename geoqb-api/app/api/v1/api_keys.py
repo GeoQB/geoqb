@@ -1,4 +1,5 @@
 """API key management for agents and scripts."""
+
 import uuid
 from datetime import datetime, timedelta
 from typing import List

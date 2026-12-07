@@ -1,4 +1,5 @@
 """Usage quota management."""
+
 from typing import Tuple
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session

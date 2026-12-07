@@ -1,4 +1,5 @@
 """Tests for authentication endpoints."""
+
 from fastapi import status
 
 

@@ -94,6 +94,8 @@ Changes since the last state of `main` (merge of pull request #6).
   (proposed by Dependabot). Both need Python 3.10 or later, so the API now needs Python 3.10
   to 3.12, and `geoqb-api/Dockerfile` and `geoqb-api/Dockerfile.dev` use Python 3.12
   instead of 3.9.
+- `black` raised from 23.12.0 to 26.10.1 (proposed by Dependabot), and the API code
+  reformatted with it; only blank lines and one pair of parentheses change.
 - `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
   tiles.
 

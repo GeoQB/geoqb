@@ -1,4 +1,5 @@
 """Integration tests for typical user flows."""
+
 from fastapi import status
 
 

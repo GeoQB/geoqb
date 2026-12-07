@@ -10,6 +10,7 @@ The method follows the potential indicators used in accessibility research
 (Hansen 1959) with a Gaussian impedance function and a cap on the number of
 features counted per layer, so that sheer density cannot dominate.
 """
+
 import math
 from typing import Dict, List, Optional, Sequence
 

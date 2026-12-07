@@ -1,4 +1,5 @@
 """Tests for what an agent needs: API keys, catalog, building layers and queries."""
+
 import pytest
 from fastapi import status
 

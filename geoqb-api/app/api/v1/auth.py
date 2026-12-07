@@ -1,4 +1,5 @@
 """Authentication endpoints."""
+
 import uuid
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status

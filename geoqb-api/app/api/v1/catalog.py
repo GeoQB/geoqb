@@ -1,4 +1,5 @@
 """Tag catalog endpoints."""
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends

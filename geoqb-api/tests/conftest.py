@@ -1,4 +1,5 @@
 """Pytest configuration and fixtures."""
+
 import os
 
 # Settings are read at import time, so provide test values before importing the app.

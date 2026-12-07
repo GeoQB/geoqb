@@ -1,4 +1,5 @@
 """Fetch OpenStreetMap objects from an Overpass API endpoint."""
+
 import hashlib
 import json
 import re
