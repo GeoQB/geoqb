@@ -70,10 +70,17 @@ grid, with `POST /api/v1/workspaces/{id}/layers/upload`
 ([Getting started](GETTING_STARTED.md#4-supply-demand-and-competition)) and give the agent the
 layer id.
 
+`geoqb_create_stack` takes an H3 resolution from 7 to 10; the API refuses others (422). Its
+description recommends 9 or finer for `geoqb_supply_demand` and `geoqb_market_shares`, which
+place the demand of a cell at its center ([Concepts](CONCEPTS.md#h3-cells)).
+
 A failed layer is removed with `geoqb_remove_layer` and added again; adding it again without
 removing it leaves the failed layer in the stack, where it keeps a layer slot. Layers that are
-not ready are left out of answers and listed under `layers_not_ready`. Agents are told to
-cite the source, license and fetch time from the `provenance` block.
+not ready are left out of answers and listed under `layers_not_ready`; for a failed layer the
+note says that it stays out until a rebuild succeeds. Agents are told to cite the source,
+license and fetch time from the `provenance` block. A layer with `needs_rebuild` true there
+was changed after its data was fetched, so the answer used its old data; `geoqb_get_stack`
+shows the same flag.
 
 ## The 17 tools
 

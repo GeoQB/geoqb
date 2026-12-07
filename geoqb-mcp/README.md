@@ -17,9 +17,9 @@ How agents use GeoQB is described in [Agents](../docs/AGENTS.md); what the numbe
 | Tool | Purpose |
 |------|---------|
 | `geoqb_search_tags` | Find ready-made layer definitions for a topic |
-| `geoqb_create_stack` | Create a stack for an area (center and radius) |
+| `geoqb_create_stack` | Create a stack for an area (center, radius and an H3 resolution from 7 to 10) |
 | `geoqb_add_layer` | Add a layer and start building it |
-| `geoqb_get_stack` | Show layers and build status, optionally wait for the build |
+| `geoqb_get_stack` | Show layers, build status and `needs_rebuild`, optionally wait for the build |
 | `geoqb_list_stacks` | List your stacks |
 | `geoqb_remove_layer`, `geoqb_delete_stack` | Clean up |
 | `geoqb_layer_stats` | How much data each layer holds |
@@ -122,7 +122,7 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
 
 ## Limits
 
-- An area may have a radius of at most 25 km.
+- An area may have a radius of at most 25 km, and a stack an H3 resolution from 7 to 10.
 - Layers and queries count against the quota of the user who owns the API key. A new account
   is on the free plan, which with the API's defaults allows 5 layers in total and 100 queries
   a month (`FREE_PLAN_LAYER_LIMIT`, `FREE_PLAN_QUERY_LIMIT`; see

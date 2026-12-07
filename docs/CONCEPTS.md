@@ -83,8 +83,8 @@ which creates an ordinary layer there. A change to the tags, value tag, polarity
 or `max_count` raises the definition's version; a new name, description or topic does not. In
 the definition's `uses`, a layer whose settings differ from the definition has
 `is_current: false`. Layers are brought up to date one by one with `apply`, never silently.
-`POST /api/v1/layer-preview` shows what a set of tags would find in a stack's area without
-building anything. The idea is described in
+`POST /api/v1/layer-preview` shows what a set of tags would find around a stack, in the box a
+build loads (the area and the margin), without building anything. The idea is described in
 [`UI_CONCEPT.md`](UI_CONCEPT.md) (German).
 
 ## Feature and feature value
@@ -124,14 +124,15 @@ demand of a cell at its center. That moves demand by up to about 200 m at resolu
 530 m at 8 and 1.4 km at 7, enough to put a block that lies inside a 1 km catchment outside
 it. Use resolution 9 or finer for `supply-demand` and `huff`.
 
-The API accepts every resolution from 0 to 15 for workspaces, layers, uploads and previews, and
-the MCP tool `geoqb_create_stack` passes on any number; only the dashboard limits the choice to
-8, 9 and 10. Stay within the table above. Each finer step makes every search for nearby
-features scan about seven times as many cells, and a query blocks the API while it runs
-([API](API.md#queries-run-one-at-a-time)): in a test with two layers of 100 points in a 2 km
-stack, `top-cells` took 0.1 s at resolution 9, 6.4 s at 12 and 23 s at 13. Coarse grids leave
-small areas without cells: in a 6 km stack at resolution 4 or 5 no cell center lies inside the
-area, so `top-cells` ranks nothing and `supply-demand` finds no demand (422).
+The API accepts only the resolutions of the table above, 7 to 10, for workspaces, layers,
+uploads and previews (422 otherwise, also through the MCP tool `geoqb_create_stack`); the
+dashboard offers 8, 9 and 10. Finer grids are refused because each finer step makes every
+search for nearby features scan about seven times as many cells, and a query blocks the API
+while it runs ([API](API.md#queries-run-one-at-a-time)): in a test with two layers of 100
+points in a 2 km stack, `top-cells` took 0.1 s at resolution 9, 6.4 s at 12 and 23 s at 13.
+Coarser grids are refused because they leave small areas without cells: in a 6 km stack at
+resolution 4 or 5 no cell center lies inside the area, so `top-cells` ranks nothing and
+`supply-demand` finds no demand.
 
 ## Catalog
 
@@ -139,12 +140,13 @@ The **catalog** (`GET /api/v1/catalog/tags`, MCP tool `geoqb_search_tags`) holds
 layer definitions, so that nobody needs to know OpenStreetMap's tagging scheme. Each entry has
 an `id`, a `topic`, a `label`, the `tags` and suggested `polarity`, `reach_m`, `max_count` and,
 where useful, `value_tag`. Search accepts English and German keywords (`library`,
-`bibliothek`). It looks for whole words first, also in the plural (`Bibliotheken`,
-`Kindergärten`), and for parts of words only when no whole word matches (`Stadtbibliothek`,
-`Industriegebiet`, `bibli`). In a compound, a keyword at the end counts, or else a keyword of
-at least five letters at the start, so that `Parkplatz` does not find parks. Compounds that
-start with a shorter keyword, such as `Buslinie` or `Lärmschutz`, find nothing; search for
-`bus` or `lärm` instead.
+`bibliothek`). Each word of a query counts as a whole word, also in the plural
+(`Bibliotheken`, `Kindergärten`), or else as part of a compound (`Stadtbibliothek`,
+`Industriegebiet`), so `Bushaltestelle Bibliothek` finds stops and libraries. A query that is
+not a whole word also finds the names it is part of (`bibli`). In a compound, a keyword at
+the end counts, or else a keyword of at least five letters at the start, so that `Parkplatz`
+does not find parks. Compounds that start with a shorter keyword, such as `Buslinie` or
+`Lärmschutz`, find nothing; search for `bus` or `lärm` instead.
 
 To create a layer from an entry, pass its `tags`, `polarity`, `reach_m`, `max_count` and
 `value_tag`, and use the `label` as `name`. The API also needs a `layer_type`; any short
@@ -212,7 +214,8 @@ attributed:
       "tags": {"amenity": "library"},
       "source": "OpenStreetMap via Overpass API",
       "license": "Open Database License (ODbL), © OpenStreetMap contributors",
-      "fetched_at": "2026-12-07T12:01:05.123456"
+      "fetched_at": "2026-12-07T12:01:05.123456",
+      "needs_rebuild": false
     }
   ]
 }
@@ -226,9 +229,9 @@ results that rest on OpenStreetMap data, show the attribution "© OpenStreetMap 
 and the license (ODbL); see [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
 
 Until a changed layer is rebuilt, answers use its old features, but `name` and `tags` in
-`provenance` already show the new definition, next to the `fetched_at` of the old data, and
-nothing in the answer marks the layer. Before you cite a layer, check `metadata.needs_rebuild`
-on it (`GET /api/v1/workspaces/{id}/layers/{layer_id}`); the MCP tools do not show this flag.
+`provenance` already show the new definition, next to the `fetched_at` of the old data. Such
+a layer has `"needs_rebuild": true` in `provenance`; `geoqb_get_stack` shows the same flag.
+Say so when you cite it.
 
 ## Accounts, API keys and quotas
 

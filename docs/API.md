@@ -128,7 +128,7 @@ answers 500 with the plain text `Internal Server Error`.
 | 409 | An uploaded layer: `reingest`, or `PATCH` with tags, `bbox`, `resolution` or `value_tag` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."`, `"Uploaded layers cannot change bbox, resolution or value_tag. Upload the data again."` |
 | 409 | `PATCH` of a layer with a resolution other than its workspace's | `"The workspace sets the resolution of all its layers to 9."` |
 | 409 | Layer library: `from-layer` with an uploaded layer or with one that already belongs to a definition; `apply` to an uploaded layer or to a layer built from another definition | `"Uploaded layers have no definition that could be reused"`, `"This layer already belongs to an asset"`, `"Uploaded layers cannot take a definition"`, `"This layer belongs to another asset"` |
-| 422 | Invalid input: field validation, tags with characters outside the allowed set ([Methods](METHODS.md#query)), `layer_type` `upload`, an area that is too large (also a `bbox` changed with `PATCH`), no `bbox` for a workspace without an area, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
+| 422 | Invalid input: field validation (for example a `resolution` outside 7 to 10), tags with characters outside the allowed set or with `*` inside a value ([Methods](METHODS.md#query)), `layer_type` `upload`, an area that is too large (also a `bbox` changed with `PATCH`), no `bbox` for a workspace without an area, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
 | 500 | Database error | `"Database error occurred"` |
 | 502 | `POST /layer-preview` when no Overpass server answers | the message naming each server, as for a failed layer |
 
@@ -148,8 +148,8 @@ Every query answer has the same frame:
 | `workspace_id`, `workspace_name` | The stack |
 | (query-specific fields) | Examples in [Getting started](GETTING_STARTED.md#3-query-the-stack), meaning in [Methods](METHODS.md) |
 | `method` | For score, top-cells, compare-profiles, supply-demand and huff: a one-paragraph description of the method |
-| `layers_not_ready` | Layers that are pending, processing or failed and were left out, each with `status` and `error_message`. Its `note` says "Layer is not built yet" for a failed layer too, so read `status`: a failed layer is not built until you rebuild it or add it again. |
-| `provenance` | Source, license and fetch time per layer ([Concepts](CONCEPTS.md#provenance)) |
+| `layers_not_ready` | Layers that are pending, processing or failed and were left out, each with `status` and `error_message`. A failed layer's `note` says that building failed and that the layer stays out until a rebuild succeeds; a pending or processing one says "Layer is not built yet". |
+| `provenance` | Source, license, fetch time and `needs_rebuild` per layer ([Concepts](CONCEPTS.md#provenance)) |
 
 ## Queries run one at a time
 
@@ -205,7 +205,7 @@ current.
 | `POST` | `/api/v1/api-keys` | yes | Create an API key. |
 | `DELETE` | `/api/v1/api-keys/{key_id}` | yes | Revoke an API key. It stops working immediately. |
 | `GET` | `/api/v1/catalog/tags` | yes | Find ready-made layer definitions. |
-| `POST` | `/api/v1/layer-preview` | yes | What would a layer with these tags contain? Nothing is built or stored. |
+| `POST` | `/api/v1/layer-preview` | yes | What would a layer with these tags contain? Nothing is built. |
 | `GET` | `/api/v1/layer-assets` | yes | All layer definitions in the user's library, with the layers built from them. |
 | `POST` | `/api/v1/layer-assets` | yes | Save a layer definition to the library. Nothing is loaded yet. |
 | `POST` | `/api/v1/layer-assets/from-layer` | yes | Keep the definition of an existing layer as an asset, e.g. one an agent built and that turned out useful. The layer is recorded as a use of it. |
@@ -232,8 +232,8 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 
 Workspace fields (`POST /workspaces`): `name`, `description`, and for an area `center_lat`,
 `center_lon` and `radius_km` (at most 25) together, `resolution`. Every `resolution` field of
-the API accepts 0 to 15; use 7 to 10, because finer grids make queries much slower and coarser
-ones leave small areas without cells ([Concepts](CONCEPTS.md#h3-cells)).
+the API accepts 7 to 10 (422 otherwise), because finer grids make queries much slower and
+coarser ones leave small areas without cells ([Concepts](CONCEPTS.md#h3-cells)).
 
 Layer fields (`POST …/layers`): `name`, `layer_type` (any short text except `upload`, which
 marks uploaded layers), `tags`, `bbox` (`[lat_min, lon_min, lat_max, lon_max]`, latitude
@@ -252,12 +252,13 @@ Layer changes (`PATCH …/layers/{id}`): name, polarity, weight, `max_count` and
 take effect at the next query; `reach_m` and `value_tag` can be cleared with `null`. Changing
 tags, `bbox`, `resolution` or `value_tag` keeps the old features, which count in queries as
 before, and sets `metadata.needs_rebuild` to `true` until `reingest` builds the layer again.
-Tags and `bbox` are checked as on creation, the area limit included. A layer in a workspace
-with a resolution cannot change it, and an uploaded layer cannot change tags, `bbox`,
-`resolution` or `value_tag` (409). Until the rebuild, `provenance` already shows the new name
-and tags next to the fetch time of the old data. `reingest` takes the layer out of every
-answer until its build is done, and a failed build keeps it out until a later one succeeds
-([Concepts](CONCEPTS.md#layer)).
+Tags and `bbox` are checked as on creation, the area limit included; sending the layer's
+current `bbox` back is no change. A layer in a workspace with a resolution cannot change it,
+and an uploaded layer cannot change tags, `bbox`, `resolution` or `value_tag` (409). Until
+the rebuild, `provenance` already shows the new name and tags next to the fetch time of the
+old data and marks the layer with `"needs_rebuild": true`. `reingest` takes the layer out of
+every answer until its build is done, and a failed build keeps it out until a later one
+succeeds ([Concepts](CONCEPTS.md#layer)).
 
 Layer preview (`POST /layer-preview`): `tags`, and either `workspace_id` (a workspace with an
 area) or `bbox` (latitude first, as above); optional `resolution`, `value_tag`,
@@ -280,9 +281,9 @@ described in [Concepts](CONCEPTS.md#layer-definitions-in-the-library); the desig
 - `POST /layer-assets/{id}/layers`: `workspace_id`, optional `name`. Needs a workspace with an
   area (422 otherwise) and counts as a new layer.
 - `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` gives the layer all settings of
-  the definition and builds it again when its tags or `value_tag` differ. With
-  `?rebuild=false` the layer keeps its data and only gets `metadata.needs_rebuild`, and a
-  later `apply` does not build it either, so call `reingest`.
+  the definition and builds it again when its tags or `value_tag` differ or when it still
+  waits for a rebuild (`metadata.needs_rebuild`). With `?rebuild=false` the layer keeps its
+  data and only gets `metadata.needs_rebuild`; a later `apply` without it builds the layer.
 
 Profile (`PUT …/profiles/{name}`): `weights` (`{layer_id: weight}`, −10 to 10, at least one),
 `description`. Layer ids must belong to the workspace.

@@ -40,8 +40,8 @@ may hold letters, digits, `_`, `:` and `-` (up to 64 characters), a value the sa
 `|` between alternatives, or `*` alone for any value (up to 255 characters). Spaces, dots,
 slashes, semicolons and letters with accents or umlauts are rejected, so values such as an
 operator's name (`Deutsche Post AG`), `Stadtbücherei` or `coffee_shop;cake` cannot be selected.
-Matching is exact and case-sensitive, and `*` inside a value is not a wildcard: `school*`
-matches only the text `school*`.
+Matching is exact and case-sensitive. `*` counts only as a whole value; a value with `*`
+inside (`school*`, `school|*`) or with an empty alternative (`school|`) is rejected with 422.
 
 The query ends with `out center tags`, so every way and relation is reduced to **one point**:
 the center of its bounding box as computed by Overpass. A park, an industrial area or a

@@ -89,7 +89,8 @@ cd geoqb-api
 ```
 
 Run `black` on the `app` and `tests` folders, or exclude `.venv`, if your editor does not
-respect `.gitignore`.
+respect `.gitignore`. The MCP server's code passes the same two checks: run them in
+`geoqb-mcp/` with the API's `black` and `ruff`. CI runs them only for the API.
 
 ### Database schema and migrations
 
@@ -137,10 +138,10 @@ Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
 2. Choose `reach_m` and `max_count` the way the existing entries do: short reach for everyday
    places, long for rare ones; `max_count` 1 when one place is enough. Write down your reasoning
    in a comment if it is not obvious; these values are assumptions ([Methods](METHODS.md#7-limitations)).
-3. Run the tests. `test_catalog_entries_are_valid_layer_definitions` checks only the tags and the
-   polarity. Layer creation also refuses a `reach_m` above 10 000, a `max_count` outside 1 to 5
-   and a `value_tag` with other characters (422), so an entry outside these limits passes the
-   tests, but no layer can be made from it.
+3. Run the tests. `test_catalog_entries_are_valid_layer_definitions` checks that every entry
+   passes layer creation and the library (tags, polarity, `reach_m` at most 10 000,
+   `max_count` 1 to 5, the characters of `value_tag`), that ids are unique and that keywords
+   are lower case.
 4. Build the layer for a city you know and check it with `stats` and `describe`.
 5. Update the table of entries in [Concepts](CONCEPTS.md#catalog).
 

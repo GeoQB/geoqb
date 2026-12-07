@@ -100,10 +100,10 @@ vollständige Beschreibung steht in [`geoqb-mcp/README.md`](../geoqb-mcp/README.
 
 | Werkzeug | Zweck | API |
 |----------|-------|-----|
-| `geoqb_create_stack(name, center_lat, center_lon, radius_km, resolution, description)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten; die Daten werden im Quadrat um das Gebiet geladen, mindestens 2 km über den Radius hinaus. | `POST /workspaces` |
+| `geoqb_create_stack(name, center_lat, center_lon, radius_km, resolution, description)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten; die Daten werden im Quadrat um das Gebiet geladen, mindestens 2 km über den Radius hinaus. Die Auflösung liegt zwischen 7 und 10; für Angebot und Nachfrage und für Huff 9 oder feiner. | `POST /workspaces` |
 | `geoqb_add_layer(stack_id, name, tags, polarity, weight, reach_m, max_count, value_tag)` | Fügt eine Schicht aus OpenStreetMap hinzu und startet den Aufbau. | `POST /workspaces/{id}/layers` |
 | `geoqb_upload_layer(stack_id, name, features, value_unit, source, polarity, weight, reach_m, max_count)` | Fügt eine Schicht aus eigenen Punkten mit Werten hinzu, vor allem für Nachfrage (Einwohner). Sofort fertig. Eine Nachfrageschicht bekommt das Gewicht 0, sonst zählt sie in Bewertungen wie jede andere Schicht. Die Punkte stehen im Werkzeugaufruf selbst; das passt für einige hundert Punkte. Größere Daten wie ein Zensus-Gitter über die API hochladen und dem Agenten die Schicht-ID geben. | `POST /workspaces/{id}/layers/upload` |
-| `geoqb_get_stack(stack_id, wait_seconds)` | Zeigt Schichten mit Status, Anzahl der Objekte und Fehlermeldung; wartet auf Wunsch bis zu 120 s auf den Aufbau. `ready` ist wahr, sobald keine Schicht mehr wartet oder aufgebaut wird, auch wenn welche gescheitert sind. | `GET /workspaces/{id}`, `GET /workspaces/{id}/layers` |
+| `geoqb_get_stack(stack_id, wait_seconds)` | Zeigt Schichten mit Status, Anzahl der Objekte, Fehlermeldung und `needs_rebuild` (die Daten sind älter als die Definition); wartet auf Wunsch bis zu 120 s auf den Aufbau. `ready` ist wahr, sobald keine Schicht mehr wartet oder aufgebaut wird, auch wenn welche gescheitert sind. | `GET /workspaces/{id}`, `GET /workspaces/{id}/layers` |
 | `geoqb_list_stacks()` | Zeigt die eigenen Stapel. | `GET /workspaces` |
 | `geoqb_remove_layer`, `geoqb_delete_stack` | Entfernt eigene Schichten oder Stapel. | `DELETE …` |
 
@@ -159,7 +159,7 @@ Angebot und Nachfrage und eigene Schichten.
 
 | Risiko | Maßnahme | Stand |
 |--------|----------|-------|
-| Ein Agent fordert riesige Gebiete an. | Obergrenze für den Radius von 25 km, Ablehnung mit klarer Meldung. | Umgesetzt. |
+| Ein Agent fordert riesige Gebiete an. | Obergrenze für den Radius von 25 km, Ablehnung mit klarer Meldung. Auflösung nur 7 bis 10, weil feinere Raster jede Abfrage stark verlangsamen. | Umgesetzt. |
 | Viele Agenten überlasten den öffentlichen Overpass-Dienst. | Zwischenspeicher je Kombination aus OSM-Tags und Gebiet, 24 Stunden gültig; ein Abruf nach dem anderen je API-Prozess; mehrere Server der Reihe nach mit Wiederholung. | Umgesetzt. Für den Regelbetrieb eine eigene Overpass-Instanz einplanen: die öffentlichen Server fallen oft aus. |
 | Antworten sprengen den Kontext des Agenten. | Feste Obergrenzen für die Listen in Abfrageantworten (`limit`), standardmäßig Aggregate statt Rohdaten. Blättern gibt es nicht. | Umgesetzt. |
 | Ein Agent verändert fremde Daten. | Zugriff nur auf Stapel des eigenen Kontos; ein fremder Stapel antwortet mit 404. | Umgesetzt. |
