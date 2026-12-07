@@ -109,6 +109,8 @@ Changes since the last state of `main` (merge of pull request #6).
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
+- CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 20; GitHub's current
+  runners no longer offer Python 3.9.
 
 ### Removed
 
