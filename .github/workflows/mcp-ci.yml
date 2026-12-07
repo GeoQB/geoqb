@@ -1,0 +1,38 @@
+# Tests of the MCP server (geoqb-mcp/tests). They replace the API with a fake, so no API,
+# database or network access to Overpass is needed.
+name: MCP server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'geoqb-mcp/**'
+      - '.github/workflows/mcp-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'geoqb-mcp/**'
+      - '.github/workflows/mcp-ci.yml'
+
+jobs:
+  test:
+    name: Test MCP server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: geoqb-mcp/pyproject.toml
+
+      - name: Install the MCP server with its test extra
+        run: pip install -e 'geoqb-mcp[test]'
+
+      - name: Run the tests
+        working-directory: ./geoqb-mcp
+        run: pytest -q
