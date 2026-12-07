@@ -31,10 +31,11 @@ When the user asks for an example, a demo or a place to start,
 geoqb_set_up_example creates a ready-made stack in the account and says
 which questions it answers; geoqb_list_examples lists the examples. Then
 continue with step 4. If a layer of the example failed to build, or its
-build stopped because the API was restarted, call geoqb_set_up_example
-again: it builds those layers again. It does not add back deleted layers or
-restore a changed or deleted profile; to start over, delete the stack with
-geoqb_delete_stack and call it again.
+build stopped because the API was restarted (build_stopped true in
+geoqb_get_stack), call geoqb_set_up_example again: it builds those layers
+again. It does not add back deleted layers or restore a changed or deleted
+profile; to start over, delete the stack with geoqb_delete_stack and call it
+again.
 
 Typical workflow:
 1. geoqb_search_tags: find layer definitions for the topic.
@@ -55,10 +56,13 @@ Typical workflow:
    A demand layer also counts in scores like any other layer, so give it
    weight 0 when you upload or add it.
 
-When a layer failed because the data source was overloaded, remove it with
-geoqb_remove_layer and add it again. Adding it again without removing it leaves
-the failed layer in the stack. Layers that are not completed are left out of
-answers and listed under layers_not_ready.
+When a layer failed because the data source was overloaded, or its build
+stopped (build_stopped true), remove it with geoqb_remove_layer and add it
+again. Adding it again without removing it leaves the failed layer in the
+stack. For the example's stack, call geoqb_set_up_example again instead: it
+builds the layer again in place, so the profile keeps its weight for it. Layers
+that are not completed are left out of answers and listed under
+layers_not_ready.
 
 Data comes from OpenStreetMap, which is incomplete in places: a missing feature
 is not proof that nothing is there. Every object counts as one point: a road, a
@@ -130,6 +134,8 @@ def _layer_summary(layer: dict) -> dict:
         "error_message": layer["error_message"],
         # The definition changed after the data was fetched; see geoqb_get_stack
         "needs_rebuild": bool((layer.get("metadata") or {}).get("needs_rebuild")),
+        # Pending or processing, but no build runs for it any more; see geoqb_get_stack
+        "build_stopped": bool(layer.get("build_stopped")),
     }
 
 
@@ -387,6 +393,11 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
     needs_rebuild is true for a layer whose tags, area, resolution or size tag
     (value_tag) changed (in the dashboard or the API) after its data was
     fetched. Until it is built again, answers use the old data.
+
+    build_stopped is true for a layer that is pending or processing but whose
+    build no longer runs, because the API was stopped or restarted during it.
+    It stays like that until it is built again (see the instructions), so the
+    wait ends early when only such layers are left; ready stays false.
     """
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
@@ -394,7 +405,8 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
         building = [
             layer for layer in layers if layer["status"] in ("pending", "processing")
         ]
-        if not building or time.monotonic() >= deadline:
+        running = [layer for layer in building if not layer.get("build_stopped")]
+        if not running or time.monotonic() >= deadline:
             break
         time.sleep(3)
 

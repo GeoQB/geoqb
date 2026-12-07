@@ -207,6 +207,42 @@ def test_get_stack_is_not_ready_while_a_layer_is_building(fake_api):
     assert stack["ready"] is False
 
 
+def test_get_stack_does_not_wait_for_a_stopped_build(fake_api, monkeypatch):
+    """A build that stopped with the API never ends: say so instead of waiting."""
+    fake_api.layers = [
+        api_layer("a"),
+        api_layer("b", status="processing", build_stopped=True),
+        api_layer("c", status="pending", build_stopped=True),
+    ]
+    monkeypatch.setattr(server.time, "sleep", lambda seconds: pytest.fail("waited"))
+
+    stack = server.geoqb_get_stack(STACK_ID, wait_seconds=60)
+
+    assert stack["ready"] is False
+    stopped = {layer["layer_id"]: layer["build_stopped"] for layer in stack["layers"]}
+    assert stopped == {"a": False, "b": True, "c": True}
+
+
+def test_get_stack_waits_while_a_build_runs(fake_api, monkeypatch):
+    fake_api.layers = [
+        api_layer("a", status="processing"),
+        api_layer("b", status="pending", build_stopped=True),
+    ]
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        fake_api.layers = [api_layer("a"), fake_api.layers[1]]
+
+    monkeypatch.setattr(server.time, "sleep", sleep)
+
+    stack = server.geoqb_get_stack(STACK_ID, wait_seconds=60)
+
+    assert waits == [3]
+    assert stack["ready"] is False
+    assert [layer["status"] for layer in stack["layers"]] == ["completed", "pending"]
+
+
 def test_get_stack_shows_layers_that_wait_for_a_rebuild(fake_api):
     fake_api.layers = [
         api_layer("a", metadata={"needs_rebuild": True}),
