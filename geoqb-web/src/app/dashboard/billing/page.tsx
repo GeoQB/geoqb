@@ -3,6 +3,9 @@
 import { useAuthStore } from '@/lib/store'
 import { CheckCircle2, Zap, Crown, Building2, CreditCard } from 'lucide-react'
 
+// There is no billing: plans are set in the API's configuration and database.
+const previewTitle = 'Design preview: there is no billing, and plans cannot be changed here.'
+
 export default function BillingPage() {
   const { user } = useAuthStore()
 
@@ -94,8 +97,8 @@ export default function BillingPage() {
       <div className="mb-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200">
         <p className="font-semibold">This page is a design preview.</p>
         <p className="text-sm">
-          No payment is processed and plans cannot be changed here. The layer and query limits of
-          each plan are set in the API configuration.
+          No payment is processed and plans cannot be changed here, so its buttons are disabled.
+          The layer and query limits of each plan are set in the API configuration.
         </p>
       </div>
 
@@ -160,14 +163,10 @@ export default function BillingPage() {
               </div>
 
               <button
-                disabled={isCurrentPlan}
-                className={`w-full py-3 rounded-lg font-semibold transition mb-6 ${
-                  isCurrentPlan
-                    ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                    : plan.popular
-                    ? 'bg-purple-600 hover:bg-purple-700 text-white'
-                    : 'bg-blue-600 hover:bg-blue-700 text-white'
-                }`}
+                type="button"
+                disabled
+                title={isCurrentPlan ? undefined : previewTitle}
+                className="w-full py-3 rounded-lg font-semibold mb-6 bg-gray-700 text-gray-400 cursor-not-allowed"
               >
                 {isCurrentPlan ? 'Current Plan' : plan.price === 0 ? 'Get Started' : 'Upgrade'}
               </button>
@@ -203,92 +202,24 @@ export default function BillingPage() {
           Enterprise plans with custom features, dedicated support, and flexible pricing
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold transition">
+          <button
+            type="button"
+            disabled
+            title={previewTitle}
+            className="bg-gray-700 text-gray-400 px-8 py-3 rounded-lg font-semibold cursor-not-allowed"
+          >
             Contact Sales
           </button>
-          <button className="border border-gray-600 hover:border-gray-500 text-white px-8 py-3 rounded-lg font-semibold transition">
+          <button
+            type="button"
+            disabled
+            title={previewTitle}
+            className="border border-gray-700 text-gray-400 px-8 py-3 rounded-lg font-semibold cursor-not-allowed"
+          >
             Schedule Demo
           </button>
         </div>
       </div>
-
-      {/* FAQ Section */}
-      <div className="mt-16">
-        <h2 className="text-2xl font-bold text-white mb-8 text-center">Frequently Asked Questions</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-white mb-2">Can I change plans anytime?</h3>
-            <p className="text-gray-400 text-sm">
-              Yes! You can upgrade or downgrade your plan at any time. Changes take effect immediately.
-            </p>
-          </div>
-          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-white mb-2">What payment methods do you accept?</h3>
-            <p className="text-gray-400 text-sm">
-              We accept all major credit cards, debit cards, and can provide invoicing for annual contracts.
-            </p>
-          </div>
-          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-white mb-2">Is there a free trial?</h3>
-            <p className="text-gray-400 text-sm">
-              Yes! All paid plans come with a 14-day free trial. No credit card required to start.
-            </p>
-          </div>
-          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-white mb-2">What happens if I exceed my limits?</h3>
-            <p className="text-gray-400 text-sm">
-              You&apos;ll receive notifications as you approach your limits. You can upgrade anytime to avoid interruption.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Payment Method Section (if paid plan) */}
-      {user && user.plan !== 'free' && (
-        <div className="mt-16">
-          <h2 className="text-2xl font-bold text-white mb-6">Payment Method</h2>
-          <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="bg-gray-700 rounded-lg p-3">
-                  <CreditCard className="w-6 h-6 text-gray-400" />
-                </div>
-                <div>
-                  <p className="text-white font-semibold">•••• •••• •••• 4242</p>
-                  <p className="text-sm text-gray-400">Expires 12/2025</p>
-                </div>
-              </div>
-              <button className="text-blue-400 hover:text-blue-300 text-sm font-medium">
-                Update
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 bg-gray-800/50 border border-gray-700 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">Billing History</h3>
-            <div className="space-y-3">
-              {[
-                { date: 'Dec 1, 2024', amount: '$99.00', status: 'Paid' },
-                { date: 'Nov 1, 2024', amount: '$99.00', status: 'Paid' },
-                { date: 'Oct 1, 2024', amount: '$99.00', status: 'Paid' },
-              ].map((invoice, index) => (
-                <div key={index} className="flex items-center justify-between py-3 border-b border-gray-700 last:border-0">
-                  <div>
-                    <p className="text-white font-medium">{invoice.date}</p>
-                    <p className="text-sm text-gray-400">{invoice.amount}</p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-green-400 text-sm font-medium">{invoice.status}</span>
-                    <button className="text-blue-400 hover:text-blue-300 text-sm">
-                      Download
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
