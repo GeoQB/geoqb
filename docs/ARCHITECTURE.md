@@ -87,7 +87,7 @@ PostgreSQL in the draft Docker setup. Tables (`geoqb-api/app/models.py`):
 | `overpass_cache` | Overpass answers reduced to points (OSM type and id, name, position, tags), one row per tag set and bounding box, with the fetch time |
 | `layer_assets` | Layer definitions in a user's library: tags and counting settings without an area, with a version |
 | `layer_asset_uses` | Which layer was built from which version of which definition |
-| `usage_events` | One row per created layer, layer preview and executed query. Only `query_executed` rows count, for the monthly query quota; the layer quota counts the existing rows in `layers` |
+| `usage_events` | One row per created layer, layer preview, executed query and example set-up. Only `query_executed` rows count, for the monthly query quota; the layer quota counts the existing rows in `layers`. An `example_created` row also marks an account's copy of an example (`resource_id` is the workspace): the API finds the copy through it, so keep these rows while the workspace exists. Without its row the copy is an ordinary stack: the example is offered again, and setting it up makes a second copy or, on a full plan, fails with the layer limit |
 
 Tables are created at startup with `create_all`. There are no migrations; see
 [Development](DEVELOPMENT.md#database-schema-and-migrations).
@@ -106,7 +106,7 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
   API could start on the same database while the old one still writes to it; `demo/start.sh`
   refuses to start one while the old process runs and says so. A crash or a kill
   leaves the layers it was building `processing` and the queued ones `pending`; they need a
-  `reingest`.
+  `reingest`, and layer answers mark them with `build_stopped` ([API](API.md#errors)).
 - **In-memory queries.** A query loads the features of all layers of the stack. A stack with
   the 14 000 residential buildings of Erfurt answers in seconds on a laptop; very large stacks
   will be slow. `top-cells` refuses more than 50 000 candidate cells.

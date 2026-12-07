@@ -60,6 +60,7 @@ industrial areas. It has:
 | `max_count` | How many of the nearest features count in a score, 1 to 5. |
 | `value_tag` | OpenStreetMap tag whose number is the feature value, e.g. `capacity`. |
 | `status` | `pending`, `processing`, `completed` or `failed` (with `error_message`). |
+| `build_stopped` | In answers only: `true` for a layer that is `pending` or `processing` although the API process that was to build it has stopped. It is built only by a `reingest` ([API](API.md#errors)). |
 
 There are two kinds:
 

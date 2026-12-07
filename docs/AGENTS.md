@@ -64,15 +64,15 @@ The server sends these instructions to the agent when it connects (`INSTRUCTIONS
    `geoqb_market_shares` (Huff). A demand layer also counts in scores like any other layer,
    so it gets weight 0 (`geoqb_upload_layer` and `geoqb_add_layer` both take a `weight`).
 
-When the user asks for an example or a place to start, `geoqb_set_up_example` takes the place of
-steps 1 to 3: it sets up the example stack "Learning places in Erfurt" in the account and
+When the user asks for an example or a place to start, `geoqb_set_up_example` takes the place
+of steps 1 to 3: it sets up the example stack "Learning places in Erfurt" in the account and
 returns what it shows and the questions it answers, each with the query and its arguments.
 Asking again creates no second copy; it builds again the copy's layers whose build failed or
-stopped (the API was stopped during the build). It does not add back deleted layers or restore
-a changed or deleted profile: to start over, delete the stack with `geoqb_delete_stack` and set
-the example up again. The example's profile gives its weights by catalog id
-(`weights_by_catalog_id`); the stack's profiles weigh its layers by layer id, as
-`geoqb_set_profile` takes them.
+stopped (the API was stopped during the build; `geoqb_get_stack` shows `build_stopped` true for
+such a layer). It does not add back deleted layers or restore a changed or deleted profile: to
+start over, delete the stack with `geoqb_delete_stack` and set the example up again. The
+example's profile gives its weights by catalog id (`weights_by_catalog_id`); the stack's
+profiles weigh its layers by layer id, as `geoqb_set_profile` takes them.
 
 `geoqb_upload_layer` takes the points inside the tool call, and the MCP server cannot read a
 file or a URL. That suits up to a few hundred points. Upload larger data, such as a census
@@ -84,13 +84,16 @@ layer id.
 description recommends 9 or finer for `geoqb_supply_demand` and `geoqb_market_shares`, which
 place the demand of a cell at its center ([Concepts](CONCEPTS.md#h3-cells)).
 
-A failed layer is removed with `geoqb_remove_layer` and added again; adding it again without
-removing it leaves the failed layer in the stack, where it keeps a layer slot. Layers that are
-not ready are left out of answers and listed under `layers_not_ready`; for a failed layer the
-note says that it stays out until a rebuild succeeds. Agents are told to cite the source,
-license and fetch time from the `provenance` block. A layer with `needs_rebuild` true there
-was changed after its data was fetched, so the answer used its old data; `geoqb_get_stack`
-shows the same flag.
+A failed layer, or one whose build stopped (`build_stopped` true), is removed with
+`geoqb_remove_layer` and added again; adding it again without removing it leaves the failed
+layer in the stack, where it keeps a layer slot. On the example's stack, agents call
+`geoqb_set_up_example` again instead, which builds the layer again in place, so the profile
+keeps its weight for it. `geoqb_get_stack` does not wait for layers whose build stopped. Layers
+that are not ready are left out of answers and listed under `layers_not_ready`; for a failed
+layer the note says that it stays out until a rebuild succeeds. Agents are told to cite the
+source, license and fetch time from the `provenance` block. A layer with `needs_rebuild` true
+there was changed after its data was fetched, so the answer used its old data;
+`geoqb_get_stack` shows the same flag.
 
 ## The 19 tools
 

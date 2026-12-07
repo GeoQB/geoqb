@@ -187,15 +187,21 @@ die alten, ohne Hinweis. Die Entscheidung dazu:
 - Entsteht der Zustand trotzdem (über die API, durch einen Agenten, nach einem Abbruch),
   setzt die API `metadata.needs_rebuild`. Die Oberfläche zeigt dann "definition changed, data
   is old" mit "Rebuild now".
+- Speichert man eine Schicht, deren Aufbau mit der API abgebrochen ist ("Build stopped", siehe
+  4.4), baut der Editor sie gleich neu. Nach einer Änderung erkennt die API den Abbruch nicht
+  mehr, und die Schicht bliebe sonst für immer beim Warten auf den Aufbau.
 
 ### 4.4 Stapel (`/dashboard/workspaces`)
 
 ![Stapel-Ansicht mit Statistik](images/ui/stack.png)
 
 Die Stapel-Ansicht zeigt Gebiet und Raster, je Schicht Tags, Zählweise, Status, Objektzahl,
-die Verbindung zur Bibliothek und auf Wunsch die Statistik (sie zählt als eine Abfrage und
-wird deshalb nicht automatisch geladen, auch nicht im Editor, siehe 4.2). Laufende Aufbauten
-aktualisieren sich von selbst.
+die Verbindung zur Bibliothek und auf Wunsch die Statistik, sobald eine Schicht gebaut ist
+(sie zählt als eine Abfrage und wird deshalb nicht automatisch geladen, auch nicht im Editor,
+siehe 4.2). Laufende Aufbauten aktualisieren sich von selbst. Ein Aufbau, der mit der API
+abgebrochen ist (Absturz, `kill -9`, Neustart), läuft nie zu Ende; die API meldet ihn je
+Schicht als `build_stopped`. Die Schicht heißt dann "Build stopped" statt "Building" und hat
+wieder ihren Knopf "Rebuild", der sonst während eines Aufbaus fehlt.
 
 ![Stapel anlegen](images/ui/new-stack.png)
 
@@ -220,26 +226,34 @@ Ein neues Konto ist leer, und ein leerer Stapel erklärt nichts. Deshalb legt je
 Wunsch einen vorbereiteten Stapel an: „Learning places in Erfurt“ (in der API
 `learning-places-erfurt`), die vier Schichten und das Profil `lernreise` des Bildes im README,
 für 2 km um die Altstadt. Der Knopf "Set up the example" steht auf der Übersicht als eigene
-Kachel zwischen "Create a stack" und "View Documentation", in den leeren Zuständen und auf der
-Stapel-Liste, solange das Konto keine Kopie hat. Danach heißt die Kachel "Open the example",
-und der Stapel trägt das Zeichen "Example".
+Kachel nach "Create a stack" und "View Documentation", in den leeren Zuständen und auf der
+Stapel-Liste, solange das Konto keine Kopie hat. Die Kachel steht zuletzt, damit sich nichts
+verschiebt, wenn sie nach dem Laden der Beispiele erscheint; unter 1280 px Breite hat sie eine
+eigene Zeile. Danach heißt die Kachel "Open the example", und der Stapel trägt das Zeichen
+"Example".
 
 Die Stapel-Seite der Kopie erklärt sich selbst ("About this example"). Zuerst steht, wie weit
-der Aufbau ist. Eine gescheiterte Schicht steht dort sofort, auch während die anderen noch
-laden, und "Try again" baut sie neu. Ändert sich während des Aufbaus fünf Minuten lang keine
-Schicht, sagt die Seite, dass die Server langsam sein können oder der Aufbau mit der API
-abgebrochen ist; auch dann baut "Try again" neu, was abgebrochen ist. Darunter steht, was das
-Beispiel zeigt, was das Profil tut und mit welchen Gewichten, und vier Fragen mit dem Weg zur
-Antwort. Zwei beantwortet die Seite selbst, jede als eine Abfrage auf Knopfdruck, auch während
-des Aufbaus (Schichten, die noch fehlen, lässt die Antwort aus und nennt sie): "Show
-statistics" (die Zahlen erscheinen in den Schichten darunter) und "Show the best places", die
-fünf besten Zellen für das Profil mit Score und Entfernung zum nächsten Ort jeder Schicht,
-nummeriert auch auf der Karte, die dafür an die Zellen heranzoomt. Für die anderen beiden sagt
-sie, dass die Oberfläche sie noch nicht stellt, nennt die Abfrage der API und verweist auf
-"Getting started". Jede Schicht zeigt ihre Rolle im Beispiel und ihr Gewicht im Profil, oder
-dass das Profil sie auslässt. Am Ende schlägt die Seite eine Änderung vor, die die Rangfolge
-bewegt (die Reichweite einer Schicht), und den Weg zu einem eigenen Stapel; dabei sagt sie,
-dass die Schichten des Beispiels gegen das Schicht-Kontingent zählen.
+der Aufbau ist. Eine gescheiterte Schicht und ein mit der API abgebrochener Aufbau stehen dort
+sofort, auch während die anderen noch laden, und "Try again" baut sie neu. Ändert sich während
+eines laufenden Aufbaus fünf Minuten lang keine Schicht, sagt die Seite, dass die Server wohl
+langsam sind und der Aufbau weiterläuft; einen Knopf gibt es dann nicht, er würde nichts neu
+starten. Die fünf Minuten misst der Browser selbst, ab der letzten Änderung, die er gesehen
+hat, damit eine falsch gehende Uhr nicht zählt. Darunter steht, was das Beispiel zeigt, was
+das Profil tut und mit welchen Gewichten, und vier Fragen mit dem Weg zur Antwort. Zwei
+beantwortet die Seite selbst, jede als eine Abfrage auf Knopfdruck, sobald eine Schicht gebaut
+ist, auch während der Rest noch lädt (Schichten, die noch fehlen, lässt die Antwort aus und
+nennt sie): "Show statistics" (die Zahlen erscheinen in den Schichten darunter) und "Show the
+best places", die fünf besten Zellen für das Profil mit Score und Entfernung zum nächsten Ort
+jeder Schicht, nummeriert auch auf der Karte oben, die dafür an die Zellen heranzoomt. Für die
+anderen beiden sagt sie, dass die Oberfläche sie noch nicht stellt, nennt die Abfrage der API
+und verweist auf "Getting started". Jede Schicht zeigt ihre Rolle im Beispiel und ihr Gewicht
+im Profil, das die besten Orte statt ihres eigenen Gewichts nehmen, oder dass das Profil sie
+auslässt. Fehlt der Kopie eine Schicht des Beispiels, oder hat sie andere Tags, sagt die Seite
+das unter der Beschreibung und nennt den Weg zum Neuanfang. Am Ende schlägt sie eine Änderung
+vor, die die Rangfolge bewegt (die Reichweite einer Schicht), sagt, dass eine neue Schicht
+erst mit einem Gewicht im Profil zählt und die Oberfläche Profile noch nicht ändert, und zeigt
+den Weg zu einem eigenen Stapel; dabei sagt sie, dass die Schichten des Beispiels gegen das
+Schicht-Kontingent zählen.
 
 Die besten Orte sind die erste, bewusst kleine Antwort in der Oberfläche. Sie stehen nur beim
 Beispiel; die Analysen aus Abschnitt 5 kommen später und für jeden Stapel.
@@ -294,6 +308,11 @@ Neu, in eigenen Dateien (`api/v1/layer_assets.py`, `services/layer_preview.py`):
 | `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen; Felder `workspace_id`, `layer_id`, optional `name`, `description`, `topic` |
 | `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht); Felder `workspace_id`, optional `name` |
 | `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen (alle Felder der Definition); baut neu, wenn Tags oder Größen-Tag abweichen oder die Schicht noch `metadata.needs_rebuild` trägt. Mit `?rebuild=false` behält die Schicht ihre Daten und bekommt `metadata.needs_rebuild`; ein späteres `apply` ohne den Parameter baut sie neu |
+
+Neu in jeder Antwort mit Schichten: `build_stopped`, wahr für eine Schicht, die auf einen
+Aufbau wartet, der mit dem API-Prozess abgebrochen ist. So unterscheidet die Oberfläche einen
+abgebrochenen Aufbau von einem langsamen, ohne Uhrzeiten von Browser und Server zu vergleichen.
+Es ist ein Feld der Antwort, nicht der Datenbank.
 
 Geändert an `PATCH /workspaces/{id}/layers/{layer_id}`: Tags werden jetzt geprüft wie beim
 Anlegen, `value_tag` ist änderbar, `reach_m` und `value_tag` lassen sich mit `null` leeren,

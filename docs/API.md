@@ -140,6 +140,15 @@ A layer that cannot be built is **not** an HTTP error: creating it answers 201, 
 later has `status: "failed"` and an `error_message` that names each Overpass server and what
 went wrong.
 
+A build runs in the API process and stops with it, for example after a crash or a `kill -9`.
+A layer that is still `pending` or `processing` and was last changed before the running API
+started waits for a build that no longer runs: every layer in an answer has `build_stopped`,
+which is `true` for such a layer, and the layer stays as it is until `reingest` builds it. A
+`PATCH` is a change too, so a stopped layer that you change no longer counts as stopped;
+rebuild it with `reingest`. With several API processes, a process that started later than
+another reports that one's running builds as stopped, and a rebuild through it builds those
+layers a second time while the first build still runs.
+
 ## Responses of queries
 
 Every query answer has the same frame:
@@ -175,11 +184,8 @@ profiles as `POST /workspaces`, `POST /workspaces/{id}/layers` and
 against the layer quota. The answer, 201, has `created: true`, the `example`, the `workspace`,
 its `layers` (status `pending`) and its `profiles`. If anything fails during the set-up,
 nothing of it is left. If you already have the example, nothing is created: the answer is 200
-with `created: false` and your copy, and layers of it whose build failed or stopped are built
-again. A build stops when the API process that runs it stops, for example after a crash or a
-kill; a layer still `pending` or `processing` that was last changed before the running API
-started counts as stopped. (With several API processes, a process that started later than
-another treats that one's running builds as stopped too.) Layers you deleted and a profile you
+with `created: false` and your copy, and layers of it whose build failed or stopped
+(`build_stopped`, see [Errors](#errors)) are built again. Layers you deleted and a profile you
 changed or deleted are not restored. After you delete the stack, the next `POST` sets the
 example up anew.
 

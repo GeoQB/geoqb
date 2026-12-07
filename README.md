@@ -28,7 +28,7 @@ GeoQB is a **preview**. There is no tagged release yet.
 
 | Component | Path | Status |
 |---|---|---|
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview; an example stack that any account can set up. 160 tests. |
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview; an example stack that any account can set up. 161 tests. |
 | MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 19 tools that let an agent build and query stacks or set up the example. |
 | Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
 | Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview, and the example stack, which explains itself and shows its best places; statistics and those best places on request, no other queries and no profile editing yet; the settings and billing pages are design previews. |

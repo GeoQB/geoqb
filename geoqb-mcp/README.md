@@ -21,7 +21,7 @@ How agents use GeoQB is described in [Agents](../docs/AGENTS.md); what the numbe
 | `geoqb_set_up_example` | Set up the example stack in your account, or rebuild the layers of your copy whose build failed or stopped |
 | `geoqb_create_stack` | Create a stack for an area (center, radius and an H3 resolution from 7 to 10) |
 | `geoqb_add_layer` | Add a layer and start building it |
-| `geoqb_get_stack` | Show layers, build status and `needs_rebuild`, optionally wait for the build |
+| `geoqb_get_stack` | Show layers, build status, `needs_rebuild` and `build_stopped`, optionally wait for the build |
 | `geoqb_list_stacks` | List your stacks |
 | `geoqb_remove_layer`, `geoqb_delete_stack` | Clean up |
 | `geoqb_layer_stats` | How much data each layer holds |
@@ -137,7 +137,13 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
   100 000). Failed layers and stacks left in place keep their layer slots.
 - Data comes from public Overpass servers, which are overloaded at times. A layer that fails
   to build reports why. Remove it and add it again, which usually works; adding it again
-  without removing it leaves the failed layer in the stack.
+  without removing it leaves the failed layer in the stack. On the example's stack, call
+  `geoqb_set_up_example` again instead: it builds the layer in place, so the profile keeps its
+  weight for it.
+- A build stops when the API process stops. `geoqb_get_stack` marks a layer that waits for
+  such a build with `build_stopped` and does not wait for it. The layer is built only after it
+  is removed and added again, or, on the example's stack, when `geoqb_set_up_example` is
+  called again.
 - OpenStreetMap is incomplete in places. A missing feature is not proof that nothing is there.
 - Every object is one point: ways and areas count at the center of their bounding box, so a
   long road or a large park is near only around its middle.

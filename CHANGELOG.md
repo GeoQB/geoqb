@@ -140,13 +140,24 @@ this work.
   workspace, its layers and its profile by hand, so building, checks and quotas are the same.
   It needs room for all four layers and otherwise creates nothing, and an error during the
   set-up leaves nothing behind. Asking again returns the existing copy and builds again its
-  layers whose build failed, or stopped because the API was stopped; two set-ups at the same
-  moment keep the older copy. After the stack is deleted, the example is set up anew.
+  layers whose build failed, or stopped because the API was stopped. Two set-ups at the same
+  moment keep the older copy when the plan has room for both; otherwise one or both answer
+  403, and asking again works. After the stack is deleted, the example is set up anew.
   Definitions in `geoqb-api/app/examples.py`. MCP tools `geoqb_list_examples` and
-  `geoqb_set_up_example`. In the dashboard, **Set up the example** is on the overview and the
+  `geoqb_set_up_example`; for a failed layer of the example, the instructions tell agents to
+  call `geoqb_set_up_example` again instead of removing and adding the layer, which would drop
+  its weight in the profile. In the dashboard, **Set up the example** is on the overview and the
   stacks page; the example's stack page explains the example and its layers, follows the build
-  (a failed layer at once, and a build that has not moved for 5 minutes, each with **Try
-  again**) and shows its five best places on request (one query), numbered on the map.
+  (a failed or stopped build at once, with **Try again**; a hint that the servers are slow when
+  no layer has changed for 5 minutes) and, once a layer is built, shows its five best places on
+  request (one query), numbered on the map. It says so when a layer of the copy was changed or
+  deleted.
+- **Stopped builds are shown.** Layer answers have `build_stopped`: `true` for a layer that is
+  pending or processing although the API process that was to build it has stopped, after a
+  crash, a kill or a restart. The dashboard marks such a layer "Build stopped" and offers
+  **Rebuild** on every stack page and **Build again** in the editor; saving the layer in the
+  editor builds it as well, since after a change the API can no longer tell. The MCP server's
+  layer summaries carry it, and `geoqb_get_stack` does not wait for such layers.
 
 ### Changed
 

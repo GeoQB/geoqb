@@ -528,7 +528,8 @@ overwrite the status of the layers it was building. Run `demo/start.sh stop` aga
 prints "GeoQB API stopped." or "GeoQB API is not running." once the process has ended. To end
 it at once, use the `kill -9` command it prints; the layers it was building or had queued then
 stay `processing` or `pending` until you rebuild them with `reingest`. For the example, asking
-for it again rebuilds them.
+for it again rebuilds them. The next API marks them with `"build_stopped": true`, and the
+dashboard shows them as "Build stopped", with **Rebuild**.
 
 To start from scratch, stop the API and delete `demo/.data/` (database, cached Overpass
 answers, key and log). The next `demo/start.sh` creates a new demo account and key and writes

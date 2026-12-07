@@ -150,7 +150,9 @@ und die alte überschriebe später den Status der Schichten, die sie noch baut. 
 `demo/start.sh stop` noch einmal aufrufen; ist der Prozess beendet, meldet es „GeoQB API
 stopped.“ oder „GeoQB API is not running.“. Sofort beenden lässt sie sich mit dem
 `kill -9`-Befehl, den das Skript ausgibt; die Schichten, die sie gerade baute oder noch bauen
-wollte, bleiben dann `processing` oder `pending`, bis man sie mit `reingest` neu aufbaut.
+wollte, bleiben dann `processing` oder `pending`, bis man sie mit `reingest` neu aufbaut. Die
+nächste API kennzeichnet sie mit `"build_stopped": true`, und das Dashboard zeigt sie als
+„Build stopped“ mit **Rebuild**.
 
 Neu anfangen: API beenden und `demo/.data/` löschen. Der nächste Start legt ein neues
 Demo-Konto mit neuem Key an und schreibt ihn in `.mcp.json`. Einen laufenden Agenten danach neu
