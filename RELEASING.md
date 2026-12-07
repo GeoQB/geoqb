@@ -11,7 +11,7 @@ is not decided yet**; the proposals below are for the owner to accept or change.
 | [`geoqb-api/app/config.py`](geoqb-api/app/config.py) (`APP_VERSION`) | `1.0.0` | The API. Shown by `/health`, `/` and in `/openapi.json`; can be overridden by the environment variable `APP_VERSION`. |
 | [`geoqb-mcp/pyproject.toml`](geoqb-mcp/pyproject.toml) | `0.1.0` | The MCP server package |
 | [`geoqb-web/package.json`](geoqb-web/package.json) and `package-lock.json` | `1.0.0` | The dashboard (marked `private`, not published) |
-| [`pyproject.toml`](pyproject.toml) (root, Poetry, package name `pyGeoQB`) | `0.0.1` | pyGeoQB, used by the outdated `ci.yml` release job |
+| [`pyproject.toml`](pyproject.toml) (root, Poetry, package name `pyGeoQB`) | `0.0.1` | pyGeoQB; its release job in `ci.yml` was removed in December 2026 |
 | [`pyGeoQB/pyproject.toml`](pyGeoQB/pyproject.toml) | `0.0.1` | pyGeoQB |
 | [`pyGeoQB/geoanalysis/setup.py`](pyGeoQB/geoanalysis/setup.py) | `0.0.1` | pyGeoQB |
 | [`pyGeoQB/geoanalysis/__init__.py`](pyGeoQB/geoanalysis/__init__.py) (`__version__`) | `0.0.1` | pyGeoQB |
@@ -43,7 +43,7 @@ For the owner to decide:
   stable and has migrations.
 - **pyGeoQB keeps its own number** and is not part of the release, as it is not published.
   Reconcile its `0.0.1` and `0.2.0` when somebody works on it again, and remove or move the
-  root `pyproject.toml`, which only serves the outdated `ci.yml`.
+  root `pyproject.toml`, which nothing uses since `ci.yml` was removed.
 - Set the version in three places: `APP_VERSION` in `geoqb-api/app/config.py`,
   `geoqb-mcp/pyproject.toml` and `geoqb-web/package.json` (plus `npm install
   --package-lock-only` to update the lockfile).
@@ -63,7 +63,7 @@ Before:
       `demo/start.sh stop` stops the API.
 - [ ] The endpoint table is current:
       `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`.
-- [ ] No broken relative links in Markdown files (see [CONTRIBUTING](CONTRIBUTING.md#documentation)).
+- [ ] No broken links or anchors in Markdown files: `python3 docs/scripts/check_links.py`.
 - [ ] [Methods](docs/METHODS.md) still matches `geoqb-api/app/services/`.
 - [ ] Version set in all places listed under the proposed scheme.
 - [ ] [CHANGELOG](CHANGELOG.md): move the `[Unreleased]` entries under the new version with

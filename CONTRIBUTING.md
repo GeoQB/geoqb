@@ -36,6 +36,7 @@ changes, such as adding a catalog entry or an endpoint.
       `geoqb-web/`
 - [ ] For endpoint changes: `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py` and
       commit the updated `docs/API.md`
+- [ ] Links and anchors in Markdown files are intact: `python3 docs/scripts/check_links.py`
 - [ ] For model changes: say in the pull request that databases must be recreated (there are
       no migrations)
 - [ ] Documentation updated, and an entry under `[Unreleased]` in [CHANGELOG](CHANGELOG.md)
@@ -52,26 +53,11 @@ scope such as `feat(demo): …`.
 - English for repository documentation. The demo guides, the agent role descriptions,
   `docs/AGENT_OPERATIONS.md` and `docs/UI_CONCEPT.md` are German for the internal demo team;
   keep them German.
-- Do not link to files that do not exist. This checks all relative links in Markdown files
-  from the repository root:
+- Do not link to files or headings that do not exist. This checks all relative links and
+  anchors in the Markdown files; the `Docs` workflow runs it on every pull request:
 
   ```bash
-  python3 - <<'EOF'
-  import pathlib, re, subprocess, sys
-  files = subprocess.run(["git", "ls-files", "*.md"], capture_output=True, text=True).stdout.split()
-  broken = 0
-  for name in files:
-      path = pathlib.Path(name)
-      text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
-      for target in re.findall(r"\]\(([^)\s]+)\)", text):
-          if re.match(r"[a-z]+:", target) or target.startswith("#"):
-              continue
-          target = target.split("#")[0].replace("%20", " ")
-          if target and not (path.parent / target).exists():
-              print(f"{name}: {target}")
-              broken += 1
-  sys.exit(1 if broken else 0)
-  EOF
+  python3 docs/scripts/check_links.py
   ```
 
 - Show OpenStreetMap attribution wherever results or OSM-derived data appear:

@@ -111,6 +111,9 @@ Changes since the last state of `main` (merge of pull request #6).
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
 - CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 20; GitHub's current
   runners no longer offer Python 3.9.
+- CI: `ci.yml`, which tested and released the unpublished pyGeoQB with Poetry and could no
+  longer run, is replaced by `docs.yml`. It checks the links and anchors in all Markdown files
+  (new script `docs/scripts/check_links.py`) and the endpoint table in `docs/API.md`.
 
 ### Removed
 

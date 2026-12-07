@@ -1,0 +1,35 @@
+# Checks that the documentation still matches the repository: relative links and anchors
+# in every Markdown file, and the endpoint table in docs/API.md against the API's
+# OpenAPI schema. Replaces ci.yml, which tested and released the unpublished pyGeoQB.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  docs:
+    name: Check documentation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: geoqb-api/requirements.txt
+
+      - name: Check links and anchors in Markdown files
+        run: python docs/scripts/check_links.py
+
+      - name: Install the API
+        run: pip install -r geoqb-api/requirements.txt
+
+      - name: Check the endpoint table in docs/API.md
+        run: python docs/scripts/api_endpoints.py --check

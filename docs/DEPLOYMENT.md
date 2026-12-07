@@ -129,14 +129,13 @@ Redis instance, a global IP address and a backup bucket on Google Cloud. Known p
 | Workflow | Meant to | State |
 |---|---|---|
 | `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`, build an image and deploy to GKE on `main` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (89 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (23.12 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
-| `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main` | Uses Node.js 18 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
-| `ci.yml` | Test pyGeoQB with Poetry and release with python-semantic-release | Broken. The root `pyproject.toml` declares no dependencies and no packages, `poetry.lock` is empty, Python 3.8 and the pinned action versions are long outdated, and the lint step contains only comments. The release job checks for a `master` branch, which does not exist, so it never runs. |
+| `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main` | Uses Node.js 20 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
+| `docs.yml` | Check the documentation on pushes and pull requests to `main`: relative links and anchors in every Markdown file (`docs/scripts/check_links.py`) and the endpoint table in `docs/API.md` (`docs/scripts/api_endpoints.py --check`) | Added in December 2026. It replaces `ci.yml`, which tested and released pyGeoQB with Poetry and could not run: Python 3.8 is no longer available, `poetry.lock` was empty and the release job waited for a `master` branch. |
 | `codeql-analysis.yml` | Code scanning for Python and JavaScript | Uses version 3 of the CodeQL actions (moved from the retired version 2 in December 2026). Not yet seen running on GitHub. |
 
 Whether these workflows ran on GitHub and with what result was not checked.
 
-There is no CI for `geoqb-mcp/`, for the documentation (link check, `docs/scripts/api_endpoints.py --check`)
-or for the demo.
+There is no CI for `geoqb-mcp/` or for the demo.
 
 ## What a first real deployment would need
 

@@ -201,9 +201,9 @@ There are no tests. All API calls are in `src/lib/api.ts`.
   German and marked as such in the [index](README.md).
 - File names in `docs/` are upper case with underscores (`GETTING_STARTED.md`).
 - Run every command you document, and use real output.
-- Before you commit, check relative links (a small script is in
-  [CONTRIBUTING](../CONTRIBUTING.md#documentation)) and run
-  `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`.
+- Before you commit, run `python3 docs/scripts/check_links.py` and
+  `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`. The `Docs` workflow runs
+  both on every pull request.
 
 ## CI
 
