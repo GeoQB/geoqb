@@ -125,8 +125,8 @@ layer definitions, so that nobody needs to know OpenStreetMap's tagging scheme. 
 an `id`, a `topic`, a `label`, the `tags` and suggested `polarity`, `reach_m`, `max_count` and,
 where useful, `value_tag`. Search accepts English and German keywords (`library`,
 `bibliothek`). It looks for whole words first, also in the plural (`Bibliotheken`), and for
-parts of words only when no whole word matches (`Stadtbibliothek`, `bibli`), so that
-`Parkplatz` does not find parks.
+parts of words only when no whole word matches (`Stadtbibliothek`, `Industriegebiet`, `bibli`),
+so that `Parkplatz` does not find parks.
 
 To create a layer from an entry, pass its `tags`, `polarity`, `reach_m`, `max_count` and
 `value_tag`, and use the `label` as `name`. The API also needs a `layer_type`; any short
