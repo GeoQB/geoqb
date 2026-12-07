@@ -59,15 +59,19 @@ cd geoqb-api
 ```
 
 ```
-89 passed, 1383 warnings in 39.00s
+89 passed, 1176 warnings in 38.09s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
 replaced with fixed features. `pytest.ini` adds coverage reports (`htmlcov/`, `coverage.xml`,
-both ignored by git). The warnings are deprecation warnings from the pinned libraries
-(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`, Starlette importing
-python-multipart under its old name `multipart`) and a passlib warning about the bcrypt
-version.
+both ignored by git). The warnings are deprecation warnings, and all but two of them (1 174 of
+the 1 176 above) come from GeoQB's own code on Python 3.12: `datetime.utcnow()` in `app/`, also
+as column default in `app/models.py`, where SQLAlchemy raises the warning; Pydantic's
+class-based `Config`, `@validator` and `min_items`/`max_items` in `app/config.py` and
+`app/schemas.py`; FastAPI's `on_event` in `app/main.py`; and the old import of
+`declarative_base` in `app/database.py`. The other two come from libraries: Starlette imports
+python-multipart under its old name `multipart`, and passlib imports the `crypt` module, which
+Python 3.13 removes.
 
 ### Lint and format
 
@@ -114,9 +118,10 @@ Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
     "keywords": ["bibliothek", "library", "lernort"],   # lower case, English and German
     "tags": {"amenity": "library"},     # any tag matches; "a|b" alternatives, "*" any value
     "polarity": "positive",             # or "negative"
-    "reach_m": 1500,                    # distance at which a place stops counting
+    "reach_m": 1500,                    # distance at which a place stops counting, at most 10 000
     "max_count": 2,                     # 1 to 5 nearest places count
-    # "value_tag": "capacity",          # optional: tag whose number is the feature value
+    # "value_tag": "capacity",          # optional: tag whose number is the feature value;
+                                        # letters, digits, _ : - only
 },
 ```
 
@@ -125,7 +130,10 @@ Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
 2. Choose `reach_m` and `max_count` the way the existing entries do: short reach for everyday
    places, long for rare ones; `max_count` 1 when one place is enough. Write down your reasoning
    in a comment if it is not obvious; these values are assumptions ([Methods](METHODS.md#7-limitations)).
-3. Run the tests. `test_catalog_entries_are_valid_layer_definitions` checks tags and polarity.
+3. Run the tests. `test_catalog_entries_are_valid_layer_definitions` checks only the tags and the
+   polarity. Layer creation also refuses a `reach_m` above 10 000, a `max_count` outside 1 to 5
+   and a `value_tag` with other characters (422), so an entry outside these limits passes the
+   tests, but no layer can be made from it.
 4. Build the layer for a city you know and check it with `stats` and `describe`.
 5. Update the table of entries in [Concepts](CONCEPTS.md#catalog).
 
@@ -180,7 +188,12 @@ Save it as a file and run it from the repository root with `geoqb-mcp/.venv/bin/
 
 When you add a tool, add it to the table in [`geoqb-mcp/README.md`](../geoqb-mcp/README.md)
 and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
-[Agents](AGENTS.md).
+[Agents](AGENTS.md). The number of tools (17) is also written in `README.md`,
+`RELEASING.md`, `geoqb-mcp/README.md`, `demo/README.md`, `docs/ARCHITECTURE.md`,
+`docs/GETTING_STARTED.md`, `docs/AGENTS.md` (a heading), `docs/AGENT_OPERATIONS.md` and the
+layout at the top of this page. Update all of them and add an entry to the
+[CHANGELOG](../CHANGELOG.md). Recorded runs such as `demo/mcp/sample-run.md` keep the number
+of their run.
 
 ## Dashboard
 
