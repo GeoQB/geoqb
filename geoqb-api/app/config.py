@@ -39,6 +39,22 @@ class Settings(BaseSettings):
     TIGERGRAPH_PASSWORD: str
     TIGERGRAPH_GRAPHNAME: str = "GeoQB"
 
+    # OpenStreetMap data source
+    # Public Overpass servers, tried in this order until one answers
+    OVERPASS_URLS: List[str] = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    ]
+    OVERPASS_TIMEOUT_SECONDS: int = 90
+    OVERPASS_ATTEMPTS: int = 3
+    OVERPASS_RETRY_WAIT_SECONDS: float = 10
+    OVERPASS_CACHE_TTL_HOURS: int = 24
+
+    # Largest area a workspace or layer may cover
+    MAX_RADIUS_KM: float = 25.0
+
     # Stripe
     STRIPE_SECRET_KEY: str = ""
     STRIPE_PUBLISHABLE_KEY: str = ""

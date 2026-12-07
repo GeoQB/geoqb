@@ -10,6 +10,11 @@ from app.models import User, Workspace, Layer, LayerStatus, UsageEvent
 from app.schemas import LayerCreate, LayerUpdate, LayerResponse
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
+from app.services.geo import bbox_from_center, bbox_span_km
+from app.services.overpass import validate_tags
+from app.config import get_settings
+
+settings = get_settings()
 
 router = APIRouter(tags=["layers"])
 
@@ -34,8 +39,11 @@ async def create_layer(
     - **name**: Layer name
     - **layer_type**: Type (amenity, building, highway, etc.)
     - **tags**: OSM tags to filter (e.g., {"amenity": "hospital"})
-    - **bbox**: Bounding box [lat_min, lon_min, lat_max, lon_max]
-    - **resolution**: H3 resolution (6-15, default 9)
+    - **bbox**: Bounding box [lat_min, lon_min, lat_max, lon_max]. Optional when
+      the workspace defines an area.
+    - **resolution**: H3 resolution (default 9). The workspace resolution wins.
+    - **polarity**: "positive" or "negative", used for scoring
+    - **weight**: Weight of the layer in a score (default 1.0)
     """
     # Check if workspace exists and belongs to user
     workspace = (
@@ -54,6 +62,42 @@ async def create_layer(
     if not quota_ok:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error_msg)
 
+    # Tags become part of an Overpass query, so they must be plain identifiers
+    try:
+        validate_tags(layer_data.tags)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
+
+    # The workspace area, if any, is the default for bbox and resolution
+    has_area = workspace.center_lat is not None and workspace.radius_km is not None
+    bbox = layer_data.bbox
+    if bbox is None:
+        if not has_area:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="bbox is required because the workspace has no area",
+            )
+        bbox = bbox_from_center(
+            workspace.center_lat, workspace.center_lon, workspace.radius_km
+        )
+
+    max_span_km = 2 * settings.MAX_RADIUS_KM * 1.01
+    height_km, width_km = bbox_span_km(bbox)
+    if height_km > max_span_km or width_km > max_span_km:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"The area is {height_km:.0f} km x {width_km:.0f} km. "
+                f"The limit is {2 * settings.MAX_RADIUS_KM:.0f} km in each direction."
+            ),
+        )
+
+    resolution = layer_data.resolution
+    if workspace.resolution is not None:
+        resolution = workspace.resolution
+
     # Create layer
     layer = Layer(
         id=str(uuid.uuid4()),
@@ -61,8 +105,10 @@ async def create_layer(
         name=layer_data.name,
         layer_type=layer_data.layer_type,
         tags=layer_data.tags,
-        bbox=layer_data.bbox,
-        resolution=layer_data.resolution,
+        bbox=bbox,
+        resolution=resolution,
+        polarity=layer_data.polarity,
+        weight=layer_data.weight,
         status=LayerStatus.PENDING,
     )
 
@@ -195,6 +241,10 @@ async def update_layer(
         layer.bbox = layer_data.bbox
     if layer_data.resolution is not None:
         layer.resolution = layer_data.resolution
+    if layer_data.polarity is not None:
+        layer.polarity = layer_data.polarity
+    if layer_data.weight is not None:
+        layer.weight = layer_data.weight
 
     db.commit()
     db.refresh(layer)

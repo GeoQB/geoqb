@@ -48,7 +48,7 @@ def test_complete_user_journey(client):
             "name": "Test Hospitals",
             "layer_type": "amenity",
             "tags": {"amenity": "hospital"},
-            "bbox": [50.0, 8.0, 51.0, 9.0],
+            "bbox": [50.0, 8.0, 50.2, 8.3],
             "resolution": 9,
         },
     )
@@ -88,7 +88,7 @@ def test_free_tier_quota_enforcement(client, auth_headers, test_workspace, test_
             name=f"Layer {i}",
             layer_type="amenity",
             tags={"amenity": "test"},
-            bbox=[50.0, 8.0, 51.0, 9.0],
+            bbox=[50.0, 8.0, 50.2, 8.3],
             resolution=9,
             status=LayerStatus.COMPLETED,
         )
@@ -103,7 +103,7 @@ def test_free_tier_quota_enforcement(client, auth_headers, test_workspace, test_
             "name": "Quota Exceeded",
             "layer_type": "amenity",
             "tags": {"amenity": "test"},
-            "bbox": [50.0, 8.0, 51.0, 9.0],
+            "bbox": [50.0, 8.0, 50.2, 8.3],
             "resolution": 9,
         },
     )

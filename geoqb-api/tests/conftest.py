@@ -33,6 +33,56 @@ engine = create_engine(
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+# A small, fixed set of OSM objects around Erfurt, returned instead of calling
+# the Overpass service. Tests must not depend on the network.
+FAKE_OSM_FEATURES = [
+    {
+        "osm_type": "node",
+        "osm_id": "1",
+        "name": "Stadtbibliothek",
+        "lat": 50.9780,
+        "lon": 11.0290,
+        "tags": {"amenity": "library", "name": "Stadtbibliothek"},
+    },
+    {
+        "osm_type": "way",
+        "osm_id": "2",
+        "name": "Universitätsbibliothek",
+        "lat": 50.9905,
+        "lon": 11.0105,
+        "tags": {"amenity": "library", "name": "Universitätsbibliothek"},
+    },
+    {
+        "osm_type": "node",
+        "osm_id": "3",
+        "name": None,
+        "lat": 50.9400,
+        "lon": 11.0600,
+        "tags": {"amenity": "library"},
+    },
+]
+
+
+@pytest.fixture(autouse=True)
+def fake_overpass(monkeypatch):
+    """Replace the Overpass call with fixed data and record the requests."""
+    from datetime import datetime
+    from app.services import overpass
+
+    calls = []
+
+    def fake_fetch(tags, bbox, db):
+        calls.append({"tags": tags, "bbox": bbox})
+        return {
+            "features": FAKE_OSM_FEATURES,
+            "fetched_at": datetime(2026, 1, 1, 12, 0, 0),
+            "from_cache": False,
+        }
+
+    monkeypatch.setattr(overpass, "fetch_osm_features", fake_fetch)
+    return calls
+
+
 @pytest.fixture(scope="function")
 def test_db():
     """Create a fresh database for each test."""
@@ -119,7 +169,7 @@ def test_layer(test_db, test_workspace):
         name="Test Layer",
         layer_type="amenity",
         tags={"amenity": "hospital"},
-        bbox=[50.0, 8.0, 51.0, 9.0],
+        bbox=[50.0, 8.0, 50.2, 8.3],
         resolution=9,
         status=LayerStatus.COMPLETED,
         feature_count=10,

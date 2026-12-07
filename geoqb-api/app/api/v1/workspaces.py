@@ -5,9 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user
+from app.config import get_settings
 from app.database import get_db
 from app.models import User, Workspace, Layer
 from app.schemas import WorkspaceCreate, WorkspaceUpdate, WorkspaceResponse
+
+settings = get_settings()
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -23,7 +26,19 @@ async def create_workspace(
 
     - **name**: Workspace name
     - **description**: Optional description
+    - **center_lat**, **center_lon**, **radius_km**: Optional area. Layers created
+      without a bbox use it, so all layers of the workspace cover the same ground.
+    - **resolution**: Optional H3 resolution used by all layers of the workspace
     """
+    if (
+        workspace_data.radius_km is not None
+        and workspace_data.radius_km > settings.MAX_RADIUS_KM
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"radius_km must not exceed {settings.MAX_RADIUS_KM} km",
+        )
+
     # Generate unique TigerGraph graphname
     tigergraph_graphname = f"geoqb_{current_user.id[:8]}_{uuid.uuid4().hex[:8]}"
 
@@ -33,6 +48,10 @@ async def create_workspace(
         name=workspace_data.name,
         description=workspace_data.description,
         tigergraph_graphname=tigergraph_graphname,
+        center_lat=workspace_data.center_lat,
+        center_lon=workspace_data.center_lon,
+        radius_km=workspace_data.radius_km,
+        resolution=workspace_data.resolution,
     )
 
     db.add(workspace)

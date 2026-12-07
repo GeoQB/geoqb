@@ -52,7 +52,7 @@ Knowledge Graph Conference 2022. There is no tagged release yet.
 |-----------|------|--------|
 | Python library and CLI | [`pyGeoQB/`](pyGeoQB/) | Working prototype. Runs from a source checkout, not yet published on PyPI. |
 | Sample workspace | [`workspace/`](workspace/), [geoqb-playground](https://github.com/GeoQB/geoqb-playground) | Example data for German cities. |
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview. Accounts, workspaces and layer definitions work; layer ingestion is not connected to the library yet. |
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview. Builds layers from OpenStreetMap on an H3 grid and answers location queries. API keys for agents and scripts. |
 | Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Sign-up, workspaces and layer management against the API. |
 | Deployment (Docker, Kubernetes, Terraform) | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/) | Drafts, not yet verified end to end. |
 

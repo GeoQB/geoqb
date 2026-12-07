@@ -1,0 +1,440 @@
+"""Tests for what an agent needs: API keys, catalog, building layers and queries."""
+import pytest
+from fastapi import status
+
+from app.services import overpass
+from app.services.geo import bbox_from_center, bbox_span_km, haversine_m
+
+ERFURT = {
+    "center_lat": 50.9787,
+    "center_lon": 11.0328,
+    "radius_km": 10,
+    "resolution": 9,
+}
+
+
+@pytest.fixture
+def stack(client, auth_headers):
+    """A workspace with an area and one built layer of three libraries."""
+    response = client.post(
+        "/api/v1/workspaces", headers=auth_headers, json={"name": "Erfurt", **ERFURT}
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    workspace_id = response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/workspaces/{workspace_id}/layers",
+        headers=auth_headers,
+        json={
+            "name": "Libraries",
+            "layer_type": "amenity",
+            "tags": {"amenity": "library"},
+        },
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    return {"workspace_id": workspace_id, "layer_id": response.json()["id"]}
+
+
+# ---------------------------------------------------------------------------
+# API keys
+# ---------------------------------------------------------------------------
+
+
+def test_api_key_lifecycle(client, auth_headers):
+    response = client.post(
+        "/api/v1/api-keys", headers=auth_headers, json={"name": "agent"}
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    created = response.json()
+    assert created["key"].startswith("gqb_")
+
+    # The key works in its own header and as a Bearer token
+    for headers in (
+        {"X-API-Key": created["key"]},
+        {"Authorization": f"Bearer {created['key']}"},
+    ):
+        response = client.get("/api/v1/workspaces", headers=headers)
+        assert response.status_code == status.HTTP_200_OK
+
+    # Listing never returns the secret
+    response = client.get("/api/v1/api-keys", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert len(response.json()) == 1
+    assert "key" not in response.json()[0]
+    assert response.json()[0]["last_used_at"] is not None
+
+    # A revoked key stops working
+    response = client.delete(f"/api/v1/api-keys/{created['id']}", headers=auth_headers)
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    response = client.get("/api/v1/workspaces", headers={"X-API-Key": created["key"]})
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_unknown_api_key_is_rejected(client):
+    response = client.get("/api/v1/workspaces", headers={"X-API-Key": "gqb_nope"})
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+# ---------------------------------------------------------------------------
+# Catalog
+# ---------------------------------------------------------------------------
+
+
+def test_catalog_search(client, auth_headers):
+    response = client.get("/api/v1/catalog/tags?q=bibliothek", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert "learning" in data["topics"]
+    assert data["entries"][0]["tags"] == {"amenity": "library"}
+
+    response = client.get("/api/v1/catalog/tags?topic=learning", headers=auth_headers)
+    assert response.json()["count"] >= 5
+
+
+def test_catalog_entries_are_valid_layer_definitions():
+    from app.catalog import CATALOG
+
+    for entry in CATALOG:
+        overpass.validate_tags(entry["tags"])
+        assert entry["polarity"] in ("positive", "negative")
+
+
+# ---------------------------------------------------------------------------
+# Building layers
+# ---------------------------------------------------------------------------
+
+
+def test_layer_uses_workspace_area_and_gets_built(
+    client, auth_headers, stack, fake_overpass
+):
+    response = client.get(
+        f"/api/v1/workspaces/{stack['workspace_id']}/layers", headers=auth_headers
+    )
+    layer = response.json()[0]
+    assert layer["status"] == "completed"
+    assert layer["feature_count"] == 3
+    assert layer["resolution"] == 9
+    assert layer["polarity"] == "positive"
+    assert layer["metadata"]["cell_count"] == 3
+    assert "OpenStreetMap" in layer["metadata"]["license"]
+
+    # The bbox was derived from the workspace area and sent to Overpass
+    expected = bbox_from_center(50.9787, 11.0328, 10)
+    assert layer["bbox"] == expected
+    assert fake_overpass[0] == {"tags": {"amenity": "library"}, "bbox": expected}
+
+
+def test_reingest_does_not_duplicate_features(client, auth_headers, stack):
+    base = f"/api/v1/workspaces/{stack['workspace_id']}"
+    response = client.post(
+        f"{base}/layers/{stack['layer_id']}/reingest", headers=auth_headers
+    )
+    assert response.status_code == status.HTTP_200_OK
+    response = client.get(f"{base}/query/stats", headers=auth_headers)
+    assert response.json()["layers"][0]["feature_count"] == 3
+
+
+def test_layer_without_bbox_needs_workspace_area(client, auth_headers, test_workspace):
+    response = client.post(
+        f"/api/v1/workspaces/{test_workspace.id}/layers",
+        headers=auth_headers,
+        json={"name": "x", "layer_type": "amenity", "tags": {"amenity": "library"}},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_area_limits(client, auth_headers, test_workspace):
+    response = client.post(
+        "/api/v1/workspaces",
+        headers=auth_headers,
+        json={"name": "Too big", **{**ERFURT, "radius_km": 500}},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    response = client.post(
+        f"/api/v1/workspaces/{test_workspace.id}/layers",
+        headers=auth_headers,
+        json={
+            "name": "Too big",
+            "layer_type": "amenity",
+            "tags": {"amenity": "library"},
+            "bbox": [47.0, 6.0, 55.0, 15.0],
+        },
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_tags_that_could_alter_the_query_are_rejected(
+    client, auth_headers, test_workspace
+):
+    response = client.post(
+        f"/api/v1/workspaces/{test_workspace.id}/layers",
+        headers=auth_headers,
+        json={
+            "name": "Injection",
+            "layer_type": "amenity",
+            "tags": {"amenity": 'library"];out;'},
+            "bbox": [50.0, 8.0, 50.2, 8.3],
+        },
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_failed_fetch_marks_layer_as_failed(client, auth_headers, monkeypatch):
+    def broken_fetch(tags, bbox, db):
+        raise overpass.OverpassError("Overpass is rate limiting requests.")
+
+    monkeypatch.setattr(overpass, "fetch_osm_features", broken_fetch)
+
+    response = client.post(
+        "/api/v1/workspaces", headers=auth_headers, json={"name": "Erfurt", **ERFURT}
+    )
+    workspace_id = response.json()["id"]
+    client.post(
+        f"/api/v1/workspaces/{workspace_id}/layers",
+        headers=auth_headers,
+        json={"name": "L", "layer_type": "amenity", "tags": {"amenity": "library"}},
+    )
+    base = f"/api/v1/workspaces/{workspace_id}"
+    layer = client.get(f"{base}/layers", headers=auth_headers).json()[0]
+    assert layer["status"] == "failed"
+    assert "rate limiting" in layer["error_message"]
+
+    # Queries say clearly that the layer was left out
+    response = client.get(f"{base}/query/stats", headers=auth_headers)
+    data = response.json()
+    assert data["layers"] == []
+    assert data["layers_not_ready"][0]["status"] == "failed"
+
+
+# ---------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------
+
+
+def test_describe_location(client, auth_headers, stack):
+    response = client.post(
+        f"/api/v1/workspaces/{stack['workspace_id']}/query/describe",
+        headers=auth_headers,
+        json={"lat": 50.9780, "lon": 11.0300, "radius_m": 500},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    layer = data["layers"][0]
+    assert layer["count"] == 1
+    assert layer["nearest"][0]["name"] == "Stadtbibliothek"
+    assert layer["nearest_distance_m"] == round(
+        haversine_m(50.9780, 11.0300, 50.9780, 11.0290)
+    )
+    assert layer["nearest"][0]["osm_url"] == "https://www.openstreetmap.org/node/1"
+    assert data["provenance"]["layers"][0]["tags"] == {"amenity": "library"}
+
+
+def test_score_ranks_locations(client, auth_headers, stack):
+    response = client.post(
+        f"/api/v1/workspaces/{stack['workspace_id']}/query/score",
+        headers=auth_headers,
+        json={
+            "locations": [
+                {"label": "far", "lat": 50.9000, "lon": 11.2000},
+                {"label": "at the library", "lat": 50.9780, "lon": 11.0290},
+                {"label": "500 m away", "lat": 50.9780, "lon": 11.0361},
+            ],
+            "reach_m": 1000,
+        },
+    )
+    assert response.status_code == status.HTTP_200_OK
+    locations = response.json()["locations"]
+    assert [item["label"] for item in locations] == [
+        "at the library",
+        "500 m away",
+        "far",
+    ]
+    assert locations[0]["score"] == 1.0
+    assert 0.45 < locations[1]["score"] < 0.55
+    assert locations[2]["score"] == 0.0
+    assert locations[2]["breakdown"][0]["nearest_distance_m"] is None
+
+
+def test_negative_layer_lowers_the_score(client, auth_headers, stack):
+    base = f"/api/v1/workspaces/{stack['workspace_id']}"
+    client.post(
+        f"{base}/layers",
+        headers=auth_headers,
+        json={
+            "name": "Same places, negative",
+            "layer_type": "amenity",
+            "tags": {"amenity": "library"},
+            "polarity": "negative",
+            "weight": 3,
+        },
+    )
+    response = client.post(
+        f"{base}/query/score",
+        headers=auth_headers,
+        json={"locations": [{"lat": 50.9780, "lon": 11.0290}]},
+    )
+    # +1 * 1 and -1 * 3 over a total weight of 4
+    assert response.json()["locations"][0]["score"] == -0.5
+
+
+def test_top_cells(client, auth_headers, stack):
+    base = f"/api/v1/workspaces/{stack['workspace_id']}"
+    response = client.get(f"{base}/query/top-cells?limit=5", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["resolution"] == 9
+    # Three cells with a library, each with its six neighbors
+    assert data["cells_evaluated"] == 21
+    scores = [cell["score"] for cell in data["cells"]]
+    assert len(scores) == 5
+    assert scores == sorted(scores, reverse=True)
+    assert scores[0] > 0.5
+
+    worst = client.get(f"{base}/query/top-cells?order=worst", headers=auth_headers)
+    assert worst.json()["cells"][0]["score"] <= scores[-1]
+
+
+def test_stats(client, auth_headers, stack):
+    response = client.get(
+        f"/api/v1/workspaces/{stack['workspace_id']}/query/stats",
+        headers=auth_headers,
+    )
+    layer = response.json()["layers"][0]
+    assert layer["feature_count"] == 3
+    assert layer["cells_with_features"] == 3
+    assert 0 < layer["coverage"] < 0.01
+    assert layer["top_values"] == [{"tag": "amenity=library", "count": 3}]
+
+
+def test_queries_are_private(client, auth_headers, stack, test_db):
+    from app.auth import create_access_token, get_password_hash
+    from app.models import User
+    import uuid
+
+    other = User(
+        id=str(uuid.uuid4()),
+        email="other@example.com",
+        password_hash=get_password_hash("otherpass123"),
+        full_name="Other",
+    )
+    test_db.add(other)
+    test_db.commit()
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': other.id})}"}
+
+    response = client.get(
+        f"/api/v1/workspaces/{stack['workspace_id']}/query/stats", headers=headers
+    )
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_queries_count_against_the_quota(client, auth_headers, stack, monkeypatch):
+    from app.services import quota
+
+    monkeypatch.setattr(quota.settings, "FREE_PLAN_QUERY_LIMIT", 2)
+    url = f"/api/v1/workspaces/{stack['workspace_id']}/query/stats"
+    assert client.get(url, headers=auth_headers).status_code == status.HTTP_200_OK
+    assert client.get(url, headers=auth_headers).status_code == status.HTTP_200_OK
+    assert (
+        client.get(url, headers=auth_headers).status_code == status.HTTP_403_FORBIDDEN
+    )
+
+
+# ---------------------------------------------------------------------------
+# Overpass and geometry helpers
+# ---------------------------------------------------------------------------
+
+
+def test_build_query():
+    query = overpass.build_query(
+        {"amenity": "university|college", "leisure": "hackerspace", "shop": "*"},
+        [50.0, 8.0, 50.2, 8.3],
+    )
+    assert 'nwr["amenity"~"^(university|college)$"](50.0,8.0,50.2,8.3);' in query
+    assert 'nwr["leisure"="hackerspace"](50.0,8.0,50.2,8.3);' in query
+    assert 'nwr["shop"](50.0,8.0,50.2,8.3);' in query
+    assert query.endswith("out center tags;")
+
+
+def test_parse_elements_uses_center_for_ways():
+    features = overpass.parse_elements(
+        [
+            {"type": "node", "id": 1, "lat": 1.0, "lon": 2.0, "tags": {"name": "A"}},
+            {"type": "way", "id": 2, "center": {"lat": 3.0, "lon": 4.0}},
+            {"type": "relation", "id": 3},
+        ]
+    )
+    assert [(f["osm_type"], f["lat"], f["lon"]) for f in features] == [
+        ("node", 1.0, 2.0),
+        ("way", 3.0, 4.0),
+    ]
+    assert features[0]["name"] == "A"
+    assert features[1]["name"] is None
+
+
+def test_bbox_from_center_has_the_requested_size():
+    height_km, width_km = bbox_span_km(bbox_from_center(50.9787, 11.0328, 10))
+    assert height_km == pytest.approx(20, abs=0.1)
+    assert width_km == pytest.approx(20, abs=0.1)
+
+
+class _FakeResponse:
+    def __init__(self, status_code=200, payload=None, text=""):
+        self.status_code = status_code
+        self._payload = payload
+        self.text = text
+
+    def json(self):
+        if self._payload is None:
+            raise ValueError("not json")
+        return self._payload
+
+
+def test_request_falls_back_to_the_next_server(monkeypatch):
+    monkeypatch.setattr(
+        overpass.settings,
+        "OVERPASS_URLS",
+        ["https://a.example/api", "https://b.example/api"],
+    )
+    answers = {
+        "https://a.example/api": _FakeResponse(
+            text="<p><strong>Error</strong>: runtime error: open64 failed </p>"
+        ),
+        "https://b.example/api": _FakeResponse(payload={"elements": [{"id": 1}]}),
+    }
+    monkeypatch.setattr(overpass.httpx, "post", lambda url, **kwargs: answers[url])
+
+    assert overpass._request("query") == [{"id": 1}]
+
+
+def test_request_reports_every_server_that_failed(monkeypatch):
+    monkeypatch.setattr(overpass.settings, "OVERPASS_ATTEMPTS", 2)
+    monkeypatch.setattr(overpass.settings, "OVERPASS_RETRY_WAIT_SECONDS", 0)
+    monkeypatch.setattr(
+        overpass.settings,
+        "OVERPASS_URLS",
+        ["https://a.example/api", "https://b.example/api"],
+    )
+    answers = {
+        "https://a.example/api": _FakeResponse(status_code=429),
+        "https://b.example/api": _FakeResponse(
+            payload={"elements": [], "remark": "runtime error: Query timed out"}
+        ),
+    }
+    monkeypatch.setattr(overpass.httpx, "post", lambda url, **kwargs: answers[url])
+
+    with pytest.raises(overpass.OverpassError) as error:
+        overpass._request("query")
+    assert "a.example: rate limited" in str(error.value)
+    assert "b.example: runtime error: Query timed out" in str(error.value)
+
+
+def test_request_retries_after_all_servers_failed(monkeypatch):
+    monkeypatch.setattr(overpass.settings, "OVERPASS_URLS", ["https://a.example/api"])
+    monkeypatch.setattr(overpass.settings, "OVERPASS_ATTEMPTS", 2)
+    monkeypatch.setattr(overpass.settings, "OVERPASS_RETRY_WAIT_SECONDS", 0)
+    answers = [_FakeResponse(status_code=504), _FakeResponse(payload={"elements": []})]
+    monkeypatch.setattr(overpass.httpx, "post", lambda url, **kwargs: answers.pop(0))
+
+    assert overpass._request("query") == []
+    assert answers == []

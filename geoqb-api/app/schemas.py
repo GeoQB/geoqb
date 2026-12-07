@@ -1,7 +1,7 @@
 """Pydantic schemas for request/response validation."""
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, EmailStr, Field, validator
+from pydantic import BaseModel, EmailStr, Field, model_validator, validator
 
 
 # ============================================================================
@@ -81,6 +81,22 @@ class WorkspaceCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
 
+    # Optional area shared by all layers of the workspace
+    center_lat: Optional[float] = Field(None, ge=-90, le=90)
+    center_lon: Optional[float] = Field(None, ge=-180, le=180)
+    radius_km: Optional[float] = Field(None, gt=0)
+    resolution: Optional[int] = Field(None, ge=0, le=15)
+
+    @model_validator(mode="after")
+    def validate_area(self):
+        """An area needs center and radius together."""
+        parts = [self.center_lat, self.center_lon, self.radius_km]
+        if any(p is not None for p in parts) and not all(p is not None for p in parts):
+            raise ValueError(
+                "center_lat, center_lon and radius_km must be given together"
+            )
+        return self
+
 
 class WorkspaceUpdate(BaseModel):
     """Workspace update request."""
@@ -97,6 +113,10 @@ class WorkspaceResponse(BaseModel):
     name: str
     description: Optional[str]
     tigergraph_graphname: Optional[str]
+    center_lat: Optional[float] = None
+    center_lon: Optional[float] = None
+    radius_km: Optional[float] = None
+    resolution: Optional[int] = None
     created_at: datetime
     updated_at: datetime
     layer_count: int = 0
@@ -116,12 +136,17 @@ class LayerCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     layer_type: str = Field(..., min_length=1, max_length=100)
     tags: Dict[str, str] = Field(..., min_items=1)
-    bbox: List[float] = Field(..., min_items=4, max_items=4)
+    # May be omitted when the workspace defines an area
+    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
     resolution: int = Field(default=9, ge=0, le=15)
+    polarity: str = Field(default="positive", pattern="^(positive|negative)$")
+    weight: float = Field(default=1.0, ge=0, le=100)
 
     @validator("bbox")
     def validate_bbox(cls, v):
         """Validate bounding box coordinates."""
+        if v is None:
+            return v
         if len(v) != 4:
             raise ValueError(
                 "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
@@ -141,6 +166,8 @@ class LayerUpdate(BaseModel):
     tags: Optional[Dict[str, str]] = None
     bbox: Optional[List[float]] = None
     resolution: Optional[int] = Field(None, ge=0, le=15)
+    polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
+    weight: Optional[float] = Field(None, ge=0, le=100)
 
 
 class LayerResponse(BaseModel):
@@ -153,6 +180,8 @@ class LayerResponse(BaseModel):
     tags: Dict[str, Any]
     bbox: List[float]
     resolution: int
+    polarity: str = "positive"
+    weight: float = 1.0
     status: str
     error_message: Optional[str]
     feature_count: int
@@ -192,6 +221,68 @@ class UsageEventCreate(BaseModel):
     resource_id: Optional[str] = None
     quantity: int = 1
     metadata: Optional[Dict[str, Any]] = None
+
+
+# ============================================================================
+# API Key Schemas
+# ============================================================================
+
+
+class APIKeyCreate(BaseModel):
+    """API key creation request."""
+
+    name: str = Field(..., min_length=1, max_length=255)
+    expires_in_days: Optional[int] = Field(None, ge=1, le=3650)
+
+
+class APIKeyResponse(BaseModel):
+    """API key without the secret."""
+
+    id: str
+    name: str
+    is_active: bool
+    last_used_at: Optional[datetime]
+    created_at: datetime
+    expires_at: Optional[datetime]
+
+    class Config:
+        from_attributes = True
+
+
+class APIKeyCreated(APIKeyResponse):
+    """API key including the secret. The secret is shown only once."""
+
+    key: str
+
+
+# ============================================================================
+# Query Schemas
+# ============================================================================
+
+
+class Location(BaseModel):
+    """A point, optionally with a label to recognize it in the answer."""
+
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    label: Optional[str] = Field(None, max_length=255)
+
+
+class DescribeRequest(BaseModel):
+    """What is around a point?"""
+
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    radius_m: float = Field(default=1000, gt=0, le=10000)
+
+
+class ScoreRequest(BaseModel):
+    """Score one or more points."""
+
+    locations: List[Location] = Field(..., min_items=1, max_items=50)
+    reach_m: float = Field(default=1000, gt=0, le=10000)
+    # Overrides layer weights for this request: {layer_id: weight}
+    weights: Optional[Dict[str, float]] = None
 
 
 # ============================================================================

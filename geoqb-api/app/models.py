@@ -1,6 +1,7 @@
 """SQLAlchemy database models."""
 from datetime import datetime
 from sqlalchemy import (
+    Float,
     Column,
     String,
     DateTime,
@@ -90,6 +91,12 @@ class Workspace(Base):
 
     tigergraph_graphname = Column(String(255), nullable=True)
 
+    # Optional area shared by all layers of this workspace ("stack")
+    center_lat = Column(Float, nullable=True)
+    center_lon = Column(Float, nullable=True)
+    radius_km = Column(Float, nullable=True)
+    resolution = Column(Integer, nullable=True)  # H3 resolution
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
@@ -119,6 +126,10 @@ class Layer(Base):
     bbox = Column(JSON, nullable=False)  # [lat_min, lon_min, lat_max, lon_max]
     resolution = Column(Integer, default=9, nullable=False)  # H3 resolution
 
+    # How the layer counts in a score: "positive" raises it, "negative" lowers it
+    polarity = Column(String(16), default="positive", nullable=False)
+    weight = Column(Float, default=1.0, nullable=False)
+
     status = Column(SQLEnum(LayerStatus), default=LayerStatus.PENDING, nullable=False)
     error_message = Column(Text, nullable=True)
 
@@ -135,6 +146,38 @@ class Layer(Base):
 
     # Relationships
     workspace = relationship("Workspace", back_populates="layers")
+    features = relationship(
+        "LayerFeature", back_populates="layer", cascade="all, delete-orphan"
+    )
+
+
+class LayerFeature(Base):
+    """One OSM object of a layer, indexed on the H3 grid."""
+
+    __tablename__ = "layer_features"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    layer_id = Column(String(36), ForeignKey("layers.id"), nullable=False, index=True)
+
+    osm_type = Column(String(16), nullable=False)  # node, way, relation
+    osm_id = Column(String(32), nullable=False)
+    name = Column(String(255), nullable=True)
+    lat = Column(Float, nullable=False)
+    lon = Column(Float, nullable=False)
+    h3_index = Column(String(16), nullable=False, index=True)
+    tags = Column(JSON, nullable=True)
+
+    layer = relationship("Layer", back_populates="features")
+
+
+class OverpassCache(Base):
+    """Cached Overpass responses, so repeated layer builds do not hit the service."""
+
+    __tablename__ = "overpass_cache"
+
+    cache_key = Column(String(64), primary_key=True)
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    features = Column(JSON, nullable=False)
 
 
 class UsageEvent(Base):

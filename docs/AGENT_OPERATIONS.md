@@ -133,7 +133,7 @@ seine Aussagen belegen kann.
 | Phase | Inhalt | Abnahme |
 |-------|--------|---------|
 | 0 | API startet, Dashboard baut. | Erledigt. |
-| 1 | API abfragbar machen: Punkte 1 bis 6 aus Abschnitt 7. | Ein Stapel mit drei Schichten lässt sich per `curl` anlegen, aufbauen und bewerten. Das Dashboard zeigt echte Feature-Zahlen. |
+| 1 | API abfragbar machen: Punkte 1 bis 6 aus Abschnitt 7. | Erledigt. Geprüft mit einem Lernort-Stapel für Erfurt gegen echte OpenStreetMap-Daten. |
 | 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, zunächst lokal über stdio. | Ein Agent beantwortet die Beispielfrage aus Abschnitt 1 ohne menschliche Hilfe. |
 | 3 | Interne Demos mit zwei bis drei Fachagenten, etwa Standortanalyse Einzelhandel, Nachhaltigkeit und Stadtplanung, jeweils mit eigener Rollenbeschreibung. | Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |
 | 4 | TigerGraph als zweiter Speicher, darauf Cluster und „Orte wie dieser“, außerdem Einmischen weiterer Daten wie Bevölkerungsdichte. | Neue Werkzeuge `geoqb_find_similar` und `geoqb_clusters`. |

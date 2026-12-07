@@ -35,6 +35,8 @@ export interface Layer {
   tags: Record<string, string>
   bbox: number[]
   resolution: number
+  polarity: 'positive' | 'negative'
+  weight: number
   status: LayerStatus
   error_message: string | null
   feature_count: number

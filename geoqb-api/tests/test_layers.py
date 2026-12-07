@@ -11,7 +11,7 @@ def test_create_layer_success(client, auth_headers, test_workspace):
             "name": "Hospitals",
             "layer_type": "amenity",
             "tags": {"amenity": "hospital"},
-            "bbox": [50.0, 8.0, 51.0, 9.0],
+            "bbox": [50.0, 8.0, 50.2, 8.3],
             "resolution": 9,
         },
     )
