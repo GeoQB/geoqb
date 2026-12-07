@@ -86,8 +86,8 @@ Changes since the last state of `main` (merge of pull request #6).
   `geoqb-web/.env.local.example`) now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
 - API code formatted with black and checked with ruff.
-- pyGeoQB: `tornado` raised from 5.0 to 6.3.3 in `pyGeoQB/requirements.txt` (security update
-  proposed by Dependabot in 2023).
+- pyGeoQB: `tornado` raised from 5.0 to 6.6.1 in `pyGeoQB/requirements.txt` (security updates
+  proposed by Dependabot); 6.6.1 needs Python 3.11 or later.
 - `hiredis` raised from 2.2.3 to 2.3.2: 2.2.3 has no prebuilt wheel for Python 3.12 and
   needed a compiler.
 - `python-multipart` raised from 0.0.6 to 0.0.31 and `python-dotenv` from 1.0.0 to 1.2.2
