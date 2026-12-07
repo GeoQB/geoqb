@@ -28,14 +28,15 @@ Start with the [README](../README.md) for an overview and with
 
 ## Components
 
-| Document | Language | Content |
-|---|---|---|
-| [`geoqb-api/README.md`](../geoqb-api/README.md) | English | The REST API |
-| [`geoqb-mcp/README.md`](../geoqb-mcp/README.md) | English | MCP server: tool reference and setup |
-| [`geoqb-web/README.md`](../geoqb-web/README.md) | English | Dashboard: what works, what is a design preview, map tiles |
-| [`workspace/README.md`](../workspace/README.md) | English | Sample pyGeoQB output: files, sources, licenses |
-| [`pyGeoQB/README.md`](../pyGeoQB/README.md) | English | The original 2022 library (not published) and the hackathon story |
-| [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | English | Setting up pyGeoQB with TigerGraph Cloud |
+| Document | For | Language | Content |
+|---|---|---|---|
+| [`geoqb-api/README.md`](../geoqb-api/README.md) | developers, operators | English | The REST API |
+| [`geoqb-mcp/README.md`](../geoqb-mcp/README.md) | people who connect agents, developers | English | MCP server: tool reference and setup |
+| [`geoqb-web/README.md`](../geoqb-web/README.md) | dashboard users, developers | English | Dashboard: what works, what is a design preview, map tiles |
+| [`workspace/README.md`](../workspace/README.md) | anyone who reuses the sample data | English | Sample pyGeoQB output: files, sources, licenses and the credit they need |
+| [`pyGeoQB/README.md`](../pyGeoQB/README.md) | pyGeoQB users | English | The original 2022 library (not published), its third-party files and the hackathon story |
+| [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | pyGeoQB users | English | Setting up pyGeoQB with TigerGraph Cloud |
+| [`pyGeoQB/geoanalysis/README.md`](../pyGeoQB/geoanalysis/README.md) | pyGeoQB users | English | Short package description that pyGeoQB's `setup.py` reads |
 
 Deployment drafts (`k8s/`, `terraform/`, the compose files) have no README of their own; they
 are covered in [Deployment](DEPLOYMENT.md).

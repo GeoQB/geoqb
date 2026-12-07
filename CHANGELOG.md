@@ -147,6 +147,7 @@ this work.
   rules for Mapbox GL. The maps use Leaflet.
 - TigerGraph's GSQL reference card (`pyGeoQB/docs/tigergraph/Query Language Cheatsheet.pdf`),
   a TigerGraph document; pyGeoQB's README links to TigerGraph's GSQL reference instead.
+- `pyGeoQB/docs/TODO.md`, a to-do note from 2022.
 
 ### Security
 

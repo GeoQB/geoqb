@@ -9,7 +9,7 @@ agents.**
 [![Status](https://img.shields.io/badge/status-preview-orange.svg)](#status)
 
 GeoQB combines layers of open geodata on a shared [H3](https://h3geo.org/) hexagon grid and
-answers questions about places: *What is around this address? Where in this city is it best
+answers questions about places: *What is around this point? Where in this city is it best
 for families, and where for students? Where is a pharmacy missing? What would a new
 supermarket here take from the others?*
 
@@ -17,7 +17,8 @@ You describe a **stack** for an area and add **layers** such as libraries, bus s
 roads, picked from a catalog or defined by OpenStreetMap tags. GeoQB fetches the data, places
 it on the grid and answers queries with three models: a distance-weighted potential score
 with profiles for different groups of people, a two-step floating catchment area for supply
-and demand, and a Huff model for market shares. Every answer says where its data comes from.
+and demand, and a Huff model for market shares. Every query answer says where its data comes
+from.
 
 An AI agent can do all of this on its own through the GeoQB MCP server.
 
@@ -31,15 +32,17 @@ GeoQB is a **preview**. There is no tagged release yet.
 | MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
 | Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
 | Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; no queries or profiles yet; the billing page is a design preview. |
-| Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.dev.yml`](docker-compose.dev.yml), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
+| Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.dev.yml`](docker-compose.dev.yml), [`start.sh`](start.sh), [`start.bat`](start.bat), [`Makefile`](Makefile), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
 | pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
 | Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
 
 ## Quick start
 
-You need Linux or macOS, Python 3.10 to 3.12 and internet access. With Docker instead of
-Python: `docker compose up -d --build` in the repository root starts API, MCP server and
-dashboard in containers; see [the demo guide](demo/README.md#mit-docker) (German).
+You need Linux or macOS, Python 3.10 to 3.12 with the `venv` module (on Debian and Ubuntu
+the package `python3.12-venv`, or the one for your Python version), `curl` and internet
+access. With Docker instead of Python: `docker compose up -d --build` in the repository root
+starts API, MCP server and dashboard in containers; see
+[the demo guide](demo/README.md#mit-docker) (German).
 
 ```bash
 git clone https://github.com/GeoQB/geoqb.git
@@ -49,7 +52,10 @@ demo/start.sh
 
 The script installs the API and the MCP server into two virtual environments, starts the API
 at `http://127.0.0.1:8000` with a local SQLite database, creates a demo account with an API
-key and writes `.mcp.json`. Then:
+key and writes `.mcp.json`. The `start.sh` in the repository root is something else: a draft
+that starts the development stack in `docker-compose.dev.yml`, with PostgreSQL and Redis (see
+[Deployment](docs/DEPLOYMENT.md#makefile-startsh-startbat)).
+Then:
 
 - **Ask an agent.** Start an MCP-capable agent such as Claude Code in the repository root. It
   finds the GeoQB tools. Ask, for example, "Build a stack for Erfurt with libraries, cafés and
@@ -79,8 +85,9 @@ shows what to do.
 | Who wins which share, what would a new site capture? | `huff` | Huff model (Huff 1963) |
 | How much data is there? | `stats` | Feature counts and coverage per layer |
 
-Demand (people) usually comes from your own data, uploaded as a layer of points with values.
-Results rest on straight-line distances and on assumptions such as profile weights; read
+Places are given as coordinates; GeoQB does not look up addresses. Demand (people) usually
+comes from your own data, uploaded as a layer of points with values. Results rest on
+straight-line distances and on assumptions such as profile weights; read
 [Methods](docs/METHODS.md) before you draw conclusions.
 
 ## Documentation
