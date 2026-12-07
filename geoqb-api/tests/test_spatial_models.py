@@ -171,6 +171,34 @@ def test_two_step_fca_conserves_capacity(
     assert total == pytest.approx(data["summary"]["total_capacity"], rel=1e-3)
 
 
+def test_demand_outside_the_area_is_left_out(client, auth_headers, base):
+    """Demand in the margin around the area must not count as underserved."""
+    outside = (51.0800, 11.0328)  # about 11 km north of the center, radius is 10 km
+    supply = upload(client, auth_headers, base, "Doctors", [(center_of(A), 10, "A")])
+    demand = upload(
+        client, auth_headers, base, "Residents", [(A, 100, None), (outside, 900, None)]
+    )
+    body = {"supply_layer_id": supply["id"], "demand_layer_id": demand["id"]}
+
+    response = client.post(
+        f"{base}/query/supply-demand",
+        headers=auth_headers,
+        json={**body, "catchment_m": 1000, "decay": "step"},
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    summary = response.json()["summary"]
+    assert summary["total_demand"] == 100
+    assert summary["share_of_demand_without_access"] == 0
+
+    response = client.post(
+        f"{base}/query/huff",
+        headers=auth_headers,
+        json={"store_layer_id": supply["id"], "demand_layer_id": demand["id"]},
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["summary"]["total_demand"] == 100
+
+
 def test_supply_demand_needs_built_layers(client, auth_headers, base):
     response = client.post(
         f"{base}/query/supply-demand",
