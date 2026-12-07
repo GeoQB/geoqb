@@ -137,6 +137,7 @@ given at upload and no license.
 and how pyGeoQB changed the values, are in
 [`workspace/README.md`](workspace/README.md#sources-and-licenses).
 
-[`pyGeoQB/`](pyGeoQB/) contains a list of German postcodes that names no license and a
-TigerGraph export with files of TigerGraph and of unknown origin; see
+[`pyGeoQB/`](pyGeoQB/) contains two more files from third parties: a list of German
+postcodes that names no license, and a TigerGraph GraphStudio export that includes files of
+TigerGraph and files of unknown origin. Both are described under
 [Third-party files](pyGeoQB/README.md#third-party-files) in its README.
