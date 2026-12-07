@@ -102,7 +102,8 @@ endpoint that reports current usage.
 
 ## Errors
 
-Errors are JSON with a `detail` field.
+Errors are JSON with a `detail` field. Only an unexpected server error answers 500 with the
+plain text `Internal Server Error`.
 
 | Status | When | `detail` |
 |---|---|---|
@@ -110,9 +111,11 @@ Errors are JSON with a `detail` field.
 | 401 | Wrong password, invalid or expired token, unknown or expired API key | `"Incorrect email or password"`, `"Could not validate credentials"` |
 | 403 | No credentials at all | `"Not authenticated"` |
 | 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"` |
-| 404 | Workspace, layer, profile or key not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"The supply layer was not found or is not built yet"` |
-| 409 | `reingest` on an uploaded layer, or new tags for one with `PATCH` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."` |
-| 422 | Invalid input: field validation, tags with characters outside the allowed set, an area that is too large, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
+| 404 | Workspace, layer, profile, library definition or key not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"Layer asset not found"`, `"The supply layer was not found or is not built yet"` |
+| 409 | An uploaded layer: `reingest`, or `PATCH` with tags, `bbox`, `resolution` or `value_tag` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."`, `"Uploaded layers cannot change bbox, resolution or value_tag. Upload the data again."` |
+| 409 | `PATCH` of a layer with a resolution other than its workspace's | `"The workspace sets the resolution of all its layers to 9."` |
+| 409 | Layer library: `from-layer` with an uploaded layer or with one that already belongs to a definition; `apply` to an uploaded layer or to a layer built from another definition | `"Uploaded layers have no definition that could be reused"`, `"This layer already belongs to an asset"`, `"Uploaded layers cannot take a definition"`, `"This layer belongs to another asset"` |
+| 422 | Invalid input: field validation, tags with characters outside the allowed set, `layer_type` `upload`, an area that is too large (also a `bbox` changed with `PATCH`), no `bbox` for a workspace without an area, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
 | 500 | Database error | `"Database error occurred"` |
 | 502 | `POST /layer-preview` when no Overpass server answers | the message naming each server, as for a failed layer |
 
@@ -205,19 +208,26 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 | `POST …/query/supply-demand` | `supply_layer_id`, `demand_layer_id`, `catchment_m` (1500, ≤ 10 000), `decay` (`gaussian` or `step`), `limit` (10, ≤ 50) |
 | `POST …/query/huff` | `store_layer_id`, `demand_layer_id`, `alpha` (1, 0 to 5), `beta` (2, 0 to 5), `max_distance_m` (5000, ≤ 10 000), `candidate` (`{lat, lon, attractiveness, label}`), `locations` (≤ 20), `limit` (10, ≤ 50) |
 
-Layer fields (`POST …/layers`): `name`, `layer_type` (any short text), `tags`, `bbox`
-(optional with a workspace area), `resolution` (9), `polarity` (`positive`), `weight` (1, 0 to
-100), `reach_m`, `max_count` (3, 1 to 5), `value_tag`.
+Layer fields (`POST …/layers`): `name`, `layer_type` (any short text except `upload`, which
+marks uploaded layers), `tags`, `bbox` (`[lat_min, lon_min, lat_max, lon_max]`, latitude
+first, unlike GeoJSON; optional with a workspace area), `resolution` (9; a workspace's
+resolution replaces it), `polarity` (`positive`), `weight` (1, 0 to 100), `reach_m`,
+`max_count` (3, 1 to 5), `value_tag`.
 
 Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
-`{lat, lon, value, name}`), `value_unit`, `source`, `resolution`, `polarity`, `weight`,
-`reach_m`, `max_count`. The points may span at most about 54 km in each direction.
+`{lat, lon, value, name}`), `value_unit`, `source`, `resolution`, `polarity` (`positive`),
+`weight` (1), `reach_m`, `max_count`. The points may span at most about 54 km in each
+direction. Without a profile, an uploaded layer counts in `score` and `top-cells` with its
+own polarity and weight like any other layer; give a layer that only holds demand
+`"weight": 0`.
 
 Layer changes (`PATCH …/layers/{id}`): name, polarity, weight, `max_count` and `reach_m`
 take effect at the next query; `reach_m` and `value_tag` can be cleared with `null`. Changing
-tags, `bbox`, `resolution` or `value_tag` keeps the old features and sets
-`metadata.needs_rebuild` to `true` until `reingest` builds the layer again. Tags are checked
-as on creation.
+tags, `bbox`, `resolution` or `value_tag` keeps the old features, which count in queries as
+before, and sets `metadata.needs_rebuild` to `true` until `reingest` builds the layer again.
+Tags and `bbox` are checked as on creation, the area limit included. A layer in a workspace
+with a resolution cannot change it, and an uploaded layer cannot change tags, `bbox`,
+`resolution` or `value_tag` (409).
 
 Layer preview (`POST /layer-preview`): `tags`, and either `workspace_id` (a workspace with an
 area) or `bbox`; optional `resolution`, `value_tag`, `sample_size`, `max_points`. It sends the

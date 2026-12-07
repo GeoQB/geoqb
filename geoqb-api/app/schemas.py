@@ -130,6 +130,27 @@ class WorkspaceResponse(BaseModel):
 # ============================================================================
 
 
+BBOX_DESCRIPTION = (
+    "[lat_min, lon_min, lat_max, lon_max]: latitude first, unlike GeoJSON"
+)
+
+
+def check_bbox(v: Optional[List[float]]) -> Optional[List[float]]:
+    """A bounding box [lat_min, lon_min, lat_max, lon_max], latitude first."""
+    if v is None:
+        return v
+    if len(v) != 4:
+        raise ValueError(
+            "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
+        )
+    lat_min, lon_min, lat_max, lon_max = v
+    if not (-90 <= lat_min < lat_max <= 90):
+        raise ValueError("Invalid latitude range")
+    if not (-180 <= lon_min < lon_max <= 180):
+        raise ValueError("Invalid longitude range")
+    return v
+
+
 class LayerCreate(BaseModel):
     """Layer creation request."""
 
@@ -137,7 +158,9 @@ class LayerCreate(BaseModel):
     layer_type: str = Field(..., min_length=1, max_length=100)
     tags: Dict[str, str] = Field(..., min_items=1)
     # May be omitted when the workspace defines an area
-    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
     resolution: int = Field(default=9, ge=0, le=15)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
@@ -148,18 +171,7 @@ class LayerCreate(BaseModel):
     @validator("bbox")
     def validate_bbox(cls, v):
         """Validate bounding box coordinates."""
-        if v is None:
-            return v
-        if len(v) != 4:
-            raise ValueError(
-                "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
-            )
-        lat_min, lon_min, lat_max, lon_max = v
-        if not (-90 <= lat_min < lat_max <= 90):
-            raise ValueError("Invalid latitude range")
-        if not (-180 <= lon_min < lon_max <= 180):
-            raise ValueError("Invalid longitude range")
-        return v
+        return check_bbox(v)
 
 
 class LayerUpdate(BaseModel):
@@ -167,13 +179,20 @@ class LayerUpdate(BaseModel):
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     tags: Optional[Dict[str, str]] = None
-    bbox: Optional[List[float]] = None
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
     resolution: Optional[int] = Field(None, ge=0, le=15)
     polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
     weight: Optional[float] = Field(None, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
     max_count: Optional[int] = Field(None, ge=1, le=5)
     value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+
+    @validator("bbox")
+    def validate_bbox(cls, v):
+        """Checked as in layer creation."""
+        return check_bbox(v)
 
 
 class LayerResponse(BaseModel):
@@ -299,7 +318,9 @@ class LayerPreviewRequest(BaseModel):
     value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
     # The area: a workspace with an area, or an explicit bounding box
     workspace_id: Optional[str] = None
-    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
     resolution: int = Field(default=9, ge=0, le=15)
     sample_size: int = Field(default=20, ge=0, le=100)
     max_points: int = Field(default=2000, ge=0, le=5000)

@@ -14,6 +14,7 @@ from app.schemas import LayerCreate, LayerUpdate, LayerResponse, LayerUpload
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
 from app.services.geo import bbox_from_center, bbox_span_km, cell_of
+from app.services.layer_preview import area_problem
 from app.services.overpass import validate_tags
 from app.config import get_settings
 
@@ -72,6 +73,13 @@ async def create_layer(
     if not quota_ok:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error_msg)
 
+    # "upload" marks layers made from uploaded points: they cannot be rebuilt
+    if layer_data.layer_type == "upload":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="layer_type 'upload' is reserved for uploaded layers",
+        )
+
     # Tags become part of an Overpass query, so they must be plain identifiers
     try:
         validate_tags(layer_data.tags)
@@ -97,17 +105,10 @@ async def create_layer(
             workspace.radius_km + settings.AREA_BUFFER_KM,
         )
 
-    max_span_km = 2 * (settings.MAX_RADIUS_KM + settings.AREA_BUFFER_KM) * 1.01
-    height_km, width_km = bbox_span_km(bbox)
-    if height_km > max_span_km or width_km > max_span_km:
+    problem = area_problem(bbox)
+    if problem:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                f"The area is {height_km:.0f} km x {width_km:.0f} km. "
-                f"The limit is {max_span_km:.1f} km in each direction: a "
-                f"{settings.MAX_RADIUS_KM:.0f} km radius plus the "
-                f"{settings.AREA_BUFFER_KM:.0f} km data margin."
-            ),
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=problem
         )
 
     resolution = layer_data.resolution
@@ -341,8 +342,11 @@ async def update_layer(
     Name, polarity, weight, reach_m and max_count take effect in the next query.
 
     Changing tags, bbox, resolution or value_tag does NOT load new data: the
-    layer keeps its old features and "metadata.needs_rebuild" is set to true.
-    Call the reingest endpoint to build it again with the new definition.
+    layer keeps its old features, which count as before, and
+    "metadata.needs_rebuild" is set to true. Call the reingest endpoint to
+    build it again with the new definition. Tags and bbox are checked as on
+    creation. Uploaded layers cannot change tags, bbox, resolution or
+    value_tag, and in a workspace with a resolution no layer can change it.
     """
     # Check workspace ownership
     workspace = (
@@ -383,6 +387,40 @@ async def update_layer(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="A layer needs at least one tag",
+            )
+
+    # An upload's data comes from its points; there is nothing to build again.
+    if layer.layer_type == "upload" and any(
+        getattr(layer_data, name) is not None
+        and getattr(layer_data, name) != getattr(layer, name)
+        for name in ("bbox", "resolution", "value_tag")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Uploaded layers cannot change bbox, resolution or value_tag. "
+                "Upload the data again."
+            ),
+        )
+
+    if (
+        layer_data.resolution is not None
+        and workspace.resolution is not None
+        and layer_data.resolution != workspace.resolution
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "The workspace sets the resolution of all its layers to "
+                f"{workspace.resolution}."
+            ),
+        )
+
+    if layer_data.bbox is not None:
+        problem = area_problem(layer_data.bbox)
+        if problem:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=problem
             )
 
     # What decides which data the layer holds, before the update

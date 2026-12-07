@@ -36,8 +36,8 @@ industrial areas. It has:
 | Field | Meaning |
 |---|---|
 | `tags` | OpenStreetMap tags that select the objects, e.g. `{"amenity": "library"}`. An object matches if **any** tag matches. `"a\|b"` means either value, `"*"` any value. |
-| `bbox` | `[lat_min, lon_min, lat_max, lon_max]`. Optional when the workspace has an area. |
-| `resolution` | H3 resolution of the layer's cells. The workspace's resolution wins if it has one. |
+| `bbox` | `[lat_min, lon_min, lat_max, lon_max]`, latitude first (unlike GeoJSON). Optional when the workspace has an area. |
+| `resolution` | H3 resolution of the layer's cells. In a workspace with a resolution, every layer has that resolution and cannot change it. |
 | `polarity` | `positive` (being near is good) or `negative` (being near is bad). |
 | `weight` | Importance in a score without profile, 0 to 100. |
 | `reach_m` | Distance at which a feature stops counting, up to 10 000 m. Without it the query's reach applies. |
@@ -59,8 +59,10 @@ Only `completed` layers take part in queries. The others are listed under
 `layers_not_ready` in every query answer.
 
 Changing a layer's tags, bounding box, resolution or `value_tag` with `PATCH` does not rebuild
-it: the layer keeps its old features and gets `metadata.needs_rebuild: true` until you call
-`reingest`. Name, polarity, weight, reach and `max_count` take effect at the next query.
+it: the layer keeps its old features, which count in queries as before, and gets
+`metadata.needs_rebuild: true` until you call `reingest`. Uploaded layers cannot change these
+four (upload the data again instead). Name, polarity, weight, reach and `max_count` take
+effect at the next query.
 
 ### Layer definitions in the library
 
@@ -116,7 +118,7 @@ where useful, `value_tag`. Search accepts English and German keywords (`library`
 
 To create a layer from an entry, pass its `tags`, `polarity`, `reach_m`, `max_count` and
 `value_tag`, and use the `label` as `name`. The API also needs a `layer_type`; any short
-string works (the MCP server sends `agent`).
+string except `upload` works (the MCP server sends `agent`).
 
 Topics and entries (from `geoqb-api/app/catalog.py`):
 

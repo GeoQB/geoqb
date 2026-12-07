@@ -29,6 +29,15 @@ class LayerIndex:
 
     layer: Layer
     by_cell: Dict[str, List[LayerFeature]] = field(default_factory=dict)
+    # Resolution of the stored cells. It differs from layer.resolution after a
+    # change that is not built yet; until then the stored features count.
+    resolution: int = field(init=False)
+
+    def __post_init__(self):
+        first = next(iter(self.by_cell), None)
+        self.resolution = (
+            h3.get_resolution(first) if first is not None else self.layer.resolution
+        )
 
     @property
     def sign(self) -> int:
@@ -36,7 +45,7 @@ class LayerIndex:
 
     def nearby(self, lat: float, lon: float, radius_m: float):
         """Yield (distance_m, feature) for features within radius_m of a point."""
-        cell = cell_of(lat, lon, self.layer.resolution)
+        cell = cell_of(lat, lon, self.resolution)
         for candidate in cells_within(cell, radius_m):
             for feature in self.by_cell.get(candidate, ()):
                 distance = haversine_m(lat, lon, feature.lat, feature.lon)
@@ -207,7 +216,7 @@ def stack_resolution(workspace: Workspace, indexes: List[LayerIndex]) -> int:
     if workspace.resolution is not None:
         return workspace.resolution
     if indexes:
-        counts = Counter(index.layer.resolution for index in indexes)
+        counts = Counter(index.resolution for index in indexes)
         return counts.most_common(1)[0][0]
     return DEFAULT_RESOLUTION
 
@@ -344,7 +353,7 @@ def layer_stats(index: LayerIndex, top_values: int = 5) -> dict:
 
     height_km, width_km = bbox_span_km(layer.bbox)
     cells_in_area = max(
-        1, round(height_km * width_km / cell_area_km2(layer.resolution))
+        1, round(height_km * width_km / cell_area_km2(index.resolution))
     )
 
     # Which values of the requested tag keys actually occur
@@ -364,7 +373,7 @@ def layer_stats(index: LayerIndex, top_values: int = 5) -> dict:
         "reach_m": layer.reach_m,
         "max_count": layer.max_count,
         "tags": layer.tags,
-        "resolution": layer.resolution,
+        "resolution": index.resolution,
         "feature_count": feature_count,
         "cells_with_features": cell_count,
         "cells_in_area": cells_in_area,
