@@ -86,6 +86,8 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Fixed
 
+- The login page no longer links to a password-reset page that does not exist; it says to
+  ask the admin, since the API has no password reset.
 - `demo/start.sh` no longer picks Python 3.9, which the MCP server does not support; it now
   looks for Python 3.10 to 3.12 and says so when none is found.
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,

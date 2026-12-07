@@ -124,9 +124,13 @@ export default function LoginPage() {
                 />
                 <span className="ml-2 text-sm text-gray-300">Remember me</span>
               </label>
-              <Link href="/auth/forgot-password" className="text-sm text-blue-400 hover:text-blue-300">
-                Forgot password?
-              </Link>
+              {/* The API has no password reset yet, so there is nothing to link to. */}
+              <span
+                className="text-sm text-gray-400"
+                title="There is no password reset yet. Ask whoever runs this GeoQB server."
+              >
+                Forgot it? Ask your admin.
+              </span>
             </div>
 
             <button
