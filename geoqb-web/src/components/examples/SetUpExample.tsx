@@ -27,12 +27,18 @@ export function useExampleCopies() {
   }
 }
 
-/** The mark on a stack that is the account's copy of an example. */
+/**
+ * The mark on a stack that is the account's copy of an example. The space before it
+ * keeps it apart from the stack's name in the heading's text, as screen readers read it.
+ */
 export function ExampleBadge() {
   return (
-    <span className="ml-2 align-middle px-2 py-0.5 rounded-full text-xs font-medium text-sky-200 bg-sky-500/15">
-      Example
-    </span>
+    <>
+      {' '}
+      <span className="ml-1 align-middle px-2 py-0.5 rounded-full text-xs font-medium text-sky-200 bg-sky-500/15">
+        Example
+      </span>
+    </>
   )
 }
 
@@ -114,8 +120,9 @@ export function SetUpExampleButton({
 
 /**
  * The example as a quick action on the overview: set it up, or open the account's
- * copy. A failure appears in a row of its own below the quick actions, so the cards
- * keep their height.
+ * copy. It is the last card, and from lg to xl, where the others share a row, it has a
+ * row of its own. A failure appears in a row of its own below the quick actions, so the
+ * cards keep their height.
  */
 export function ExampleQuickAction() {
   const { data: examples } = useExamples()
@@ -124,7 +131,7 @@ export function ExampleQuickAction() {
   if (!example) return null
 
   const card =
-    'group w-full text-left bg-gradient-to-br from-sky-600 to-sky-700 rounded-xl p-8 hover:from-sky-700 hover:to-sky-800 transition disabled:opacity-70'
+    'group w-full text-left bg-gradient-to-br from-sky-600 to-sky-700 rounded-xl p-8 hover:from-sky-700 hover:to-sky-800 transition disabled:opacity-70 lg:col-span-2 xl:col-span-1'
   // Spans, not headings: the card is a button or a link, which may hold only phrasing content
   const body = (title: string, text: string, busy = false) => (
     <span className="flex items-center justify-between gap-4">
@@ -162,7 +169,7 @@ export function ExampleQuickAction() {
         )}
       </button>
       {error && (
-        <div className="lg:col-span-3 lg:order-last">
+        <div className="lg:col-span-2 xl:col-span-3 lg:order-last">
           <Notice tone="error">{errorMessage(error)}</Notice>
         </div>
       )}

@@ -89,24 +89,23 @@ export default function DashboardPage() {
           })}
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 max-lg:order-first">
+        {/* Quick Actions: three in a row only from xl; next to the sidebar a third of the row
+            is too narrow for "Documentation" and an icon */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-8 max-lg:order-first">
           <Link
             href="/dashboard/workspaces"
             className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
                 <p className="text-blue-100">
                   Start a new project and organize your spatial layers
                 </p>
               </div>
-              <Plus className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
+              <Plus className="w-8 h-8 text-white group-hover:scale-110 transition-transform flex-shrink-0" />
             </div>
           </Link>
-
-          <ExampleQuickAction />
 
           <a
             href="https://github.com/GeoQB/geoqb/tree/main/docs"
@@ -114,16 +113,19 @@ export default function DashboardPage() {
             rel="noreferrer"
             className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
                 <p className="text-purple-100">
                   Learn how to build and query layer stacks (on GitHub)
                 </p>
               </div>
-              <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
+              <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform flex-shrink-0" />
             </div>
           </a>
+
+          {/* Last, so that nothing moves when it appears after the list of examples loads */}
+          <ExampleQuickAction />
         </div>
       </div>
 
