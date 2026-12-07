@@ -14,14 +14,15 @@ geoqb-api/            REST API (FastAPI): the core of GeoQB
     schemas.py        request and response models
     auth.py           passwords, JWT, API keys
     catalog.py        ready-made layer definitions
-    api/v1/           routers: auth, api_keys, workspaces, layers, query, catalog
-    services/         overpass, ingestion, geo, potential, query, spatial_models, quota
+    api/v1/           routers: auth, api_keys, workspaces, layers, query, catalog, layer_assets
+    services/         overpass, ingestion, geo, potential, query, spatial_models, quota,
+                      layer_preview
   tests/              pytest suite
 geoqb-mcp/            MCP server for agents
   geoqb_mcp/server.py all 17 tools
   agents/             role descriptions for agents (German)
-geoqb-web/            dashboard (Next.js 14)
-demo/                 local demo: start.sh, connect_agent.py, analysis/
+geoqb-web/            dashboard (Next.js 14); src/components/layers/ holds the layer editor
+demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/
 docs/                 documentation; docs/scripts/ holds documentation tooling
 pyGeoQB/              original 2022 library and CLI (not published, not used by the API)
 workspace/            sample output of pyGeoQB for Erfurt
@@ -58,7 +59,7 @@ cd geoqb-api
 ```
 
 ```
-69 passed, 947 warnings in 30.28s
+89 passed, 1382 warnings in 41.24s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
@@ -85,7 +86,9 @@ respect `.gitignore`.
 
 Tables are created at startup with SQLAlchemy's `create_all`, which creates missing tables
 but never changes existing ones. There are no migrations, although `alembic` is in the
-requirements. **After a change to `app/models.py`, use a fresh database.** For the demo:
+requirements. **After a change to an existing table in `app/models.py`, use a fresh database.** New tables
+are created at startup, so adding a table (as the layer library did with `layer_assets` and
+`layer_asset_uses`) works with an existing database. For the demo:
 
 ```bash
 demo/start.sh stop

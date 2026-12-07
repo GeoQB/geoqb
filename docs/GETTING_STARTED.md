@@ -3,8 +3,8 @@
 Run GeoQB on your machine, build a first stack and query it with curl, with an agent and in the
 dashboard. Everything here was run as written; outputs are real and shortened with `…`.
 
-You need Linux or macOS, Python 3.9 to 3.12 (the API's pinned dependencies do not build on
-3.13), `curl`, and internet access to an Overpass server. Node.js 18 or later is only needed
+You need Linux or macOS, Python 3.10 to 3.12 (the API's pinned dependencies do not build on
+3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to an Overpass server. Node.js 18 or later is only needed
 for the dashboard.
 
 - [1. Start the demo](#1-start-the-demo)
@@ -345,13 +345,14 @@ Questions to try:
 
 How agents use GeoQB, and the tool reference, are in [Agents](AGENTS.md) and
 [`geoqb-mcp/README.md`](../geoqb-mcp/README.md). A scripted run of the three models for Erfurt
-is [`demo/analysis/`](../demo/analysis/) (in German).
+is [`demo/analysis/`](../demo/analysis/); scripted agent walkthroughs for ten target groups,
+with recorded runs, are in [`demo/mcp/`](../demo/mcp/README.md) (both in German).
 
 ## 6. Run the dashboard
 
-The dashboard is a preview: you can sign up, log in, list and create workspaces and add,
-rebuild and delete layers. It cannot yet run queries or define a workspace area. In a second
-terminal:
+The dashboard is a preview: you can sign up, log in, create stacks on a map, build layers
+from the layer library with an editor and a live preview, and rebuild or delete them. It
+cannot run queries or manage profiles yet. In a second terminal:
 
 ```bash
 cd geoqb-web
@@ -360,11 +361,12 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
 Open `http://localhost:3000/auth/login` and log in with `demo@geoqb.local.example.com` /
-`geoqb-local-demo`. The dashboard lists the demo stacks with their layers. The first page load
+`geoqb-local-demo`. The dashboard lists the demo stacks with their layers; **Layer library**
+in the side bar leads to the catalog and the editor. The first page load
 compiles the app and can take half a minute. Use `localhost:3000`, not `127.0.0.1:3000`: the
 API only accepts browser requests from the origins in `CORS_ORIGINS`.
 
-See [`geoqb-web/README.md`](../geoqb-web/README.md) for what works and what is a mock.
+See [`geoqb-web/README.md`](../geoqb-web/README.md) for what works and what is only a design preview.
 
 ## 7. Stop and reset
 

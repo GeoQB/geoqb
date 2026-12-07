@@ -25,17 +25,17 @@ GeoQB is a **preview**. There is no tagged release yet.
 
 | Component | Path | Status |
 |---|---|---|
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas. 69 tests. |
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 89 tests. |
 | MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
-| Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis for Erfurt. Guides in German. |
-| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Accounts, workspaces and layers; no queries yet; the billing page is a mock. |
+| Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; no queries or profiles yet; the billing page is a design preview. |
 | Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
 | pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
 | Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
 
 ## Quick start
 
-You need Linux or macOS, Python 3.9 to 3.12 and internet access.
+You need Linux or macOS, Python 3.10 to 3.12 and internet access.
 
 ```bash
 git clone https://github.com/GeoQB/geoqb.git
@@ -55,7 +55,11 @@ key and writes `.mcp.json`. Then:
 - **Run the analysis demo.** `geoqb-api/.venv/bin/python demo/analysis/run_demo.py` builds ten
   layers for Erfurt and runs all three models (about five minutes the first time; see
   [`demo/analysis/`](demo/analysis/), in German).
-- **Open the dashboard.** See [`geoqb-web/`](geoqb-web/).
+- **Watch an agent at work.** `geoqb-mcp/.venv/bin/python demo/mcp/lernort_walkthrough.py`
+  plays a scripted analysis through the MCP server; [`demo/mcp/`](demo/mcp/) has ten of them
+  with recorded runs (in German).
+- **Open the dashboard.** Create stacks and build layers with the editor; see
+  [`geoqb-web/`](geoqb-web/).
 
 `demo/start.sh stop` stops the API. OpenStreetMap data comes from public Overpass servers,
 which are often slow or down; [Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass)

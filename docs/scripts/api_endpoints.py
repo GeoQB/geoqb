@@ -38,8 +38,10 @@ ORDER = ["get", "post", "put", "patch", "delete"]
 
 
 def first_line(operation: dict) -> str:
+    """The first paragraph of the endpoint's docstring, on one line."""
     text = (operation.get("description") or "").strip()
-    line = text.splitlines()[0].strip() if text else ""
+    paragraph = text.split("\n\n")[0] if text else ""
+    line = " ".join(part.strip() for part in paragraph.splitlines())
     return line or operation.get("summary", "")
 
 

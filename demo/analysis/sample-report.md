@@ -1,17 +1,17 @@
 # GeoQB-Demo: Standortmodelle für Erfurt
 
-Erzeugt am 07.12.2026 11:29 UTC mit `demo/analysis/run_demo.py`. Alle Zahlen stammen aus diesem Lauf.
+Erzeugt am 07.12.2026 12:44 UTC mit `demo/analysis/run_demo.py`. Alle Zahlen stammen aus diesem Lauf.
 
-Gebiet: 6 km um das Zentrum von Erfurt, H3-Auflösung 9. Stapel-ID: `f76d1f05-148e-4569-a5eb-af0c9d7c3c2d`.
+Gebiet: 6 km um das Zentrum von Erfurt, H3-Auflösung 9. Stapel-ID: `b652adf7-29b6-46c6-80ff-abed77ab8a65`.
 
 ## Schichten
 
 | Schicht | Status | Objekte | Reichweite | zählt bis |
 |---|---|---:|---:|---:|
 | Libraries | completed | 16 | 1500 m | 2 |
-| Community centers and social spaces | completed | 44 | 1000 m | 3 |
+| Community centers and social spaces | completed | 42 | 1000 m | 3 |
 | Cafés | completed | 89 | 500 m | 3 |
-| Public transport stops and stations | completed | 1384 | 600 m | 2 |
+| Public transport stops and stations | completed | 1376 | 600 m | 2 |
 | Kindergartens and childcare | completed | 103 | 1000 m | 2 |
 | Playgrounds and sports facilities | completed | 702 | 800 m | 3 |
 | Bars, pubs and nightclubs | completed | 63 | 600 m | 3 |
@@ -31,7 +31,7 @@ Jede Schicht wirkt mit Vorzeichen und Gewicht des Profils. Die Wirkung einer Ein
 | 2 | 0.67 | [Karte](https://www.openstreetmap.org/?mlat=51.00919&mlon=11.001955#map=16/51.00919/11.001955) | Kindergartens and childcare (+8.9), Playgrounds and sports facilities (+8.0), Public transport stops and stations (+4.4) |
 | 3 | 0.66 | [Karte](https://www.openstreetmap.org/?mlat=50.985153&mlon=11.046406#map=16/50.985153/11.046406) | Playgrounds and sports facilities (+7.5), Kindergartens and childcare (+6.7), Public transport stops and stations (+4.5) |
 
-Im Umkreis von 400 m um Rang 1: Community centers and social spaces: Gemeindehaus St.Severi; Cafés: CKB CafeKunstBar, Oma Lilo, Café Elisa; Public transport stops and stations: Brühler Garten/Lutherstraße, Schienenersatzverkehr, Brühler Garten; Kindergartens and childcare: St. Vinzenz, Evangelischer Kindergarten Louise Mücke, Domkindergarten St. Marien; Bars, pubs and nightclubs: Dubliner, Blaue Zwiebel.
+Im Umkreis von 400 m um Rang 1: Libraries: Diözesan-Medienstelle; Community centers and social spaces: Gemeindehaus St.Severi; Cafés: CKB CafeKunstBar, Oma Lilo, Café Elisa; Public transport stops and stations: Brühler Garten/Lutherstraße, Schienenersatzverkehr, Brühler Garten; Kindergartens and childcare: St. Vinzenz, Evangelischer Kindergarten Louise Mücke, Domkindergarten St. Marien.
 
 ### Profil „studierende“ (Studierende)
 
@@ -41,7 +41,7 @@ Im Umkreis von 400 m um Rang 1: Community centers and social spaces: Gemeindehau
 | 2 | 0.86 | [Karte](https://www.openstreetmap.org/?mlat=50.975872&mlon=11.025225#map=16/50.975872/11.025225) | Libraries (+7.7), Public transport stops and stations (+7.3), Bars, pubs and nightclubs (+5.9) |
 | 3 | 0.86 | [Karte](https://www.openstreetmap.org/?mlat=50.978567&mlon=11.027401#map=16/50.978567/11.027401) | Libraries (+7.5), Bars, pubs and nightclubs (+6.8), Public transport stops and stations (+5.9) |
 
-Im Umkreis von 400 m um Rang 1: Community centers and social spaces: Kultur- und Bildungszentrum der Jüdischen Landesgemeinde Thüringen, Predigerkeller; Cafés: Planet Comics, Cafe MUSTI, Café Bauer Am Hirschgarten; Public transport stops and stations: Lange Brücke, Lange Brücke, Ersatzhaltestelle Lange Brücke; Kindergartens and childcare: Evangelischer Kindergarten Louise Mücke, Evangelischer Predigerkindergarten, St. Franziskus; Playgrounds and sports facilities: Hirschgarten, Get fit in 20 minutes.
+Im Umkreis von 400 m um Rang 1: Libraries: Diözesan-Medienstelle, Bibliothek des Naturkundemuseums; Community centers and social spaces: Kultur- und Bildungszentrum der Jüdischen Landesgemeinde Thüringen, Predigerkeller; Cafés: Planet Comics, Cafe MUSTI, Café Bauer Am Hirschgarten; Public transport stops and stations: Lange Brücke, Lange Brücke, Ersatzhaltestelle Lange Brücke; Kindergartens and childcare: Evangelischer Kindergarten Louise Mücke, Evangelischer Predigerkindergarten, St. Franziskus.
 
 ### Profil „lernreise“ (Team, das Kontakte für Lernreisen sucht)
 
@@ -51,7 +51,7 @@ Im Umkreis von 400 m um Rang 1: Community centers and social spaces: Kultur- und
 | 2 | 0.87 | [Karte](https://www.openstreetmap.org/?mlat=50.975872&mlon=11.025225#map=16/50.975872/11.025225) | Libraries (+7.7), Community centers and social spaces (+6.8), Public transport stops and stations (+5.5) |
 | 3 | 0.85 | [Karte](https://www.openstreetmap.org/?mlat=50.976272&mlon=11.030109#map=16/50.976272/11.030109) | Community centers and social spaces (+8.1), Libraries (+6.8), Public transport stops and stations (+4.4) |
 
-Im Umkreis von 400 m um Rang 1: Community centers and social spaces: Offene Arbeit, erfurt kultur, Frauenzentrum Erfurt; Cafés: Café DuckDich, Epitome Coffee Co., Helbing; Public transport stops and stations: Fischmarkt/Rathaus, Fischmarkt, Fischmarkt; Kindergartens and childcare: Evangelischer Pergamenterkindergarten, Evangelischer Predigerkindergarten; Playgrounds and sports facilities: Spielplatz Gotthardtstraße.
+Im Umkreis von 400 m um Rang 1: Libraries: Kinder- und Jugendbibliothek Erfurt, Stadt- und Regionalbibliothek Erfurt, Bibliothek des Naturkundemuseums; Community centers and social spaces: Offene Arbeit, erfurt kultur, Frauenzentrum Erfurt; Cafés: Café DuckDich, Epitome Coffee Co., Helbing; Public transport stops and stations: Fischmarkt/Rathaus, Fischmarkt, Fischmarkt; Kindergartens and childcare: Evangelischer Pergamenterkindergarten, Evangelischer Predigerkindergarten.
 
 ### Vergleich „familie“ gegen „studierende“
 
@@ -70,9 +70,9 @@ Bewertet wurden 918 Zellen. Korrelation der beiden Karten: 0.835. Mittlere Abwei
 
 Angebot: Apotheken, jede mit Kapazität 1. Nachfrage: Wohngeschosse als Näherung für Bevölkerung. Einzugsbereich 1.000 m, Gauß-Abklingen.
 
-- 45 Apotheken für 28896 Wohngeschosse in 568 Zellen
-- Im Mittel 1.56 Apotheken je 1.000 Wohngeschosse
-- 16.4 % der Nachfrage haben keine Apotheke im Einzugsbereich
+- 45 Apotheken für 27873 Wohngeschosse in 458 Zellen
+- Im Mittel 1.58 Apotheken je 1.000 Wohngeschosse
+- 14.1 % der Nachfrage haben keine Apotheke im Einzugsbereich
 
 **Am schlechtesten versorgte Zellen**
 
@@ -98,30 +98,30 @@ Angebot: Apotheken, jede mit Kapazität 1. Nachfrage: Wohngeschosse als Näherun
 
 Alle Supermärkte gelten als gleich attraktiv (Attraktivität 1), weil OpenStreetMap keine Verkaufsflächen liefert. Entfernungsexponent 2, betrachtet werden Märkte bis 3.000 m. Die Exponenten sind Annahmen.
 
-81 Supermärkte, 28896 Wohngeschosse. Ohne Markt in Reichweite: 145.
+81 Supermärkte, 27873 Wohngeschosse. Ohne Markt in Reichweite: 0.
 
 **Größte erwartete Marktanteile heute**
 
 | Markt | Anteil | erwartete Nachfrage |
 |---|---:|---:|
-| EDEKA Dom Erfurt | 2.6 % | 755 |
-| Edeka | 2.5 % | 721 |
+| EDEKA Dom Erfurt | 2.7 % | 755 |
+| Edeka | 2.6 % | 721 |
 | organics | 2.3 % | 653 |
-| Edeka | 2.1 % | 620 |
-| Netto Marken-Discount | 2.1 % | 607 |
+| Edeka | 2.2 % | 620 |
+| Netto Marken-Discount | 2.2 % | 607 |
 
 **Neuer Standort** ([Karte](https://www.openstreetmap.org/?mlat=50.962276&mlon=11.105488#map=16/50.962276/11.105488)), gewählt als die nachfragestärkste unter den am schlechtesten versorgten Zellen:
 
-- erwarteter Marktanteil 1.6 %, Rang 18 von 82
-- erwartete Nachfrage 455 Wohngeschosse, davon 1 bisher ohne Markt in Reichweite
+- erwarteter Marktanteil 1.5 %, Rang 32 von 82
+- erwartete Nachfrage 406 Wohngeschosse, davon 0 bisher ohne Markt in Reichweite
 
 | Verliert am meisten | Nachfrage vorher | Verlust |
 |---|---:|---:|
-| Globus | 235 | 106 (45 %) |
-| Netto Marken-Discount | 552 | 105 (19 %) |
-| Aldi | 507 | 55 (11 %) |
-| Rewe | 485 | 54 (11 %) |
-| Kaufland | 422 | 43 (10 %) |
+| Globus | 217 | 101 (47 %) |
+| Netto Marken-Discount | 449 | 85 (19 %) |
+| Aldi | 469 | 48 (10 %) |
+| Rewe | 448 | 47 (10 %) |
+| Kaufland | 405 | 40 (10 %) |
 
 ## Einordnung
 

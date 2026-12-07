@@ -64,7 +64,8 @@ listed under `layers_not_ready`. Agents are told to cite the source and license 
 | Supply and demand | `geoqb_supply_demand`, `geoqb_market_shares` |
 
 Some API functions have no tool: deleting a profile, rebuilding a layer in place
-(`reingest`), changing a layer, and API key management. Agents remove and add a layer
+(`reingest`), changing a layer, the layer library and preview (`/layer-assets`,
+`/layer-preview`), and API key management. Agents remove and add a layer
 instead of rebuilding it.
 
 ## What agents should and should not conclude
@@ -89,5 +90,9 @@ The agents for the internal demos are described in German:
   a system prompt or task description.
 - [`docs/AGENT_OPERATIONS.md`](AGENT_OPERATIONS.md): the concept behind agent-based
   operations, the guard rails and the phases of the work.
+- [`demo/mcp/`](../demo/mcp/README.md): scripted MCP walkthroughs that play an agent's tool
+  calls step by step: the learning-place analysis for Erfurt and nine more target groups
+  (sales, real estate, events, office search, retail, childcare, parcel stations, marketing),
+  each with a recorded run, plus prompts for a live agent.
 - [`demo/analysis/`](../demo/analysis/): a scripted run of the three models for Erfurt with a
   recorded report, and questions to ask an agent afterwards.

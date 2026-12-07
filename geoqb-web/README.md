@@ -1,25 +1,35 @@
 # GeoQB dashboard
 
 A web dashboard for the [GeoQB API](../geoqb-api/), built with Next.js 14, React 18,
-TanStack Query, Zustand and Tailwind CSS.
+TanStack Query, Zustand, Tailwind CSS and Leaflet.
 
-Status: **preview.** It is useful to look at the stacks an agent or a script has built. It
-cannot run queries yet.
+Status: **preview.** You can create stacks on a map, build layers from a layer library with an
+editor and a live preview, and look at what an agent or a script has built. Profiles and the
+queries (scores, supply and demand, market shares) are not in the dashboard yet; use the API
+or an agent for those.
+
+The design, the idea of a layer definition as a reusable asset and the screens are described in
+[`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) (German).
 
 ## What works
 
 | Page | Path | State |
 |---|---|---|
-| Landing page | `/` | Static marketing page |
-| Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage |
-| Overview | `/dashboard` | Lists workspaces and counts layers. "Queries This Month" always shows 0. |
-| Workspaces | `/dashboard/workspaces` | List, create (name and description only, no area) and delete |
-| Workspace detail | `/dashboard/workspaces/{id}` | Lists layers with status, feature count, resolution and bounding box; adds a layer from one tag and a bounding box; rebuilds and deletes layers. Shows a "TigerGraph" name that is not connected to anything. |
+| Landing page | `/` | Static page: what GeoQB does, license and OpenStreetMap attribution |
+| Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage. The "forgot password" link leads to a page that does not exist. |
+| Overview | `/dashboard` | Lists stacks and counts layers. "Queries This Month" always shows 0. |
+| Stacks | `/dashboard/workspaces` | List and delete stacks; create a stack by picking center and radius (up to 25 km) on a map |
+| Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("differs from library", "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query) |
+| Layer library | `/dashboard/layers` | Your saved layer definitions and the catalog, searchable in English and German; build a definition in a stack with one click |
+| Layer editor | `/dashboard/layers/edit` | Define tags, value tag, polarity, weight, reach and `max_count`, with checks as you type, a decay curve for the reach, and a preview of what the tags find in a stack's area (counts, coverage, examples, map). Save to the library, or save and build. |
 | Settings | `/dashboard/settings` | Shows the account. Saving the profile and changing the password are not implemented. |
-| Billing | `/dashboard/billing` | **Static mock.** Plans, prices and the payment card are hard-coded. There is no billing backend. |
+| Billing | `/dashboard/billing` | **Design preview.** Plans and prices are not real and there is no billing backend; the page says so. |
 
-Not there yet: workspace areas, catalog search, profiles, uploads, any query, maps. A layer
-editor is in development on a separate branch.
+Not there yet: profiles, any query or analysis screen, uploads, an agent activity view and
+hexagon maps. `docs/UI_CONCEPT.md` section 5 sketches them.
+
+When you save a stack layer in the editor that had no reach of its own, the editor writes the
+default reach of 1000 m into it. The layer then no longer follows the reach given in a query.
 
 ## Run it
 
@@ -43,9 +53,16 @@ so open the dashboard at `localhost`, not `127.0.0.1`.
 
 | Variable | Default | |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL as the browser sees it. Fixed at build time for `npm run build`. |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL as the browser sees it |
+| `NEXT_PUBLIC_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Map tile server |
+| `NEXT_PUBLIC_TILE_ATTRIBUTION` | `© OpenStreetMap contributors`, linked to the copyright page | Attribution shown on the map; set it when you change the tile server |
 
-Put it in `.env.local` (copy [`.env.local.example`](.env.local.example)) or in the environment.
+All three are fixed at build time for `npm run build`. Put them in `.env.local` (copy
+[`.env.local.example`](.env.local.example)) or in the environment.
+
+The default tiles come from the OpenStreetMap Foundation's tile server, which is meant for
+light use and has a [usage policy](https://operations.osmfoundation.org/policies/tiles/). Fine
+for demos; for regular use by a team, use another tile provider.
 
 ## Checks
 
@@ -55,6 +72,6 @@ npm run type-check
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run build
 ```
 
-All three pass. There are no tests. All API calls are in `src/lib/api.ts`.
+There are no tests. All API calls are in `src/lib/api.ts`.
 
 The Dockerfiles are drafts; see [Deployment](../docs/DEPLOYMENT.md).

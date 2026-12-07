@@ -24,7 +24,7 @@ A workspace can have an **area**: a center (`center_lat`, `center_lon`), a radiu
 box then all cover the same ground on the same grid, which is what makes them comparable. Data
 is loaded 2 km beyond the radius so that places near the edge are not undervalued
 ([Methods, section 1](METHODS.md#area-and-margin)). The MCP tool `geoqb_create_stack` always
-creates a workspace with an area. The dashboard currently creates workspaces without one.
+creates a workspace with an area; so does the dashboard, where you pick center and radius on a map.
 
 The area and the resolution cannot be changed after the workspace is created.
 
@@ -58,8 +58,19 @@ There are two kinds:
 Only `completed` layers take part in queries. The others are listed under
 `layers_not_ready` in every query answer.
 
-Changing a layer's tags, bounding box or resolution with `PATCH` does not rebuild it; call
-`reingest` afterwards. Polarity, weight, reach and `max_count` take effect at the next query.
+Changing a layer's tags, bounding box, resolution or `value_tag` with `PATCH` does not rebuild
+it: the layer keeps its old features and gets `metadata.needs_rebuild: true` until you call
+`reingest`. Name, polarity, weight, reach and `max_count` take effect at the next query.
+
+### Layer definitions in the library
+
+The dashboard's layer library stores **layer definitions** (API: `/api/v1/layer-assets`): tags,
+value tag and counting settings with a name, but without an area. A definition can be built in
+any stack, which creates an ordinary layer there. Each change to a definition raises its
+version; layers built from an older version are marked as out of date and are updated one by
+one, never silently. `POST /api/v1/layer-preview` shows what a set of tags would find in a
+stack's area without building anything. The idea is described in
+[`UI_CONCEPT.md`](UI_CONCEPT.md) (German).
 
 ## Feature and feature value
 
@@ -115,7 +126,7 @@ Topics and entries (from `geoqb-api/app/catalog.py`):
 | meeting | `cafes`, `accommodation` |
 | transport | `public_transport`, `major_roads` (negative) |
 | services | `healthcare`, `groceries`, `pharmacies`, `doctors`, `supermarkets` |
-| environment | `parks`, `industry` (negative) |
+| environment | `parks` (parks and nature reserves; not `leisure=garden`, which mostly marks private gardens), `industry` (negative) |
 | leisure | `playgrounds_and_sports`, `nightlife` |
 | demand | `residential_buildings` (value: `building:levels`, a rough proxy for population) |
 

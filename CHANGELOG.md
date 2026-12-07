@@ -35,12 +35,45 @@ Changes since the last state of `main` (merge of pull request #6).
 - **Demo** (`demo/`): `demo/start.sh` installs and starts the API on SQLite and connects an
   agent; `demo/analysis/run_demo.py` runs all three models for Erfurt, with a recorded report
   (German).
+- **Layer library and layer editor** in the dashboard. A layer definition (tags and counting
+  settings without an area) is kept in a per-user library and can be built in any stack;
+  definitions are versioned, and layers built from an older version are marked out of date.
+  The editor checks input as you type, draws the decay curve of the reach and previews what
+  the tags find in a stack's area. Stacks are created by picking an area on a map (Leaflet
+  with OpenStreetMap tiles, configurable with `NEXT_PUBLIC_TILE_URL`). New API endpoints
+  `POST /api/v1/layer-preview` and `/api/v1/layer-assets…`, and two new tables,
+  `layer_assets` and `layer_asset_uses`. Concept in `docs/UI_CONCEPT.md` (German).
+- **Scripted MCP demos** (`demo/mcp/`, German): a walkthrough of the learning-place analysis
+  for Erfurt through the MCP server and nine more scripts for other target groups, each with a
+  recorded run.
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
   contribution guide and a release checklist. Concept for agent-based operations (German).
 
 ### Changed
+
+- **Supply and demand and Huff leave out demand outside the workspace area.** Demand in the
+  2 km data margin used to count and looked underserved, because the supply that serves it
+  from farther out is not loaded. Facilities in the margin still count as supply. Results of
+  `supply-demand` and `huff` for stacks with an area change; `demo/analysis/sample-report.md`
+  was recorded again.
+- `PATCH /workspaces/{id}/layers/{layer_id}` checks tags as on creation, can change or clear
+  `value_tag` and clear `reach_m`, and sets `metadata.needs_rebuild` when tags, area,
+  resolution or `value_tag` change.
+- Catalog entry `parks` is now "Parks and nature reserves" (`leisure=park|nature_reserve`);
+  `leisure=garden` mostly matched private and allotment gardens.
+- User-facing texts match the code: `GET /` points to `/openapi.json` and says whether the
+  interactive docs are on; the startup log no longer prints a `/docs` link when they are off;
+  area-limit errors state the real limit (54.5 km including the data margin); quota errors no
+  longer offer a plan upgrade that does not exist; layer texts no longer mention TigerGraph;
+  the method texts of score and huff name the Gaussian cut-off and the 100 m minimum
+  distance; catalog and MCP texts say that a layer needs a name; the top-cells tool describes
+  which cells it scores.
+- Dashboard landing page: no more claims of TigerGraph, graph queries, routing, customers or a
+  free trial, no links to missing pages, license and OpenStreetMap attribution added. The
+  billing page is marked as a design preview, and the settings page no longer hard-codes
+  limits.
 
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
@@ -55,6 +88,8 @@ Changes since the last state of `main` (merge of pull request #6).
 
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
+- pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
+  banner.
 - The dashboard builds: missing API client and auth store added, type and lint errors fixed,
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.yml` uses the
@@ -71,6 +106,9 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Notes for upgrading
 
-- There are no database migrations. Databases created before these changes must be recreated.
+- There are no database migrations. Databases created before the first changes on this list
+  (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
+  new tables, which are created at startup, so databases from after those changes keep
+  working.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD

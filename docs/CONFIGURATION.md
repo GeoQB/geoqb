@@ -30,7 +30,7 @@ The API does not start without these.
 | `APP_NAME` | `GeoQB API` | Title in `/openapi.json` and `/health` |
 | `APP_VERSION` | `1.0.0` | Version in `/openapi.json`, `/health` and `/`. See [RELEASING](../RELEASING.md#where-versions-live). |
 | `ENVIRONMENT` | `development` | Reported by `/health`; changes nothing else |
-| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement. `/openapi.json` is served either way. |
+| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement. `/openapi.json` is served either way; `GET /` says which. |
 | `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints |
 | `ALGORITHM` | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a login token |
@@ -105,6 +105,8 @@ hosted service. Setting them changes nothing.
 | Variable | Default | Effect |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL of the API, as the browser sees it |
+| `NEXT_PUBLIC_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Map tile server for the maps in the stack and editor pages |
+| `NEXT_PUBLIC_TILE_ATTRIBUTION` | `© OpenStreetMap contributors`, linked to openstreetmap.org/copyright | Attribution shown on the maps; set it whenever you change the tile server |
 
 Next.js builds `NEXT_PUBLIC_*` values into the JavaScript bundle. For `npm run dev` it is read
 at start; for `npm run build` it is fixed at build time and setting it on the running server
@@ -112,6 +114,10 @@ has no effect. Put it in `geoqb-web/.env.local` (see
 [`.env.local.example`](../geoqb-web/.env.local.example)) or in the environment.
 
 The API must allow the dashboard's origin in `CORS_ORIGINS`.
+
+The default tile server is the OpenStreetMap Foundation's, meant for light use under its
+[tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For regular use by a
+team, set another provider.
 
 ## MCP server (`geoqb-mcp`)
 

@@ -84,9 +84,11 @@ center with half-side **radius + `AREA_BUFFER_KM`** (2 km by default). The extra
 so that places near the edge of the area see the features just outside it; without it their
 scores would be too low (the edge effect; see Van Meter et al. 2010 in the references).
 
-Cells in the margin are used as neighbors but are not ranked by top-cells and compare-profiles
-(see [section 3](#3-ranking-cells-top-cells-and-compare-profiles)). A layer created with its
-own `bbox` gets no margin.
+Features in the margin are used as neighbors, but cells in the margin are not ranked by
+top-cells and compare-profiles (see [section 3](#3-ranking-cells-top-cells-and-compare-profiles)),
+and demand in the margin is left out of supply-demand and huff (sections
+[5](#5-supply-and-demand-two-step-floating-catchment-area) and [6](#6-market-shares-huff-model)).
+A layer created with its own `bbox` gets no margin.
 
 The area check allows a bounding box of at most 2 × (`MAX_RADIUS_KM` + `AREA_BUFFER_KM`) in
 each direction, plus 1 %.
@@ -212,7 +214,8 @@ Inputs:
   unknown, so the result reads "facilities per unit of demand");
 - a **demand layer**: points with a number of people or another measure of demand. The values
   are summed per H3 cell at the stack's resolution, and each cell's demand *D_k* is placed at
-  the cell center. Cells with no demand are dropped;
+  the cell center. Cells with no demand are dropped. If the workspace has an area, cells whose
+  center lies outside the radius are dropped too (see below);
 - a catchment distance *c* (`catchment_m`, default 1500 m, at most 10 000 m);
 - a decay: `step` (weight 1 up to *c*, 0 beyond, the original 2SFCA) or `gaussian` (default:
   the same Gaussian as in [section 2](#2-potential-score) with reach *c*).
@@ -242,9 +245,12 @@ The answer contains:
 | `facilities_under_most_pressure` | lowest *R_j* first: the most demand per unit of capacity |
 | `facilities_without_demand_in_reach` | facilities with no demand cell within the catchment; they have no *R_j* |
 
-Demand cells are **not** clipped to the workspace area: cells in the margin take part and can
-appear in the lists. Near the outer edge of the loaded data they see fewer facilities than
-they really have, so treat underserved cells at the edge of the margin with suspicion.
+**Demand is limited to the workspace area.** Facilities in the 2 km margin count as supply,
+but demand in the margin is left out: the facilities that serve it from farther out are not
+loaded, so it would wrongly look underserved. Facilities in the margin therefore only carry
+the demand from inside the area, and their *R_j* is higher than it would be with all their
+demand. A workspace without an area keeps all demand. If no demand is left, the query answers
+422 ("The demand layer holds no demand").
 
 ## 6. Market shares: Huff model
 
@@ -265,8 +271,9 @@ P_ij = U_ij / Σ_l U_il          over the places l within max_distance_m of cell
 - Places farther than `max_distance_m` (default 5000 m, at most 10 000 m) are not considered.
   Demand with no place in reach is reported as `demand_without_store_in_reach`.
 
-Demand is aggregated to H3 cell centers exactly as in [section 5](#5-supply-and-demand-two-step-floating-catchment-area),
-including the margin. The expected demand of place *j* is Σ_i D_i · P_ij, and its
+Demand is aggregated to H3 cell centers and limited to the workspace area exactly as in
+[section 5](#5-supply-and-demand-two-step-floating-catchment-area). Stores in the margin compete
+for it. The expected demand of place *j* is Σ_i D_i · P_ij, and its
 `market_share` is that divided by the demand that has at least one place in reach.
 
 With a `candidate` (a place that does not exist yet, with its own attractiveness) the model
@@ -303,8 +310,10 @@ Keep these in mind whenever you present a result.
   are not calibrated against behavior. Results show what follows from the assumptions; they
   are not forecasts. Say which profile, reaches and parameters you used.
 - **Edge of the data.** The 2 km margin removes most of the edge effect for the potential
-  score, but not for layers with a reach above 2 km, and not for demand cells in the margin
-  (sections [5](#5-supply-and-demand-two-step-floating-catchment-area) and
+  score, but not for layers with a reach above 2 km. For supply-demand and huff, demand in the
+  margin is left out, so a facility near the edge of the area carries less demand than it
+  really serves; with a catchment or `max_distance_m` above 2 km the supply near the edge is
+  incomplete as well (sections [5](#5-supply-and-demand-two-step-floating-catchment-area) and
   [6](#6-market-shares-huff-model)).
 - **Data age.** Answers come from the Overpass server at build time, cached for up to 24
   hours. Each answer's `provenance` block says when each layer was fetched. Public Overpass

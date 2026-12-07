@@ -19,7 +19,7 @@ flowchart LR
 |---|---|---|---|
 | API | [`geoqb-api/`](../geoqb-api/) | Python 3.9–3.12, FastAPI, SQLAlchemy, `h3` | The only place with logic: accounts, keys, quotas, layer building, all queries |
 | MCP server | [`geoqb-mcp/`](../geoqb-mcp/) | Python ≥ 3.10, MCP Python SDK 2.x, `httpx` | Thin wrapper that turns 17 tools into API calls. No state, no logic of its own |
-| Dashboard | [`geoqb-web/`](../geoqb-web/) | Next.js 14, React 18, TanStack Query, Tailwind | Preview UI for accounts, workspaces and layers |
+| Dashboard | [`geoqb-web/`](../geoqb-web/) | Next.js 14, React 18, TanStack Query, Tailwind, Leaflet | Preview UI: stacks, layer library, layer editor with preview |
 | Demo | [`demo/`](../demo/) | Bash, Python | Starts the API locally and connects an agent |
 | pyGeoQB | [`pyGeoQB/`](../pyGeoQB/) | Python, TigerGraph | The original 2022 library and CLI; not used by the components above |
 
@@ -79,13 +79,15 @@ PostgreSQL in the draft Docker setup. Tables (`geoqb-api/app/models.py`):
 | `layer_features` | One row per feature: OSM type and id, name, position, H3 cell, value, tags |
 | `profiles` | Named weight sets per workspace |
 | `overpass_cache` | Raw Overpass answers per tag set and bounding box |
+| `layer_assets` | Layer definitions in a user's library: tags and counting settings without an area, with a version |
+| `layer_asset_uses` | Which layer was built from which version of which definition |
 | `usage_events` | Created layers and executed queries, for quotas |
 
 Tables are created at startup with `create_all`. There are no migrations; see
 [Development](DEVELOPMENT.md#database-schema-and-migrations).
 
 Some columns are leftovers of an earlier plan and are not used: `workspaces.tigergraph_graphname`
-(filled with a generated name, shown in the dashboard, not connected to anything),
+(filled with a generated name, not connected to anything),
 `users.stripe_customer_id`, `users.stripe_subscription_id`, `users.verification_token`.
 
 ## Limits that follow from the design
@@ -97,6 +99,8 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
 - **In-memory queries.** A query loads the features of all layers of the stack. A stack with
   the 14 000 residential buildings of Erfurt answers in seconds on a laptop; very large stacks
   will be slow. `top-cells` refuses more than 50 000 candidate cells.
+- **Previews block a request.** `POST /layer-preview` asks Overpass inside the HTTP request
+  and waits for the same lock as building, so a preview of uncached tags can take minutes.
 - **Shared public data source.** Build times and failures depend on public Overpass servers.
 
 ## What pyGeoQB is and is not

@@ -212,7 +212,8 @@ Braucht in der API, dass Nutzungsereignisse den API-Key festhalten; heute tun si
 **Weggelassen in der ersten Fassung**, neben dem oben Genannten: Hexagon-Darstellung auf den
 Karten (die Vorschau zeigt Punkte), Gebiete als Polygon oder Gemeindegrenze, eigene Daten
 hochladen in der Oberfläche (geht über die API), deutsche Sprachfassung der Oberfläche,
-Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen sind unverändert.
+Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen gehören nicht zu dieser Fassung
+(die Abrechnungsseite ist ein Gestaltungsentwurf ohne Funktion).
 
 ## 6. Änderungen an der API
 

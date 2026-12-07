@@ -56,9 +56,10 @@ Fragen, die sich für eine Vorführung eignen:
 - **Lücken in OpenStreetMap.** Fehlt eine Einrichtung in den Daten, fehlt sie im Ergebnis.
 - **Flächen als Punkte.** Parks, Gewerbegebiete und Straßenabschnitte zählen als ein Punkt in
   ihrer Mitte.
-- **Rand des Gebiets.** Wohngebäude im 2-km-Rand um das Gebiet zählen bei Angebot und
-  Nachfrage mit. Ganz außen sehen sie weniger Apotheken, als es gibt; unterversorgte Zellen
-  am äußersten Rand sind deshalb mit Vorsicht zu lesen.
+- **Rand des Gebiets.** Die Daten reichen 2 km über das Gebiet hinaus. Apotheken und
+  Supermärkte in diesem Rand zählen als Angebot, Wohngebäude dort aber nicht als Nachfrage:
+  Ihre eigene Versorgung weiter außen ist nicht geladen. Einrichtungen am Rand tragen deshalb
+  weniger Nachfrage, als sie tatsächlich bedienen.
 
 ## Daten und Lizenz
 

@@ -12,6 +12,11 @@ list of endpoints. For a walk through every query with real output see
   demo (`demo/start.sh`) does not set it, so `/docs` returns 404 there unless you start the
   demo with `DEBUG=true demo/start.sh` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
   You can also load `/openapi.json` into any OpenAPI viewer.
+- `GET /` says where to look:
+
+  ```json
+  {"message":"Welcome to GeoQB API","version":"1.0.0","docs":"Interactive docs are off (DEBUG=false)","openapi":"/openapi.json"}
+  ```
 
 ## Authentication
 
@@ -90,7 +95,9 @@ Each account has a plan with two limits ([Configuration](CONFIGURATION.md#quotas
   404 or 422 for a missing profile or layer. The count resets on the first day of each month
   (UTC). Beyond the limit, queries answer 403.
 
-Listing, reading and changing workspaces, layers and profiles does not count. There is no
+Listing, reading and changing workspaces, layers, profiles and library definitions does not
+count, and neither does `POST /layer-preview`. Building a layer from a library definition
+(`POST /layer-assets/{id}/layers`) counts as a new layer. There is no
 endpoint that reports current usage.
 
 ## Errors
@@ -104,9 +111,13 @@ Errors are JSON with a `detail` field.
 | 403 | No credentials at all | `"Not authenticated"` |
 | 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"` |
 | 404 | Workspace, layer, profile or key not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"The supply layer was not found or is not built yet"` |
-| 409 | `reingest` on an uploaded layer | `"Uploaded layers cannot be re-ingested. Upload the data again."` |
+| 409 | `reingest` on an uploaded layer, or new tags for one with `PATCH` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."` |
 | 422 | Invalid input: field validation, tags with characters outside the allowed set, an area that is too large, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
 | 500 | Database error | `"Database error occurred"` |
+| 502 | `POST /layer-preview` when no Overpass server answers | the message naming each server, as for a failed layer |
+
+The area limit is reported as, for example, `"The area is 60 km x 60 km. The limit is 54.5 km
+in each direction: a 25 km radius plus the 2 km data margin."`
 
 A layer that cannot be built is **not** an HTTP error: creating it answers 201, and the layer
 later has `status: "failed"` and an `error_message` that names each Overpass server and what
@@ -169,6 +180,15 @@ current.
 | `POST` | `/api/v1/api-keys` | yes | Create an API key. |
 | `DELETE` | `/api/v1/api-keys/{key_id}` | yes | Revoke an API key. It stops working immediately. |
 | `GET` | `/api/v1/catalog/tags` | yes | Find ready-made layer definitions. |
+| `POST` | `/api/v1/layer-preview` | yes | What would a layer with these tags contain? Nothing is built or stored. |
+| `GET` | `/api/v1/layer-assets` | yes | All layer definitions in the user's library, with the layers built from them. |
+| `POST` | `/api/v1/layer-assets` | yes | Save a layer definition to the library. Nothing is loaded yet. |
+| `POST` | `/api/v1/layer-assets/from-layer` | yes | Keep the definition of an existing layer as an asset, e.g. one an agent built and that turned out useful. The layer is recorded as a use of it. |
+| `GET` | `/api/v1/layer-assets/{asset_id}` | yes | One layer definition and the layers built from it. |
+| `PATCH` | `/api/v1/layer-assets/{asset_id}` | yes | Change a layer definition. |
+| `DELETE` | `/api/v1/layer-assets/{asset_id}` | yes | Remove a definition from the library. Layers built from it stay. |
+| `POST` | `/api/v1/layer-assets/{asset_id}/layers` | yes | Build a layer from an asset in a workspace. |
+| `POST` | `/api/v1/layer-assets/{asset_id}/apply/{workspace_id}/{layer_id}` | yes | Bring a layer up to the asset's current definition. |
 <!-- END ENDPOINTS -->
 
 ## Query parameters at a glance
@@ -192,6 +212,18 @@ Layer fields (`POST …/layers`): `name`, `layer_type` (any short text), `tags`,
 Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
 `{lat, lon, value, name}`), `value_unit`, `source`, `resolution`, `polarity`, `weight`,
 `reach_m`, `max_count`. The points may span at most about 54 km in each direction.
+
+Layer changes (`PATCH …/layers/{id}`): name, polarity, weight, `max_count` and `reach_m`
+take effect at the next query; `reach_m` and `value_tag` can be cleared with `null`. Changing
+tags, `bbox`, `resolution` or `value_tag` keeps the old features and sets
+`metadata.needs_rebuild` to `true` until `reingest` builds the layer again. Tags are checked
+as on creation.
+
+Layer preview (`POST /layer-preview`): `tags`, and either `workspace_id` (a workspace with an
+area) or `bbox`; optional `resolution`, `value_tag`, `sample_size`, `max_points`. It sends the
+Overpass request inside the HTTP request, so the first preview of a tag set can take as long
+as a build; it shares the cache with building. The library and preview are described in
+[`UI_CONCEPT.md`](UI_CONCEPT.md#6-änderungen-an-der-api) (German).
 
 Profile (`PUT …/profiles/{name}`): `weights` (`{layer_id: weight}`, −10 to 10, at least one),
 `description`. Layer ids must belong to the workspace.

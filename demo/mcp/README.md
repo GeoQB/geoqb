@@ -15,7 +15,7 @@ Menschen und Einrichtungen in Kontakt kommen kann.
 
 ## 1. Starten
 
-Voraussetzung: Python 3.9 bis 3.12 und Internetzugang. Im Wurzelverzeichnis des Repositories:
+Voraussetzung: Python 3.10 bis 3.12 (der MCP-Server braucht mindestens 3.10) und Internetzugang. Im Wurzelverzeichnis des Repositories:
 
 ```bash
 demo/start.sh
@@ -134,6 +134,9 @@ Kalt dauert ein Drehbuch 1 bis 3 Minuten, mit warmem Cache 2 bis 30 Sekunden.
 - **Gewichte sind Annahmen** des Drehbuchs bzw. des Agenten, keine gemessenen Präferenzen.
 - Die Koordinaten der Treffpunkte im Drehbuch sind von Hand gesetzt und ungefähr.
 - Lokale Demo: SQLite, ein Demo-Zugang, API nur auf 127.0.0.1. Nicht für geteilten Betrieb.
+- **Quelle nennen.** Alle Schichten stammen aus OpenStreetMap: © OpenStreetMap-Mitwirkende,
+  Open Database License (ODbL). Das gilt auch für die Aufzeichnungen; wie Score und Modelle
+  rechnen, steht in [Methods](../../docs/METHODS.md) (englisch).
 
 ## Wenn die Datenquelle streikt
 

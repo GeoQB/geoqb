@@ -9,8 +9,8 @@ Die englische Anleitung mit allen Abfragen per curl steht in
 
 ## Starten
 
-Voraussetzung ist Python 3.9 bis 3.12 (mit 3.13 lassen sich die festgelegten Pakete der API
-nicht installieren) und ein Internetzugang. Im Hauptverzeichnis:
+Voraussetzung ist Python 3.10 bis 3.12 (mit 3.13 lassen sich die festgelegten Pakete der API
+nicht installieren, und der MCP-Server braucht mindestens 3.10) und ein Internetzugang. Im Hauptverzeichnis:
 
 ```bash
 demo/start.sh
@@ -64,6 +64,7 @@ beschrieben. Voraussetzung ist Node.js 18 oder neuer.
 | Demo | Inhalt |
 |---|---|
 | [`analysis/`](analysis/) | Potential nach Profilen, Angebot und Nachfrage (2SFCA), Wettbewerb (Huff) für Erfurt, mit aufgezeichnetem Bericht |
+| [`mcp/`](mcp/README.md) | Ein Agent baut sich seinen Stapel: Lernort-Analyse für Erfurt und neun weitere Zielgruppen als Drehbücher über den MCP-Server, mit aufgezeichneten Läufen |
 
 Das Dashboard zeigt die Stapel des Demo-Kontos; wie man es startet, steht in
 [`geoqb-web/README.md`](../geoqb-web/README.md) (englisch).

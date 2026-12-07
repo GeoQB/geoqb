@@ -32,7 +32,8 @@ Start with the [README](../README.md) for an overview and with
 |---|---|---|
 | [`geoqb-api/README.md`](../geoqb-api/README.md) | English | The REST API |
 | [`geoqb-mcp/README.md`](../geoqb-mcp/README.md) | English | MCP server: tool reference and setup |
-| [`geoqb-web/README.md`](../geoqb-web/README.md) | English | Dashboard: what works, what is a mock |
+| [`geoqb-web/README.md`](../geoqb-web/README.md) | English | Dashboard: what works, what is a design preview, map tiles |
+| [`UI_CONCEPT.md`](UI_CONCEPT.md) | **German** | Dashboard concept: the layer as a reusable definition, library, editor with preview, stack view, designed next screens, API changes |
 | [`workspace/README.md`](../workspace/README.md) | English | Sample pyGeoQB output: files, sources, licenses |
 | [`pyGeoQB/README.md`](../pyGeoQB/README.md) | English | The original 2022 library (not published) and the hackathon story |
 | [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | English | Setting up pyGeoQB with TigerGraph Cloud |
@@ -49,12 +50,15 @@ These documents are written in German for internal demos.
 | [`demo/README.md`](../demo/README.md) | **German** | Starting and stopping the demo, list of demos, Overpass problems |
 | [`demo/analysis/README.md`](../demo/analysis/README.md) | **German** | Location models demo for Erfurt; questions for the agent; what the demo does not show |
 | [`demo/analysis/sample-report.md`](../demo/analysis/sample-report.md) | **German** | Recorded report of the Erfurt demo |
+| [`demo/mcp/README.md`](../demo/mcp/README.md) | **German** | Scripted MCP demos: an agent builds and queries its stack (learning places in Erfurt and nine more target groups), live prompts, troubleshooting |
+| [`demo/mcp/sample-run.md`](../demo/mcp/sample-run.md), [`demo/mcp/runs/`](../demo/mcp/runs/) | **German** | Recorded runs of the MCP demos |
 | [`geoqb-mcp/agents/lernort-analyst.md`](../geoqb-mcp/agents/lernort-analyst.md) | **German** | Role description for the learning-place analyst agent |
 | [`AGENT_OPERATIONS.md`](AGENT_OPERATIONS.md) | **German** | Concept for agent-based GeoQB operations: terms, architecture, guard rails, phases |
 
 ## Conventions
 
 - Repository documentation is in English; the documents above marked German stay German.
+  `UI_CONCEPT.md` is German as well; the dashboard itself is in English.
 - File names in `docs/` are upper case with underscores, for example `GETTING_STARTED.md`.
 - "Stack" names the idea, "workspace" the API object ([Concepts](CONCEPTS.md#stack-and-workspace)).
 - `docs/scripts/` holds tooling for the documentation, such as the generator of the endpoint
