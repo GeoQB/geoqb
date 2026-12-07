@@ -10,6 +10,12 @@ values are JSON, for example `CORS_ORIGINS='["http://localhost:3000"]'`. The sou
 is `geoqb-api/app/config.py`; [`geoqb-api/.env.example`](../geoqb-api/.env.example) is a
 starting point.
 
+An environment variable wins over the same name in `.env`. Environment variables that are not
+settings are ignored, but every name in `.env` must be a setting on this page, in upper case.
+Any other name stops the API at startup with `Extra inputs are not permitted`, for example
+`debug=true` in lower case, or `POSTGRES_PASSWORD` when the API is started in the repository
+root, where the `.env` for `docker-compose.prod.yml` belongs ([Root `.env.example`](#root-envexample)).
+
 The settings are read once when the application is imported. Restart the API after a change.
 
 ### Required
@@ -31,7 +37,7 @@ The API does not start without these.
 | `APP_VERSION` | `1.0.0` | Version in `/openapi.json`, `/health` and `/`. See [RELEASING](../RELEASING.md#where-versions-live). |
 | `ENVIRONMENT` | `development` | Reported by `/health`; changes nothing else |
 | `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement. `/openapi.json` is served either way; `GET /` says which. |
-| `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints |
+| `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints except `/health`, `/` and `/openapi.json`. The dashboard, the MCP server and the demo scripts use `/api/v1` literally, so leave it unchanged. |
 | `ALGORITHM` | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a login token |
 | `CORS_ORIGINS` | `["http://localhost:3000"]` | Browser origins allowed to call the API. Add the dashboard's origin when it runs elsewhere. |
@@ -52,7 +58,7 @@ The API does not start without these.
 | `OVERPASS_ATTEMPTS` | `3` | Rounds over the whole server list before a layer fails |
 | `OVERPASS_RETRY_WAIT_SECONDS` | `10` | Pause between rounds |
 | `OVERPASS_CACHE_TTL_HOURS` | `24` | How long an answer is reused for the same tags and area |
-| `MAX_RADIUS_KM` | `25` | Largest workspace radius |
+| `MAX_RADIUS_KM` | `25` | Largest workspace radius. Together with `AREA_BUFFER_KM` it also limits a layer's `bbox`, the spread of uploaded points and the area of a preview to 2 × (`MAX_RADIUS_KM` + `AREA_BUFFER_KM`) + 1 % per side, 54.5 km by default ([Methods](METHODS.md#area-and-margin)) |
 | `AREA_BUFFER_KM` | `2` | Margin loaded beyond a workspace area ([Methods](METHODS.md#area-and-margin)) |
 
 Default `OVERPASS_URLS`:
@@ -133,11 +139,14 @@ root.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1` |
+| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1`. Read by `demo/start.sh` and the scripts in `demo/mcp/`, not by `demo/analysis/run_demo.py` (see below). |
+| `GEOQB_API_URL` | `http://127.0.0.1:$GEOQB_DEMO_PORT` | API that the scripts in `demo/mcp/` use. It wins over `GEOQB_DEMO_PORT`. |
+| `GEOQB_API_KEY` | the key in `demo/.data/api-key` | API key that the scripts in `demo/mcp/` use |
 
 `demo/start.sh` sets `SECRET_KEY`, `DATABASE_URL` (SQLite in `demo/.data/`), the unused
-required settings and generous free-plan quotas. Other API settings pass through from the
-calling shell when the script starts the API, for example:
+required settings and generous free-plan quotas. It starts the API in `geoqb-api/`, so a
+`geoqb-api/.env` applies to the demo as well, except for the values the script sets. Other API
+settings pass through from the calling shell when the script starts the API, for example:
 
 ```bash
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
@@ -150,6 +159,17 @@ DEBUG=true demo/start.sh
 The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement to
 `demo/.data/api.log`). If the API is already running, stop it first with `demo/start.sh stop`;
 settings only apply when the API starts.
+
+`GEOQB_API_URL` and `GEOQB_API_KEY` have the same names as the MCP server's settings. If they
+are still exported for another API, the scripts in `demo/mcp/` build their stacks there; unset
+them to use the local demo.
+
+`demo/analysis/run_demo.py` takes the API's URL from its first argument and otherwise calls
+`http://127.0.0.1:8000`. With another port:
+
+```bash
+geoqb-api/.venv/bin/python demo/analysis/run_demo.py "http://127.0.0.1:$GEOQB_DEMO_PORT" > demo/analysis/report.md
+```
 
 ## Root `.env.example`
 
