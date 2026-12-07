@@ -13,7 +13,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/demo/.data"
 PORT="${GEOQB_DEMO_PORT:-8000}"
 API_URL="http://127.0.0.1:$PORT"
+# The database, the log and the key in here are for you alone
 mkdir -p "$DATA"
+chmod 700 "$DATA"
 
 # The process of the API this script started, if it is still running
 api_pid() {
