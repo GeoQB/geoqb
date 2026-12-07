@@ -41,18 +41,30 @@ You need a running GeoQB API and an API key. The server reads two environment va
 | `GEOQB_API_URL` | `http://localhost:8000` | Base URL of the API, without `/api/v1` |
 | `GEOQB_API_KEY` | none | API key (`gqb_…`) |
 
-Install the server in its own virtual environment. It needs newer versions of some packages
-than the API does, so do not share the API's environment.
+Install the server in its own virtual environment in `geoqb-mcp/`. It needs newer versions of
+some packages than the API does, so do not share the API's environment. From the repository
+root:
 
 ```bash
-python3 -m venv .venv
+cd geoqb-mcp
+```
+
+```bash
+python3.12 -m venv .venv   # or any Python 3.10 or later
 ```
 
 ```bash
 .venv/bin/pip install -e .
 ```
 
-Create an API key. Log in to get a token:
+Create an API key. If you have no account on the API yet, sign up first; the password needs at
+least 8 characters:
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/signup -H 'Content-Type: application/json' -d '{"email": "you@example.com", "password": "your-password", "full_name": "Your Name"}'
+```
+
+Log in to get a token:
 
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email": "you@example.com", "password": "your-password"}'
@@ -63,6 +75,9 @@ Then create the key with that token. The key is shown only once:
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/api-keys -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' -d '{"name": "my-agent"}'
 ```
+
+A new account is on the free plan, which with the API's defaults is too small for an agent; see
+[Limits](#limits).
 
 ## Connect an agent
 
@@ -104,13 +119,23 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
 ## Limits
 
 - An area may have a radius of at most 25 km.
-- Layers and queries count against the quota of the user who owns the API key.
+- Layers and queries count against the quota of the user who owns the API key. A new account
+  is on the free plan, which with the API's defaults allows 5 layers in total and 100 queries
+  a month (`FREE_PLAN_LAYER_LIMIT`, `FREE_PLAN_QUERY_LIMIT`; see
+  [Configuration](../docs/CONFIGURATION.md#quotas)). The recorded learning-place run in
+  [`demo/mcp/sample-run.md`](../demo/mcp/sample-run.md) builds 8 layers and makes 10 queries.
+  Raise both limits for the API before you connect an agent, as `demo/start.sh` does (500 and
+  100 000). Failed layers and stacks left in place keep their layer slots.
 - Data comes from public Overpass servers, which are overloaded at times. A layer that fails
-  to build reports why; adding it again usually works.
+  to build reports why. Remove it and add it again, which usually works; adding it again
+  without removing it leaves the failed layer in the stack.
 - OpenStreetMap is incomplete in places. A missing feature is not proof that nothing is there.
+- Every object is one point: ways and areas count at the center of their bounding box, so a
+  long road or a large park is near only around its middle.
 - Distances are straight lines; weights, reaches and Huff exponents are assumptions.
-- There is no tool to delete a profile, rebuild a layer in place or manage API keys; use the
-  API for those.
+- There is no tool to change a stack or a layer, rebuild a layer in place (`reingest`), delete
+  a profile, use the layer library or the preview (`/layer-assets`, `/layer-preview`), or
+  manage API keys; use the API for those.
 
 OpenStreetMap data is © OpenStreetMap contributors and available under the
 [Open Database License](https://www.openstreetmap.org/copyright).
