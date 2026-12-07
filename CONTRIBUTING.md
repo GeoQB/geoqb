@@ -58,9 +58,10 @@ changes, such as adding a catalog entry or an endpoint.
       databases such as `geoqb-api/geoqb.db` or dumps in `backups/`, API keys, screenshots
       that show any of these, `node_modules/` or virtual environments
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) as in the
-existing history: `feat: …`, `fix: …`, `docs: …`, `chore: …`, `style: …`, optionally with a
-scope such as `feat(demo): …`.
+Start the subject of a commit message with the part of the repository it changes, as the
+recent history does: `api: …`, `web: …`, `mcp: …`, `demo: …`, `docs: …`, `ci: …` or
+`pyGeoQB: …`, optionally with a scope such as `docs(methods): …`. Older commits use
+[Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`).
 
 ## Documentation
 
