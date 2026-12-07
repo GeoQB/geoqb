@@ -56,7 +56,9 @@ park or an industrial area counts at the center of its bounding box, so it is
 near only around its middle. Distances are straight lines, and weights, reaches
 and the Huff exponents are assumptions; say which you used. Mention the source,
 the license and the fetch time (fetched_at) from the provenance block when you
-report results.
+report results. A layer with needs_rebuild true there was changed after its data
+was fetched: its name and tags show the new definition, but the answer used the
+old data.
 """
 
 # One log line per API call would drown the agent host's log
@@ -116,6 +118,8 @@ def _layer_summary(layer: dict) -> dict:
         "status": layer["status"],
         "feature_count": layer["feature_count"],
         "error_message": layer["error_message"],
+        # The definition changed after the data was fetched; see geoqb_get_stack
+        "needs_rebuild": bool((layer.get("metadata") or {}).get("needs_rebuild")),
     }
 
 
@@ -145,6 +149,8 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
 
     Args:
         query: Free text in English or German, e.g. "library" or "bibliothek".
+            Each word counts as a whole word, also in the plural, or else as
+            part of a compound such as "Stadtbibliothek".
         topic: Restrict to one topic. Call without arguments to see all topics.
 
     Returns entries with id, label, tags and suggested polarity, reach_m,
@@ -185,8 +191,10 @@ def geoqb_create_stack(
         center_lat: Latitude of the area's center.
         center_lon: Longitude of the area's center.
         radius_km: Radius of the area. At most 25 km; a city fits in 5 to 15 km.
-        resolution: H3 resolution. 9 (cells about 350 m across) suits cities,
-            8 (about 900 m) suits regions.
+        resolution: H3 resolution, 7 to 10. 9 (cells about 350 m across) suits
+            cities, 8 (about 920 m) regions, 10 (about 130 m) neighborhoods.
+            geoqb_supply_demand and geoqb_market_shares place demand at cell
+            centers, up to about 530 m away at 8, so use 9 or finer for them.
         description: What the stack is for.
     """
     workspace = _call(
@@ -272,6 +280,10 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
     true when no layer is pending or processing any more. That includes
     failed layers, so check each layer's status and error_message. ready is
     false when the time ran out first; call again to wait longer.
+
+    needs_rebuild is true for a layer whose tags or area were changed (in the
+    dashboard or the API) after its data was fetched. Until it is built again,
+    answers use the old data.
     """
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
@@ -357,13 +369,16 @@ def geoqb_top_cells(
     Args:
         stack_id: The stack to search.
         limit: Number of cells to return, at most 50.
-        order: "best" or "worst".
+        order: "best" or "worst". Both rank only the cells described above, so
+            "worst" lists weak cells next to places, never spots far from every
+            place; check such gaps with geoqb_score_locations.
         reach_m: Reach for layers that have none of their own, at most 10000.
             About 800 m is a ten-minute walk.
         profile: Name of a profile (see geoqb_set_profile) whose weights to use
             instead of the layers' own.
         layer_id: Rank by this layer only, with its own or the profile's
-            weight. A layer with weight 0 then scores 0 everywhere.
+            weight; the cells then come from this layer's places alone. A
+            layer with weight 0 then scores 0 everywhere.
     """
     params: Dict[str, Any] = {"limit": limit, "order": order, "reach_m": reach_m}
     if profile:
@@ -451,6 +466,11 @@ def geoqb_upload_layer(
     Use it for what OpenStreetMap does not know, above all demand: residents
     per block, pupils, customers. The layer is ready at once.
 
+    The points travel inside this call, which suits up to a few hundred of
+    them. For larger data, such as a census grid, ask the user to upload it
+    with POST /api/v1/workspaces/{stack_id}/layers/upload and to give you the
+    layer id.
+
     Like every layer, it counts in geoqb_top_cells and geoqb_score_locations
     with its polarity and weight, unless a profile leaves it out. Give a demand
     layer weight 0: geoqb_supply_demand and geoqb_market_shares do not use
@@ -517,10 +537,15 @@ def geoqb_supply_demand(
             everything inside the catchment equally.
         limit: Number of cells and facilities to return per list, 1 to 50.
 
-    Returns a summary (overall capacity per person, share of demand with no
-    facility in reach), the most underserved and best served cells, and the
-    facilities under most pressure. accessibility is capacity per unit of
-    demand: multiply by 1000 for "per 1000 people".
+    Returns a summary (share of demand with no facility in reach, mean
+    accessibility, and an overall capacity per person that also counts the
+    facilities in the margin around the area, so it overstates the supply of
+    small stacks), the most underserved and the best served cells (up to
+    limit each, not every cell) and the facilities under most pressure.
+    accessibility is capacity per unit of demand: multiply by 1000 for "per
+    1000 people". A facility's demand_in_catchment is weighted by distance
+    (decay), so with "gaussian" it is less than the number of people within
+    catchment_m.
     """
     return _call(
         "POST",
@@ -570,6 +595,12 @@ def geoqb_market_shares(
             higher values make people stick to the nearest place.
         max_distance_m: Places farther away are not considered, at most 10000.
         limit: Number of places to return, 1 to 50.
+
+    With a candidate the model runs twice. summary and stores describe the
+    market today, without the candidate. candidate (its expected demand,
+    share and rank) and locations describe the market with it. A store's
+    demand with the candidate is demand_before minus demand_lost in
+    candidate.takes_most_from.
 
     alpha and beta are assumptions unless calibrated on observed behavior, so
     present shares as estimates and say which values were used.
@@ -637,9 +668,11 @@ def geoqb_compare_profiles(
 ) -> dict:
     """Show where two profiles disagree about an area.
 
-    Scores every cell with both profiles. Returns how similar the two maps are
-    (correlation, mean difference) and the cells that each profile rates much
-    higher than the other.
+    Scores the same cells as geoqb_top_cells (cells that hold a place of any
+    layer, plus the ring around them, inside the stack's area) with both
+    profiles. Returns how similar the two sets of scores are (correlation and
+    mean difference over these cells) and the cells that each profile rates
+    much higher than the other.
 
     The differences are raw score differences. A profile with repelling
     weights cannot reach a score of 1 (see geoqb_top_cells), so its scores run

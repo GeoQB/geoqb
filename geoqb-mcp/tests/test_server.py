@@ -135,3 +135,16 @@ def test_get_stack_is_not_ready_while_a_layer_is_building(fake_api):
     stack = server.geoqb_get_stack(STACK_ID, wait_seconds=0)
 
     assert stack["ready"] is False
+
+
+def test_get_stack_shows_layers_that_wait_for_a_rebuild(fake_api):
+    fake_api.layers = [
+        api_layer("a", metadata={"needs_rebuild": True}),
+        api_layer("b", metadata={"source": "OpenStreetMap"}),
+        api_layer("c"),
+    ]
+
+    stack = server.geoqb_get_stack(STACK_ID)
+
+    marks = {layer["layer_id"]: layer["needs_rebuild"] for layer in stack["layers"]}
+    assert marks == {"a": True, "b": False, "c": False}
