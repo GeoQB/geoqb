@@ -63,7 +63,8 @@ HOUSING_LIMIT = (
     "Die Nachfrage ist eine Näherung: als Wohngebäude getaggte Gebäude in "
     "OpenStreetMap, gewichtet mit der Geschosszahl, wo sie eingetragen ist "
     "(sonst 1). Das sind keine Einwohner, Haushalte oder Kunden. Für eine "
-    "belastbare Aussage lädt man eigene Zahlen mit `geoqb_upload_layer` hoch."
+    "belastbare Aussage lädt man eigene Zahlen hoch: wenige hundert Punkte über "
+    "`geoqb_upload_layer`, größere Daten wie ein Zensus-Gitter über die API."
 )
 # The API loads layers at least 2 km beyond the area, but supply-demand and market
 # shares count demand only inside it (see docs/METHODS.md, "Edge of the data").

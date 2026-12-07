@@ -13,9 +13,19 @@ Menschen und Einrichtungen in Kontakt kommen kann.
 | `runs/` | Aufzeichnungen echter Läufe dieser neun Drehbücher |
 | `geoqb_demo.py` | Gemeinsame Hilfsfunktionen der neun Drehbücher |
 
-Die Aufzeichnungen stammen von einer etwas älteren Fassung der Drehbücher. Einige erklärende
-Sätze lauten dort noch anders, zum Beispiel „bis 2 km über das Gebiet hinaus“ und „einen Rand
-von 2 km“, wo die Drehbücher heute „mindestens 2 km (in den Ecken mehr)“ sagen.
+Die Aufzeichnungen stammen von einer etwas älteren Fassung der Drehbücher; die in `runs/`
+liefen gegen eine API auf Port 8071 statt 8000. Einige erklärende Sätze lauten dort noch
+anders:
+
+- „bis 2 km über das Gebiet hinaus“ und „einen Rand von 2 km“, wo die Drehbücher heute
+  „mindestens 2 km (in den Ecken mehr)“ sagen;
+- in `sample-run.md` „Ich lasse alle Zellen bewerten“ und ein Rand, der „für korrekte Werte am
+  Rand“ mitgeladen wird; das Drehbuch lässt heute die Zellen um die Einrichtungen bewerten und
+  sagt, dass Orte am Rand so auch Einrichtungen knapp außerhalb sehen;
+- in Demo 02 sollen alle drei Schichten „gleich zählen“, obwohl die Apotheken das halbe
+  Gewicht bekommen; das Drehbuch sagt heute „nach denselben Regeln“;
+- in 07 bis 09 lädt man eigene Zahlen „mit `geoqb_upload_layer`“ hoch; das Drehbuch nennt
+  heute dafür wenige hundert Punkte und für größere Daten wie ein Zensus-Gitter die API.
 
 ## 1. Starten
 
