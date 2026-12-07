@@ -5,6 +5,7 @@ Agents use it to pick layers without knowing the OSM tagging scheme. Each entry
 is a ready-made layer definition; "polarity", "reach_m" and "max_count" are
 suggestions for scoring.
 """
+
 from typing import List, Optional
 
 CATALOG = [

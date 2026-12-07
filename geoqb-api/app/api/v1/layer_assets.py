@@ -5,6 +5,7 @@ A layer of a workspace is built data for one area. An asset is the definition
 behind it, kept on its own so that it can be named, described, previewed and
 used in several workspaces.
 """
+
 import uuid
 from typing import List, Optional
 

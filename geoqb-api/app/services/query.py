@@ -1,4 +1,5 @@
 """Queries over the layers of a workspace ("stack")."""
+
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple

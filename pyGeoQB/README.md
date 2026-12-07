@@ -180,10 +180,10 @@ run again for this revision. Known problems:
 
 - `script/bootstrap.sh` installs `curl` with Homebrew. On Linux, remove that line and install
   `curl` with your package manager.
-- `requirements.txt` pins no versions. Two entries break a fresh install today: the `sklearn`
-  package on PyPI refuses to install (use `scikit-learn`), and `h3` now installs version 4,
-  whose API differs from the version 3 functions pyGeoQB calls (`h3.geo_to_h3`,
-  `h3.k_ring`, …). Pin `h3<4`.
+- `requirements.txt` pins only `tornado`, to 6.6.1, which needs Python 3.11 or later. Two
+  entries break a fresh install today: the `sklearn` package on PyPI refuses to install (use
+  `scikit-learn`), and `h3` now installs version 4, whose API differs from the version 3
+  functions pyGeoQB calls (`h3.geo_to_h3`, `h3.k_ring`, …). Pin `h3<4`.
 - The full setup also expects accounts for TigerGraph Cloud and optionally Tebi S3, a SOLID pod
   and Confluent Cloud; see [docs/QUICKSTART.md](docs/QUICKSTART.md).
 - The public endpoints configured in 2022 (`overpass.kumi.systems`, `sophox.org`) may no longer

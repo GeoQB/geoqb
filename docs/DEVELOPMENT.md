@@ -21,7 +21,7 @@ geoqb-api/            REST API (FastAPI): the core of GeoQB
 geoqb-mcp/            MCP server for agents
   geoqb_mcp/server.py all 17 tools
   agents/             role descriptions for agents (German)
-geoqb-web/            dashboard (Next.js 14); src/components/layers/ holds the layer editor
+geoqb-web/            dashboard (Next.js 16); src/components/layers/ holds the layer editor
 demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/
 docs/                 documentation; docs/scripts/ holds documentation tooling
 pyGeoQB/              original 2022 library and CLI (not published, not used by the API)
@@ -35,7 +35,7 @@ docker-compose*.yml, nginx.conf, Makefile, start.sh, start.bat, k8s/, terraform/
 
 ### Set up
 
-Python 3.9 to 3.12. The pinned requirements do not build on 3.13.
+Python 3.10 to 3.12. The pinned requirements do not build on 3.13.
 
 ```bash
 cd geoqb-api
@@ -59,19 +59,21 @@ cd geoqb-api
 ```
 
 ```
-89 passed, 1382 warnings in 41.24s
+89 passed, 1383 warnings in 39.00s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
 replaced with fixed features. `pytest.ini` adds coverage reports (`htmlcov/`, `coverage.xml`,
 both ignored by git). The warnings are deprecation warnings from the pinned libraries
-(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`) and a passlib warning
-about the bcrypt version.
+(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`, Starlette importing
+python-multipart under its old name `multipart`) and a passlib warning about the bcrypt
+version.
 
 ### Lint and format
 
 CI checks the API with `black` and `ruff`. Use the versions pinned in `requirements.txt`
-(black 23.12, ruff 0.1.7); newer releases disagree with the current code:
+(black 26.10, ruff 0.1.7). Newer ruff releases report errors on the current code, and newer
+black releases may format it differently:
 
 ```bash
 cd geoqb-api
@@ -182,7 +184,7 @@ and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
 
 ## Dashboard
 
-Node.js 18 or later.
+Node.js 22.13 or later; CI and the images use Node.js 22.
 
 ```bash
 cd geoqb-web

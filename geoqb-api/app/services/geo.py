@@ -1,4 +1,5 @@
 """Small geospatial helpers shared by ingestion and queries."""
+
 import math
 from typing import List, Tuple
 

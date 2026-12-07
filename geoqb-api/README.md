@@ -17,7 +17,7 @@ SQLite and creates a demo account:
 demo/start.sh
 ```
 
-To run it by hand you need Python 3.9 to 3.12 (the pinned requirements do not build on 3.13):
+To run it by hand you need Python 3.10 to 3.12 (the pinned requirements do not build on 3.13):
 
 ```bash
 cd geoqb-api

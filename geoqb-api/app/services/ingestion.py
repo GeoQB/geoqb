@@ -1,4 +1,5 @@
 """Layer ingestion: OpenStreetMap objects onto the H3 grid."""
+
 import re
 from datetime import datetime
 from typing import Optional

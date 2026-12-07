@@ -1,7 +1,7 @@
 # Multi-stage build for production-ready GeoQB API
 
 # Stage 1: Builder
-FROM python:3.9-slim AS builder
+FROM python:3.12-slim AS builder
 
 WORKDIR /build
 
@@ -17,7 +17,7 @@ COPY requirements.txt .
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
 
 # Stage 2: Runtime
-FROM python:3.9-slim
+FROM python:3.12-slim
 
 # Create non-root user
 RUN groupadd -r geoqb -g 1000 && \

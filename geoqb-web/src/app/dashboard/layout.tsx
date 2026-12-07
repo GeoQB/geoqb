@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import {
   Globe,
@@ -18,6 +19,11 @@ import {
 import { useAuthStore } from '@/lib/store'
 import { authApi } from '@/lib/api'
 
+// The user whose data the query cache holds. The cache lives as long as the browser tab
+// (see providers.tsx), so after a logout or a login as someone else it still holds the
+// previous user's stacks and layers.
+let cacheOwnerId: string | null = null
+
 export default function DashboardLayout({
   children,
 }: {
@@ -25,6 +31,7 @@ export default function DashboardLayout({
 }) {
   const router = useRouter()
   const pathname = usePathname()
+  const queryClient = useQueryClient()
   const { user, setUser, logout } = useAuthStore()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -34,20 +41,27 @@ export default function DashboardLayout({
     const checkAuth = async () => {
       try {
         const currentUser = await authApi.getCurrentUser()
+        if (cacheOwnerId !== currentUser.id) {
+          // Another user's data must not show; the pages are not rendered yet.
+          queryClient.clear()
+          cacheOwnerId = currentUser.id
+        }
         setUser(currentUser)
-      } catch (error) {
-        router.push('/auth/login')
-      } finally {
         setLoading(false)
+      } catch {
+        // Keep the spinner: rendering the page would send requests that fail.
+        router.push('/auth/login')
       }
     }
 
     checkAuth()
-  }, [router, setUser])
+  }, [router, setUser, queryClient])
 
   const handleLogout = () => {
     authApi.logout()
     logout()
+    queryClient.clear()
+    cacheOwnerId = null
     router.push('/auth/login')
   }
 

@@ -1,6 +1,6 @@
 # GeoQB dashboard
 
-A web dashboard for the [GeoQB API](../geoqb-api/), built with Next.js 14, React 18,
+A web dashboard for the [GeoQB API](../geoqb-api/), built with Next.js 16, React 19,
 TanStack Query, Zustand, Tailwind CSS and Leaflet.
 
 Status: **preview.** You can create stacks on a map, build layers from a layer library with an
@@ -33,7 +33,7 @@ default reach of 1000 m into it. The layer then no longer follows the reach give
 
 ## Run it
 
-You need Node.js 18 or later and a running API, for example from `demo/start.sh` in the
+You need Node.js 22.13 or later and a running API, for example from `demo/start.sh` in the
 repository root.
 
 ```bash

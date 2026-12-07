@@ -1,4 +1,5 @@
 """Tests for workspace endpoints."""
+
 from fastapi import status
 
 

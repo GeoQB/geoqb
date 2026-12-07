@@ -175,9 +175,7 @@ function Editor() {
   const isUpload = layerMode && layer?.layer_type === 'upload'
 
   // Preselect the only stack there is
-  useEffect(() => {
-    if (!stackId && stacks && stacks.length === 1) setStackId(stacks[0].id)
-  }, [stackId, stacks])
+  if (!stackId && stacks && stacks.length === 1) setStackId(stacks[0].id)
 
   const startFromEntry = (entry: CatalogEntry) => {
     setForm((current) =>
@@ -193,6 +191,7 @@ function Editor() {
   }
 
   // Fill the form once per thing being edited
+  /* eslint-disable react-hooks/set-state-in-effect -- runs once per loaded layer, asset or catalog entry */
   useEffect(() => {
     if (layerMode && layer && initialisedFor.current !== `layer:${layer.id}`) {
       initialisedFor.current = `layer:${layer.id}`
@@ -223,6 +222,7 @@ function Editor() {
       setReady(true)
     }
   }, [layerMode, layer, asset, assetId, catalogId, catalog])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const definition = useMemo(() => definitionOf(form), [form])
   const rowProblems = useMemo(() => (isUpload ? {} : tagProblems(form.rows)), [form.rows, isUpload])
@@ -238,10 +238,12 @@ function Editor() {
   const dirty = saved === null || snapshot(form) !== saved
 
   // A message about the form is out of date as soon as the form changes
-  useEffect(() => {
+  const [messagesFor, setMessagesFor] = useState(form)
+  if (messagesFor !== form) {
+    setMessagesFor(form)
     setActionError(null)
     setMessage(null)
-  }, [form])
+  }
 
   useEffect(() => {
     if (!dirty || saved === null) return

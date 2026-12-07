@@ -9,6 +9,7 @@ Both need a demand layer: features whose value is a number of people (or any
 other measure of demand). Demand is aggregated to H3 cells and treated as
 sitting at the cell centers. Distances are straight lines.
 """
+
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
@@ -321,9 +322,9 @@ def huff(
                     **_site(features[fid]),
                     "demand_before": round(baseline[fid], 1),
                     "demand_lost": round(loss, 1),
-                    "share_lost": round(loss / baseline[fid], 4)
-                    if baseline[fid]
-                    else None,
+                    "share_lost": (
+                        round(loss / baseline[fid], 4) if baseline[fid] else None
+                    ),
                 }
                 for fid, loss in losses[:5]
                 if loss > 0

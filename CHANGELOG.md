@@ -53,6 +53,9 @@ Changes since the last state of `main` (merge of pull request #6).
 - **Docker demo.** `demo/docker-compose.yml` builds and starts the API with the demo scripts
   and the MCP server (`demo/docker/Dockerfile`) and the dashboard; `docker exec geoqb-demo
   geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
+- **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
+  real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
+  the profile Lernreise on H3 resolution 9.
 
 ### Changed
 
@@ -86,12 +89,24 @@ Changes since the last state of `main` (merge of pull request #6).
   `geoqb-web/.env.local.example`) now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
 - API code formatted with black and checked with ruff.
-- pyGeoQB: `tornado` raised from 5.0 to 6.3.3 in `pyGeoQB/requirements.txt` (security update
-  proposed by Dependabot in 2023).
+- pyGeoQB: `tornado` raised from 5.0 to 6.6.1 in `pyGeoQB/requirements.txt` (security updates
+  proposed by Dependabot); 6.6.1 needs Python 3.11 or later.
 - `hiredis` raised from 2.2.3 to 2.3.2: 2.2.3 has no prebuilt wheel for Python 3.12 and
   needed a compiler.
-- `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
+- `python-multipart` raised from 0.0.6 to 0.0.31 and `python-dotenv` from 1.0.0 to 1.2.2
+  (proposed by Dependabot). Both need Python 3.10 or later, so the API now needs Python 3.10
+  to 3.12, and `geoqb-api/Dockerfile` and `geoqb-api/Dockerfile.dev` use Python 3.12
+  instead of 3.9.
+- `black` raised from 23.12.0 to 26.10.1 (proposed by Dependabot), and the API code
+  reformatted with it; only blank lines and one pair of parentheses change.
+- `geoqb-web/Dockerfile`: Node.js 22, two stages, build arguments for the API URL and the map
   tiles.
+- Dashboard: Next.js 16.5.1 and React 19 instead of Next.js 14.0.4 and React 18, with
+  framer-motion 11 and lucide-react 0.397, the first versions that support React 19.
+  `npm run lint` runs `eslint .` with ESLint 10 and the flat config `eslint.config.mjs`, using
+  the same Next.js rules; Next.js 16 removed `next lint`. This takes up the Dependabot pull
+  requests #13 to #16 (Next.js, PostCSS, ESLint, glob, fast-xml-parser); `npm audit` reports
+  no advisories for the dashboard.
 
 ### Fixed
 
@@ -109,7 +124,7 @@ Changes since the last state of `main` (merge of pull request #6).
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
-- CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 20; GitHub's current
+- CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 22; GitHub's current
   runners no longer offer Python 3.9.
 - CI: `ci.yml`, which tested and released the unpublished pyGeoQB with Poetry and could no
   longer run, is replaced by `docs.yml`. It checks the links and anchors in all Markdown files
@@ -125,6 +140,9 @@ Changes since the last state of `main` (merge of pull request #6).
   e-mail, Redis caching, learner journeys): `docs/MODULES.md`, `docs/DEPLOYMENT_GUIDE.md`,
   `docs/QUICKSTART.md`, `docs/LOCAL_DEVELOPMENT.md`, `docs/TEST_LOCALLY.md`,
   `docs/SAAS_README.md`, `docs/SAAS_IMPLEMENTATION_GUIDE.md` and `docs/manuals/`.
+- Dashboard packages that were never imported: `deck.gl`, `@deck.gl/geo-layers`,
+  `@deck.gl/layers`, `mapbox-gl`, `react-map-gl`, `recharts` and `date-fns`, and the CSS
+  rules for Mapbox GL. The maps use Leaflet.
 
 ### Notes for upgrading
 
@@ -132,5 +150,9 @@ Changes since the last state of `main` (merge of pull request #6).
   (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
   new tables, which are created at startup, so databases from after those changes keep
   working.
+- The dashboard needs Node.js 22.13 or later (ESLint 10 needs 22.13 on Node.js 22; Node.js 20
+  is past its end of life). CI, `geoqb-web/Dockerfile` and `geoqb-web/Dockerfile.dev`, used
+  by the `frontend` service of `docker-compose.yml`, now use Node.js 22 instead of 20 and 18.
+  Run `npm ci` in `geoqb-web/` again after pulling.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD

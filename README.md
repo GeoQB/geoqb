@@ -1,3 +1,5 @@
+![GeoQB: OpenStreetMap layers for central Erfurt (community centers, libraries, public transport and cafés) on a shared H3 hexagon grid, stacked above the potential score they combine into for the profile Lernreise, with its three best cells marked](docs/images/hero.png)
+
 # GeoQB
 
 **Layer stacks for questions about places, built from OpenStreetMap, usable by people and AI
