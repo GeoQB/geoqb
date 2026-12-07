@@ -19,7 +19,7 @@ export default function DashboardPage() {
 
   const stats = [
     {
-      name: 'Workspaces',
+      name: 'Stacks',
       value: workspaces?.length || 0,
       icon: Layers,
       color: 'text-blue-400',
@@ -89,7 +89,7 @@ export default function DashboardPage() {
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold text-white mb-2">Create Workspace</h3>
+              <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
               <p className="text-blue-100">
                 Start a new project and organize your spatial layers
               </p>
@@ -117,7 +117,7 @@ export default function DashboardPage() {
       {/* Recent Workspaces */}
       <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-white">Your Workspaces</h2>
+          <h2 className="text-xl font-bold text-white">Your stacks</h2>
           <Link
             href="/dashboard/workspaces"
             className="text-blue-400 hover:text-blue-300 text-sm font-medium"
@@ -161,17 +161,17 @@ export default function DashboardPage() {
           <div className="text-center py-12">
             <Layers className="w-16 h-16 text-gray-600 mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-gray-400 mb-2">
-              No workspaces yet
+              No stacks yet
             </h3>
             <p className="text-gray-500 mb-6">
-              Create your first workspace to start building spatial knowledge graphs
+              Create your first stack: an area plus the layers that give a question its context
             </p>
             <Link
               href="/dashboard/workspaces"
               className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
             >
               <Plus className="w-4 h-4" />
-              Create Workspace
+              Create a stack
             </Link>
           </div>
         )}

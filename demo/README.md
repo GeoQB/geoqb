@@ -22,6 +22,16 @@ demo/start.sh stop
 
 Voraussetzung ist Python 3.9 bis 3.12.
 
+## Weboberfläche
+
+```bash
+cd geoqb-web && npm install && npm run dev
+```
+
+Danach unter `http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt.
+Stapel, Schichtbibliothek und Schicht-Editor sind in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md)
+beschrieben. Voraussetzung ist Node.js 18 oder neuer.
+
 ## Demos
 
 | Demo | Inhalt |

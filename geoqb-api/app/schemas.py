@@ -173,6 +173,7 @@ class LayerUpdate(BaseModel):
     weight: Optional[float] = Field(None, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
     max_count: Optional[int] = Field(None, ge=1, le=5)
+    value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
 
 
 class LayerResponse(BaseModel):
@@ -201,6 +202,107 @@ class LayerResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ============================================================================
+# Layer Asset Schemas
+# ============================================================================
+
+
+class LayerAssetCreate(BaseModel):
+    """A reusable layer definition: what to load and how it counts."""
+
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
+    topic: Optional[str] = Field(None, max_length=64)
+    tags: Dict[str, str] = Field(..., min_items=1)
+    polarity: str = Field(default="positive", pattern="^(positive|negative)$")
+    weight: float = Field(default=1.0, ge=0, le=100)
+    reach_m: Optional[float] = Field(None, gt=0, le=10000)
+    max_count: int = Field(default=3, ge=1, le=5)
+    value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+    catalog_id: Optional[str] = Field(None, max_length=64)
+
+
+class LayerAssetUpdate(BaseModel):
+    """Fields left out stay as they are; reach_m and value_tag may be set to null."""
+
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
+    topic: Optional[str] = Field(None, max_length=64)
+    tags: Optional[Dict[str, str]] = Field(None, min_items=1)
+    polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
+    weight: Optional[float] = Field(None, ge=0, le=100)
+    reach_m: Optional[float] = Field(None, gt=0, le=10000)
+    max_count: Optional[int] = Field(None, ge=1, le=5)
+    value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+
+
+class LayerAssetUseResponse(BaseModel):
+    """One layer built from an asset."""
+
+    workspace_id: str
+    workspace_name: str
+    layer_id: str
+    layer_name: str
+    status: str
+    feature_count: int
+    asset_version: int
+    # False when the asset's definition changed after this layer was made
+    is_current: bool
+
+
+class LayerAssetResponse(BaseModel):
+    """A layer definition from the library and where it is used."""
+
+    id: str
+    name: str
+    description: Optional[str]
+    topic: Optional[str]
+    tags: Dict[str, str]
+    polarity: str
+    weight: float
+    reach_m: Optional[float]
+    max_count: int
+    value_tag: Optional[str]
+    catalog_id: Optional[str]
+    version: int
+    source: str
+    license: str
+    created_at: datetime
+    updated_at: datetime
+    uses: List[LayerAssetUseResponse] = []
+
+
+class LayerAssetAddToWorkspace(BaseModel):
+    """Build a layer from an asset in a workspace."""
+
+    workspace_id: str
+    # Defaults to the asset's name
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+
+
+class LayerAssetFromLayer(BaseModel):
+    """Keep the definition of an existing layer as an asset."""
+
+    workspace_id: str
+    layer_id: str
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
+    topic: Optional[str] = Field(None, max_length=64)
+
+
+class LayerPreviewRequest(BaseModel):
+    """What would a layer with these tags contain?"""
+
+    tags: Dict[str, str] = Field(..., min_items=1)
+    value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+    # The area: a workspace with an area, or an explicit bounding box
+    workspace_id: Optional[str] = None
+    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
+    resolution: int = Field(default=9, ge=0, le=15)
+    sample_size: int = Field(default=20, ge=0, le=100)
+    max_points: int = Field(default=2000, ge=0, le=5000)
 
 
 # ============================================================================

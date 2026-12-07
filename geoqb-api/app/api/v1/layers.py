@@ -333,8 +333,11 @@ async def update_layer(
     """
     Update layer details.
 
-    Note: Changing tags, bbox, or resolution will NOT re-ingest data.
-    Delete and recreate the layer to re-ingest with new parameters.
+    Name, polarity, weight, reach_m and max_count take effect in the next query.
+
+    Changing tags, bbox, resolution or value_tag does NOT load new data: the
+    layer keeps its old features and "metadata.needs_rebuild" is set to true.
+    Call the reingest endpoint to build it again with the new definition.
     """
     # Check workspace ownership
     workspace = (
@@ -359,6 +362,27 @@ async def update_layer(
             status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
+    if layer_data.tags is not None:
+        if layer.layer_type == "upload":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Uploaded layers have no tags. Upload the data again.",
+            )
+        try:
+            validate_tags(layer_data.tags)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+            )
+        if not layer_data.tags:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="A layer needs at least one tag",
+            )
+
+    # What decides which data the layer holds, before the update
+    built_from = (layer.tags, layer.bbox, layer.resolution, layer.value_tag)
+
     # Update fields
     if layer_data.name is not None:
         layer.name = layer_data.name
@@ -372,10 +396,22 @@ async def update_layer(
         layer.polarity = layer_data.polarity
     if layer_data.weight is not None:
         layer.weight = layer_data.weight
-    if layer_data.reach_m is not None:
+    # reach_m and value_tag can be cleared by sending null
+    if "reach_m" in layer_data.model_fields_set:
         layer.reach_m = layer_data.reach_m
     if layer_data.max_count is not None:
         layer.max_count = layer_data.max_count
+    if "value_tag" in layer_data.model_fields_set:
+        layer.value_tag = layer_data.value_tag
+
+    # The stored features still follow the old definition. Say so until the
+    # layer is built again; a build replaces the metadata and clears the note.
+    if built_from != (layer.tags, layer.bbox, layer.resolution, layer.value_tag):
+        layer.extra_metadata = {
+            **(layer.extra_metadata or {}),
+            "needs_rebuild": True,
+            "definition_changed_at": datetime.utcnow().isoformat(),
+        }
 
     db.commit()
     db.refresh(layer)

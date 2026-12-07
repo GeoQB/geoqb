@@ -1,0 +1,237 @@
+# GeoQB: Oberfläche und Schicht-Editor
+
+Stand: Dezember 2026. Dieses Dokument beschreibt, wie man mit GeoQB arbeitet, welche Rolle
+die Schicht als eigenständiges Gut ("Asset") spielt und was davon gebaut ist. Die Oberfläche
+selbst ist englisch wie die übrige Web-App und die API; hier stehen die deutschen Begriffe
+aus [`AGENT_OPERATIONS.md`](AGENT_OPERATIONS.md) mit dem Namen in der Oberfläche in Klammern.
+
+**Gebaut** sind Schichtbibliothek, Schicht-Editor mit Vorschau, Stapel-Ansicht und
+Stapel-Anlage. **Nur entworfen** sind Profile, Analysen und Agenten-Aktivität
+(Abschnitt 5).
+
+## 1. Wer damit arbeitet
+
+| Rolle | Will | Braucht vor allem |
+|---|---|---|
+| **Analystin** baut Stapel | zu einer Frage die passenden Kontextschichten zusammenstellen und prüfen, ob sie taugen | Bibliothek, Editor, Vorschau, Statistik |
+| **Leser** nutzt Ergebnisse | wissen, wo es gut ist und warum, ohne OSM-Tags zu kennen | Analysen mit Karte, Aufschlüsselung, Herkunft der Daten |
+| **Aufsicht** über Agenten | sehen, was ein Agent gebaut und gefragt hat, und Brauchbares übernehmen | Aktivität, "Schicht in Bibliothek übernehmen" |
+
+Die erste Fassung ist für die Analystin gebaut. Sie ist die Engstelle: Ohne gute Schichten
+sind Scores und Analysen wertlos, und bisher konnte nur gute Schichten bauen, wer das
+OSM-Tagging kannte und wusste, was `reach_m` im Score bewirkt.
+
+## 2. Die Schicht als Asset
+
+**Position:** Eine Schicht besteht aus zwei Dingen, die bisher eins waren, und nur eines
+davon ist ein Asset.
+
+- Die **Definition** sagt, *was* geladen wird (OSM-Tags, Größen-Tag) und *wie es zählt*
+  (Richtung, Gewicht, Reichweite, Anzahl der nächsten Orte). Sie hat kein Gebiet. Sie ist das
+  Asset: benannt, beschrieben, einem Thema zugeordnet, versioniert, mit Quelle und Lizenz,
+  in beliebig vielen Stapeln verwendbar. Sie liegt in der Schichtbibliothek des Nutzers.
+- Die **gebaute Schicht** ist die Definition, angewendet auf das Gebiet eines Stapels: die
+  Daten in H3-Zellen mit Bau-Status, Statistik und Abrufdatum. Sie gehört dem Stapel.
+
+Das Gebiet gehört damit zum Stapel und nicht zur Schicht. Deshalb fragt der Editor kein
+Gebiet ab, und die Grenze von 25 km Radius prüft die Stapel-Anlage.
+
+```
+ Katalog (mitgeliefert, fest)          Bibliothek (pro Nutzer)            Stapel (Gebiet + Raster)
+ ┌─────────────────────┐  anpassen   ┌──────────────────────────┐  bauen  ┌───────────────────────┐
+ │ Libraries           │ ──────────▶ │ Definition  "Lernorte"   │ ──────▶ │ Schicht in "Erfurt"   │
+ │ Public transport    │             │ Tags, Zählweise          │         │ 46 Objekte, 38 Zellen │
+ │ …                   │             │ Name, Beschreibung, v3   │ ──────▶ │ Schicht in "Weimar"   │
+ └─────────────────────┘             └──────────────────────────┘         │ 19 Objekte            │
+                                          ▲   übernehmen                  └───────────────────────┘
+                                          └──────────────── Schicht, die ein Agent gebaut hat
+```
+
+Was daraus folgt und gebaut ist:
+
+- **Wiederverwenden.** Eine Definition wird in jedem Stapel mit einem Klick gebaut. Die
+  Bibliothek zeigt, in welchen Stapeln sie liegt.
+- **Version und Abweichung.** Jede Änderung an Tags oder Zählweise erhöht die Version.
+  Bereits gebaute Schichten ändern sich dadurch **nicht** von selbst; sie werden als
+  "out of date" markiert und einzeln nachgezogen. Unterscheiden sich die Tags, wird dabei
+  neu gebaut, sonst nicht. Stillschweigendes Ändern aller Stapel würde Ergebnisse ändern,
+  die jemand schon verwendet hat.
+- **Lokale Abweichung ist erlaubt.** Eine Schicht darf im Stapel anders eingestellt werden
+  als ihre Definition (etwa kürzere Reichweite in einer dichten Innenstadt). Die Oberfläche
+  zeigt dann "differs from library".
+- **Übernehmen.** Eine Schicht ohne Definition, zum Beispiel von einem Agenten über die API
+  gebaut, wird mit "keep" zur Definition in der Bibliothek.
+- **Der Katalog bleibt, was er ist:** eine mitgelieferte Liste von Vorlagen. "Adapt" kopiert
+  einen Eintrag in den Editor, "Build as is" legt die Kopie in der Bibliothek an und baut sie.
+
+Bewusst **nicht** in dieser Fassung:
+
+| Später | Warum nicht jetzt |
+|---|---|
+| Teilen im Team, öffentliche Bibliothek | braucht Organisationen und Rechte; die API kennt nur einzelne Nutzer |
+| Versionsverlauf mit Vergleich und Zurücksetzen | heute nur ein Zähler; ein Verlauf lohnt erst, wenn geteilt wird |
+| Statistik einer Definition über alle Stapel, Aktualitätsregeln ("monatlich neu bauen") | braucht Hintergrundjobs |
+| Hochgeladene Daten als Asset | sie haben keine Definition, die man woanders anwenden könnte |
+| Agenten lesen und schreiben die Bibliothek über MCP | der MCP-Server wird parallel überarbeitet; die Endpunkte dafür stehen bereit |
+
+## 3. Objekte und Wege
+
+```
+ Stapel (Stacks) ──────── Stapel-Ansicht ──┬── Schichten ──▶ Editor (Schicht im Stapel)
+   Gebiet, Raster                          ├── Profile          [Entwurf]
+                                           ├── Analysen         [Entwurf]
+                                           └── Aktivität        [Entwurf]
+ Schichtbibliothek (Layer library) ────────┬── Meine Schichten ──▶ Editor (Definition)
+                                           └── Katalog ──────────▶ Editor (neu, aus Vorlage)
+```
+
+Zwei Einstiege in der Seitenleiste: **Stacks** für die Frage "wo und wofür", **Layer library**
+für die Bausteine. "Add layer" im Stapel führt in die Bibliothek mit vorgewähltem Stapel; von
+dort wird direkt gebaut oder erst im Editor angepasst. In der API heißt der Stapel weiterhin
+`Workspace`.
+
+## 4. Was gebaut ist
+
+### 4.1 Schichtbibliothek (`/dashboard/layers`)
+
+![Schichtbibliothek](images/ui/library.png)
+
+Eine Suche über eigene Definitionen und Katalog (der Katalog versteht auch deutsche
+Stichwörter wie "bibliothek" oder "lärm"), Filter nach Thema, Auswahl des Stapels, in dem
+gebaut wird. Jede Karte zeigt Tags, Zählweise, Version und in welchen Stapeln die Definition
+liegt.
+
+### 4.2 Schicht-Editor (`/dashboard/layers/edit`)
+
+![Editor mit Vorschau](images/ui/editor-preview.png)
+
+Links die Definition in drei Schritten, rechts ausprobieren und speichern.
+
+1. **Was es ist:** Name, Beschreibung, Thema.
+2. **Was geladen wird:** OSM-Tags als Zeilen aus Schlüssel und Werten. Mehrere Werte und
+   mehrere Zeilen bedeuten "oder"; "und" kann die API nicht, und der Editor sagt das.
+   Gängige Schlüssel und Werte werden vorgeschlagen, ein Link führt zu allen Werten in
+   OpenStreetMap, und unter den Zeilen steht die Definition als Satz ("Loads every place
+   where amenity is library or public_bookcase"). "any value" warnt vor der Datenmenge.
+   Optional ein Größen-Tag (`value_tag`) mit dem Hinweis, dass nur die Angebot-Nachfrage-
+   und Huff-Analysen ihn nutzen.
+3. **Wie es zählt:** Jede Einstellung ist dort erklärt, wo sie gesetzt wird.
+
+![Zählweise mit Reichweiten-Kurve](images/ui/editor-scoring.png)
+
+Die Reichweite ist die Einstellung, die am leichtesten falsche Ergebnisse macht. Deshalb
+zeigt der Editor die tatsächliche Abklingkurve des Scores mit den Punkten "zählt halb" und
+"zählt nicht mehr", die Gehzeit und Richtwerte. Bei der Anzahl der nächsten Orte steht, wie
+viel Prozent des Schichtwerts der nächste, zweitnächste usw. beiträgt. Die Formeln dafür
+spiegeln `services/potential.py` und dienen nur der Erklärung; gerechnet wird in der API.
+
+**Prüfung beim Tippen.** Der Editor wendet dieselben Regeln an wie die API
+(`validate_tags`: nur Buchstaben, Ziffern, `_`, `:`, `-`) und die Grenzen für Reichweite,
+Gewicht und Anzahl. Für einen Wert wie "Gemeindezentrum für alle" bietet er die bereinigte
+Schreibweise an. Solange etwas falsch ist, sind Vorschau und Speichern gesperrt.
+
+![Prüfung beim Tippen](images/ui/editor-validation.png)
+
+**Vorschau.** Zählt, was die Tags im Gebiet des gewählten Stapels finden: Anzahl der Objekte,
+belegte H3-Zellen, Abdeckung, häufigste Tag-Werte, Beispiele mit Link zu OpenStreetMap und
+eine Karte mit Gebiet (Kreis), geladenem Ausschnitt (gestrichelt) und den Objekten als
+Punkte. Dazu eine Lesehilfe, die Vorschau und Zählweise verbindet: "An average spot has about
+0.6 of these within 1 km; the nearest 3 count", mit Warnung, wenn die Schicht so dicht ist,
+dass sie überall fast voll zählt, wenn ein Tag nichts findet oder wenn kaum ein Objekt den
+Größen-Tag trägt. Die Vorschau kostet kein Schicht-Kontingent und nutzt dieselbe
+Overpass-Anfrage und denselben Cache wie der Bau: Vorschau und anschließender Bau sind eine
+Anfrage. Ändert man danach die Tags, wird die alte Vorschau als veraltet markiert.
+
+**Speichern und bauen.** "Save to library" lädt nichts. "Save and build in …" baut die
+Schicht im Stapel; der Editor verfolgt den Bau und zeigt danach die Statistik aus
+`/query/stats` (Objekte, Zellen, Abdeckung, häufigste Werte) mit Quelle, Lizenz und
+Abrufdatum. Unter "Used in" stehen alle Schichten aus dieser Definition mit Status.
+
+### 4.3 Eine Schicht im Stapel bearbeiten
+
+![Änderung, die einen Neuaufbau braucht](images/ui/layer-rebuild.png)
+
+Bisher änderte ein `PATCH` mit neuen Tags nur die gespeicherte Definition; die Daten blieben
+die alten, ohne Hinweis. Die Entscheidung dazu:
+
+- Ändert man nur Name oder Zählweise, speichert der Editor sofort und sagt, dass nichts neu
+  geladen wird. Das wirkt ab dem nächsten Score.
+- Ändert man Tags oder Größen-Tag, kündigt der Editor **vor** dem Speichern den Neuaufbau an
+  (Dauer, kein zusätzliches Kontingent, Schicht fehlt so lange in Scores) und der Knopf heißt
+  "Save and rebuild". Speichern ohne Neuaufbau bietet er nicht an.
+- Entsteht der Zustand trotzdem (über die API, durch einen Agenten, nach einem Abbruch),
+  setzt die API `metadata.needs_rebuild`. Die Oberfläche zeigt dann "definition changed, data
+  is old" mit "Rebuild now".
+
+### 4.4 Stapel (`/dashboard/workspaces`)
+
+![Stapel-Ansicht mit Statistik](images/ui/stack.png)
+
+Die Stapel-Ansicht zeigt Gebiet und Raster, je Schicht Tags, Zählweise, Status, Objektzahl,
+die Verbindung zur Bibliothek und auf Wunsch die Statistik (sie zählt als eine Abfrage und
+wird deshalb nicht automatisch geladen). Laufende Aufbauten aktualisieren sich von selbst.
+
+![Stapel anlegen](images/ui/new-stack.png)
+
+Beim Anlegen wird das Gebiet auf der Karte gewählt. Radius über 25 km wird mit Begründung
+abgelehnt, bevor etwas gesendet wird. Gebiet und Raster sind danach fest, weil jede Schicht
+dafür gebaut ist.
+
+Karten: Leaflet mit OpenStreetMap-Kacheln, ohne Konto und ohne Token. Ein anderer
+Kachel-Server lässt sich mit `NEXT_PUBLIC_TILE_URL` setzen. Gebiet und Punkte zeichnet die
+Karte selbst; sie bleiben sichtbar, wenn der Kachel-Server nicht antwortet.
+
+## 5. Entwurf: was als Nächstes kommt
+
+Diese Bildschirme sind nicht gebaut. Die API dafür gibt es bereits, außer für die Aktivität.
+
+**Profile** (Reiter im Stapel). Eine Tabelle, Schichten in Zeilen, Profile in Spalten, in
+jeder Zelle ein Regler von −10 bis +10. Muss zeigen: was ein Profil ignoriert (Gewicht 0),
+und sofort die Wirkung, etwa die zehn besten Zellen je Profil auf einer Karte nebeneinander.
+
+```
+ Schicht                 familie   studierende   lernreise
+ Kindergärten             +9 ████       0           0
+ Bars und Kneipen         −7 ███       +7 ███       0
+ Bibliotheken             +5 ██        +8 ████     +8 ████
+ [Karte: beste Zellen]   [Karte]      [Karte]      [Karte]
+```
+
+**Analysen** (Reiter im Stapel). Drei Fragen statt drei Modellnamen: "Wo ist es gut für …?"
+(Potential mit Profil, Zellenkarte, Klick auf eine Zelle zeigt die Aufschlüsselung je
+Schicht), "Reicht das Angebot?" (2SFCA: Angebots- und Nachfrageschicht wählen, unterversorgte
+Zellen), "Wer gewinnt welchen Anteil, was brächte ein neuer Standort?" (Huff: Standort auf
+die Karte setzen). Jede Antwort trägt Methode, Datenstand und Lizenz und lässt sich als
+Bericht für den Leser speichern. Diese Seite ist der Einstieg für die Rolle "Leser".
+
+**Agenten-Aktivität** (Reiter im Stapel und global). Zeitleiste: welcher API-Key hat wann
+welchen Stapel angelegt, welche Schicht gebaut, welche Abfrage gestellt. Bei jeder vom Agenten
+gebauten Schicht "prüfen" (öffnet den Editor mit Statistik) und "in Bibliothek übernehmen".
+Braucht in der API, dass Nutzungsereignisse den API-Key festhalten; heute tun sie das nicht.
+
+**Weggelassen in der ersten Fassung**, neben dem oben Genannten: Hexagon-Darstellung auf den
+Karten (die Vorschau zeigt Punkte), Gebiete als Polygon oder Gemeindegrenze, eigene Daten
+hochladen in der Oberfläche (geht über die API), deutsche Sprachfassung der Oberfläche,
+Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen sind unverändert.
+
+## 6. Änderungen an der API
+
+Neu, in eigenen Dateien (`api/v1/layer_assets.py`, `services/layer_preview.py`):
+
+| Endpunkt | Zweck |
+|---|---|
+| `POST /layer-preview` | Vorschau für Tags in einem Stapel oder einer Bounding Box; baut und speichert nichts außer dem Overpass-Cache; Antwort bleibt klein (höchstens 5000 Kartenpunkte, 100 Beispiele) |
+| `GET/POST /layer-assets`, `GET/PATCH/DELETE /layer-assets/{id}` | Definitionen der Bibliothek, mit Liste der daraus gebauten Schichten |
+| `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen |
+| `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht) |
+| `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen; baut neu, wenn die Tags abweichen |
+
+Geändert an `PATCH /workspaces/{id}/layers/{layer_id}`: Tags werden jetzt geprüft wie beim
+Anlegen, `value_tag` ist änderbar, `reach_m` und `value_tag` lassen sich mit `null` leeren,
+und eine Änderung an Tags, Gebiet, Auflösung oder `value_tag` setzt
+`metadata.needs_rebuild`, bis neu gebaut ist.
+
+Datenmodell: zwei **neue** Tabellen, `layer_assets` und `layer_asset_uses` (welche Schicht
+aus welcher Version welcher Definition stammt). Bestehende Tabellen sind unverändert, damit
+vorhandene Datenbanken ohne Migration weiterlaufen; die neuen Tabellen entstehen beim Start.
+Die Berechnung der Scores ist nicht angefasst.
