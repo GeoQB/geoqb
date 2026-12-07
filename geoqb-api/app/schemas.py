@@ -75,6 +75,13 @@ class UserUpdate(BaseModel):
 # ============================================================================
 
 
+# H3 resolutions GeoQB accepts: 7 (cells about 2.4 km across) to 10 (about 130 m).
+# Finer grids make every query much slower, coarser ones leave no cell center
+# inside a small area.
+MIN_RESOLUTION = 7
+MAX_RESOLUTION = 10
+
+
 class WorkspaceCreate(BaseModel):
     """Workspace creation request."""
 
@@ -85,7 +92,7 @@ class WorkspaceCreate(BaseModel):
     center_lat: Optional[float] = Field(None, ge=-90, le=90)
     center_lon: Optional[float] = Field(None, ge=-180, le=180)
     radius_km: Optional[float] = Field(None, gt=0)
-    resolution: Optional[int] = Field(None, ge=0, le=15)
+    resolution: Optional[int] = Field(None, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
 
     @model_validator(mode="after")
     def validate_area(self):
@@ -161,7 +168,7 @@ class LayerCreate(BaseModel):
     bbox: Optional[List[float]] = Field(
         None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
     )
-    resolution: int = Field(default=9, ge=0, le=15)
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
@@ -182,7 +189,7 @@ class LayerUpdate(BaseModel):
     bbox: Optional[List[float]] = Field(
         None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
     )
-    resolution: Optional[int] = Field(None, ge=0, le=15)
+    resolution: Optional[int] = Field(None, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
     weight: Optional[float] = Field(None, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
@@ -321,7 +328,7 @@ class LayerPreviewRequest(BaseModel):
     bbox: Optional[List[float]] = Field(
         None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
     )
-    resolution: int = Field(default=9, ge=0, le=15)
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     sample_size: int = Field(default=20, ge=0, le=100)
     max_points: int = Field(default=2000, ge=0, le=5000)
 
@@ -436,7 +443,7 @@ class LayerUpload(BaseModel):
     # What the values mean, e.g. "residents" or "beds"
     value_unit: Optional[str] = Field(None, max_length=64)
     source: Optional[str] = Field(None, max_length=255)
-    resolution: int = Field(default=9, ge=0, le=15)
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)

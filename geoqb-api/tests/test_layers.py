@@ -260,3 +260,33 @@ def test_layer_type_upload_is_reserved(client, auth_headers, test_workspace):
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
     assert "reserved for uploaded layers" in response.json()["detail"]
+
+
+def test_resolution_must_be_7_to_10(client, auth_headers, test_workspace):
+    for resolution in (7, 10):
+        response = client.post(
+            "/api/v1/workspaces",
+            headers=auth_headers,
+            json={"name": "Erfurt", **AREA, "resolution": resolution},
+        )
+        assert response.status_code == status.HTTP_201_CREATED, resolution
+
+    base, url = make_stack(client, auth_headers, **AREA)
+    upload = {"name": "Residents", "features": [{**AT_LIBRARY, "value": 100}]}
+    preview = {"tags": {"amenity": "library"}, "bbox": [50.95, 11.0, 51.0, 11.06]}
+    for resolution in (6, 11, 15):
+        requests = [
+            ("post", "/api/v1/workspaces", {"name": "Erfurt", **AREA}),
+            ("post", f"{base}/layers", {**preview, "name": "L", "layer_type": "x"}),
+            ("post", f"{base}/layers/upload", upload),
+            ("patch", url, {}),
+            ("post", "/api/v1/layer-preview", preview),
+        ]
+        for method, path, body in requests:
+            response = getattr(client, method)(
+                path, headers=auth_headers, json={**body, "resolution": resolution}
+            )
+            assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY, (
+                resolution,
+                path,
+            )

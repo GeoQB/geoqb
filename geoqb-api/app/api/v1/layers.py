@@ -45,7 +45,8 @@ async def create_layer(
     - **tags**: OSM tags to filter (e.g., {"amenity": "hospital"})
     - **bbox**: Bounding box [lat_min, lon_min, lat_max, lon_max]. Optional when
       the workspace defines an area.
-    - **resolution**: H3 resolution (default 9). The workspace resolution wins.
+    - **resolution**: H3 resolution, 7 to 10 (default 9). The workspace resolution
+      wins.
     - **polarity**: "positive" or "negative", used for scoring
     - **weight**: Weight of the layer in a score (default 1.0)
     - **reach_m**: Distance at which a feature stops counting. Short for everyday

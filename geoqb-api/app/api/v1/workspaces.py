@@ -29,7 +29,8 @@ async def create_workspace(
     - **description**: Optional description
     - **center_lat**, **center_lon**, **radius_km**: Optional area. Layers created
       without a bbox use it, so all layers of the workspace cover the same ground.
-    - **resolution**: Optional H3 resolution used by all layers of the workspace
+    - **resolution**: Optional H3 resolution used by all layers of the workspace,
+      7 to 10
     """
     if (
         workspace_data.radius_km is not None
