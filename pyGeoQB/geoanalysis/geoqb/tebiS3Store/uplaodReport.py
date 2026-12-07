@@ -28,8 +28,11 @@ def getMyKey( reportHash, PREFIX="GeoQB-Analysis-Report-" ):
     mykey = f"{PREFIX}{reportHash}.pdf"
     return mykey
 
-def getURL( mykey, bucket=defaultBucketName ):
-    PDF_URL = os.environ.get('s3_endpoint_url') + bucket + "/" + mykey + "?AWSAccessKeyId=3Aso9KSsQHrea8Tb&Signature=2HmbPU34Cm%2BLKnr6bkT6oLNH%2BeY%3D&Expires=1646578088"
+def getURL( mykey, bucket=defaultBucketName, expires_in=3600 ):
+    # A signed link to the object, valid for expires_in seconds.
+    PDF_URL = s3.meta.client.generate_presigned_url( 'get_object',
+                                                     Params={ 'Bucket': bucket, 'Key': mykey },
+                                                     ExpiresIn=expires_in )
     return PDF_URL
 
 def readFile(reportHash, PREFIX="GeoQB-Analysis-Report-", bucket=defaultBucketName):
