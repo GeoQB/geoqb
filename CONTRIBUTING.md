@@ -24,7 +24,7 @@ changes, such as adding a catalog entry or an endpoint.
 | MCP server | `geoqb-mcp/` | Keep it thin: logic belongs in the API. |
 | Dashboard | `geoqb-web/` | Preview; check with lint, type check and build. |
 | Documentation | `docs/`, READMEs | English, except the German documents for the internal demo team. |
-| Deployment and CI | compose files, `k8s/`, `terraform/`, `.github/workflows/` | Drafts; see [Deployment](docs/DEPLOYMENT.md) for what is broken. |
+| Deployment and CI | `docker-compose.dev.yml`, `docker-compose.prod.yml`, `k8s/`, `terraform/`, `.github/workflows/` | Drafts; see [Deployment](docs/DEPLOYMENT.md) for what is broken. |
 | pyGeoQB | `pyGeoQB/` | Kept for reference. Not published; changes are welcome but not a priority. |
 
 ## Before you open a pull request

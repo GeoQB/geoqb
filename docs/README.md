@@ -38,8 +38,9 @@ Start with the [README](../README.md) for an overview and with
 | [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | pyGeoQB users | English | Setting up pyGeoQB with TigerGraph Cloud |
 | [`pyGeoQB/geoanalysis/README.md`](../pyGeoQB/geoanalysis/README.md) | pyGeoQB users | English | Short package description that pyGeoQB's `setup.py` reads |
 
-Deployment drafts (`k8s/`, `terraform/`, the compose files) have no README of their own; they
-are covered in [Deployment](DEPLOYMENT.md).
+Deployment drafts (`docker-compose.dev.yml`, `docker-compose.prod.yml`, `k8s/`, `terraform/`)
+have no README of their own; they are covered in [Deployment](DEPLOYMENT.md). The Docker demo
+(`compose.yaml` in the repository root) is described in [`demo/README.md`](../demo/README.md).
 
 ## For the internal demo team (German)
 
