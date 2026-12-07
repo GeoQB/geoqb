@@ -39,9 +39,10 @@ the [catalog](#catalog) and the [profile](#profile) `lernreise`, for a team that
 and people for a learning journey. Its definition says what each layer is for and which
 questions the stack answers. Setting it up (`POST /api/v1/examples/learning-places-erfurt`, the
 MCP tool `geoqb_set_up_example` or **Set up the example** in the dashboard) creates an ordinary
-workspace with ordinary layers and a profile, which you can change or delete like any other. An
-account has one copy at a time: asking again returns it, and after it is deleted the example can
-be set up again.
+workspace with ordinary layers and a profile, which you can change or delete like any other.
+Asking again returns the account's copy instead of making a second one and builds again its
+layers whose build failed or stopped; it restores nothing you deleted or changed. After the copy
+is deleted, the example can be set up again.
 
 ## Layer
 

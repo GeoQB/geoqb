@@ -67,7 +67,12 @@ The server sends these instructions to the agent when it connects (`INSTRUCTIONS
 When the user asks for an example or a place to start, `geoqb_set_up_example` takes the place of
 steps 1 to 3: it sets up the example stack "Learning places in Erfurt" in the account and
 returns what it shows and the questions it answers, each with the query and its arguments.
-Asking again creates no second copy; it builds the copy's failed layers again.
+Asking again creates no second copy; it builds again the copy's layers whose build failed or
+stopped (the API was stopped during the build). It does not add back deleted layers or restore
+a changed or deleted profile: to start over, delete the stack with `geoqb_delete_stack` and set
+the example up again. The example's profile gives its weights by catalog id
+(`weights_by_catalog_id`); the stack's profiles weigh its layers by layer id, as
+`geoqb_set_profile` takes them.
 
 `geoqb_upload_layer` takes the points inside the tool call, and the MCP server cannot read a
 file or a URL. That suits up to a few hundred points. Upload larger data, such as a census
@@ -103,8 +108,8 @@ Some API functions have no tool: changing a stack or a layer, rebuilding a layer
 `/layer-preview`), and API key management. Agents remove and add a layer instead of changing
 or rebuilding it. The layer added again gets a new id, and profiles refer to layers by id: set
 every profile that used the old layer again with the new id (`geoqb_set_profile`), or the
-layer has weight 0 in it. For the example, `geoqb_set_up_example` rebuilds failed layers in
-place and keeps the profile.
+layer has weight 0 in it. For the example, `geoqb_set_up_example` rebuilds failed and stopped
+layers in place, so its profile still refers to them.
 
 ## What agents should and should not conclude
 

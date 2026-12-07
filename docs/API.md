@@ -124,7 +124,7 @@ answers 500 with the plain text `Internal Server Error`.
 | 400 | Signup with an e-mail that exists | `"Email already registered"` |
 | 401 | Wrong password, invalid or expired token, unknown or expired API key | `"Incorrect email or password"`, `"Could not validate credentials"` |
 | 403 | No credentials at all | `"Not authenticated"` |
-| 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"`, `"The example needs 4 layers, but your plan allows 5 and 2 are in use. …"` |
+| 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"`, `"The example needs 4 layers, but your plan allows 5 and 2 are in use. …"`, `"…, but your plan allows only 3, so it cannot be set up on this plan."` |
 | 404 | Workspace, layer, profile, library definition, key or example not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"Layer asset not found"`, `"The supply layer was not found or is not built yet"`, `"Example 'x' not found. Examples: learning-places-erfurt"` |
 | 409 | An uploaded layer: `reingest`, or `PATCH` with tags, `bbox`, `resolution` or `value_tag` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."`, `"Uploaded layers cannot change bbox, resolution or value_tag. Upload the data again."` |
 | 409 | `PATCH` of a layer with a resolution other than its workspace's | `"The workspace sets the resolution of all its layers to 9."` |
@@ -173,9 +173,20 @@ copy of the example, or `null`.
 profiles as `POST /workspaces`, `POST /workspaces/{id}/layers` and
 `PUT /workspaces/{id}/profiles/{name}` do, so the layers build in the background and count
 against the layer quota. The answer, 201, has `created: true`, the `example`, the `workspace`,
-its `layers` (status `pending`) and its `profiles`. If you already have the example, nothing is
-created: the answer is 200 with `created: false` and your copy, and layers of it whose build
-failed are built again. After you delete the stack, the next `POST` sets the example up anew.
+its `layers` (status `pending`) and its `profiles`. If anything fails during the set-up,
+nothing of it is left. If you already have the example, nothing is created: the answer is 200
+with `created: false` and your copy, and layers of it whose build failed or stopped are built
+again. A build stops when the API process that runs it stops, for example after a crash or a
+kill; a layer still `pending` or `processing` that was last changed before the running API
+started counts as stopped. (With several API processes, a process that started later than
+another treats that one's running builds as stopped too.) Layers you deleted and a profile you
+changed or deleted are not restored. After you delete the stack, the next `POST` sets the
+example up anew.
+
+Two set-ups at the same moment, for example on two API processes, can both make a copy. The
+one that finishes second then finds the older copy, removes its own and answers 200 with the
+older one. Both can also fail with the layer limit, because each counts the other's new
+layers; asking again works.
 
 There is one example, `learning-places-erfurt`. [Getting started](GETTING_STARTED.md#2-start-from-the-example)
 sets it up and asks its questions with curl.

@@ -41,7 +41,7 @@ The API listens on `http://127.0.0.1:8000`. `GET /health` reports its status,
 | Layers | build from OpenStreetMap tags in the background, upload your own points with values, rebuild, delete |
 | Catalog | ready-made layer definitions in seven topics, searchable in English and German |
 | Layer library | save layer definitions with a version, build them in any stack with an area, bring built layers up to date; preview what tags find in an area without building a layer |
-| Examples | a ready-made stack, "Learning places in Erfurt", that any account sets up on request; asking again returns it |
+| Examples | a ready-made stack, "Learning places in Erfurt", that any account sets up on request; asking again returns it and rebuilds its layers whose build failed or stopped |
 | Queries | describe, score, top-cells, stats, profiles, compare-profiles, supply-demand (2SFCA), huff |
 
 Every query answer carries the source, license and fetch time of each layer it used.

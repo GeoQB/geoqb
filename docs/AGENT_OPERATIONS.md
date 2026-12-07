@@ -86,7 +86,12 @@ flowchart LR
 Bittet der Nutzer um ein Beispiel oder einen Einstieg, ersetzt `geoqb_set_up_example` die
 Schritte 1 bis 3: Es legt den Beispielstapel „Learning places in Erfurt“ im Konto an und nennt
 die Fragen, die er beantwortet, jede mit Abfrage und Argumenten. Ein zweiter Aufruf legt keine
-zweite Kopie an, sondern baut gescheiterte Schichten neu.
+zweite Kopie an, sondern baut die Schichten neu, deren Aufbau gescheitert ist oder mit der API
+abgebrochen wurde. Gelöschte Schichten und ein geändertes oder gelöschtes Profil stellt er nicht
+wieder her; von vorn beginnt man, indem man den Stapel mit `geoqb_delete_stack` löscht und das
+Beispiel neu anlegt. Die Gewichte des Beispiels stehen je Katalog-ID
+(`weights_by_catalog_id`), die Profile des Stapels gewichten seine Schichten je Schicht-ID, wie
+`geoqb_set_profile` sie nimmt.
 
 ## 6. Werkzeuge des MCP-Servers
 
@@ -100,7 +105,7 @@ vollständige Beschreibung steht in [`geoqb-mcp/README.md`](../geoqb-mcp/README.
 | Werkzeug | Zweck | API |
 |----------|-------|-----|
 | `geoqb_list_examples()` | Zeigt die fertigen Beispielstapel: was sie zeigen, ihre Schichten und Profile, die Fragen, die sie beantworten, und die eigene Kopie, falls es sie gibt. | `GET /examples` |
-| `geoqb_set_up_example(example_id)` | Legt einen Beispielstapel im eigenen Konto an, heute nur „learning-places-erfurt“. Gibt es die Kopie schon, entsteht nichts Neues; gescheiterte Schichten werden neu gebaut. | `POST /examples/{id}` |
+| `geoqb_set_up_example(example_id)` | Legt einen Beispielstapel im eigenen Konto an, heute nur „learning-places-erfurt“. Gibt es die Kopie schon, entsteht nichts Neues; Schichten, deren Aufbau gescheitert oder abgebrochen ist, werden neu gebaut. | `POST /examples/{id}` |
 
 ### Erkunden
 

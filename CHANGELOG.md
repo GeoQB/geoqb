@@ -138,13 +138,15 @@ this work.
   `GET /api/v1/examples` lists the examples and the account's copy;
   `POST /api/v1/examples/{example_id}` sets one up through the same code as creating a
   workspace, its layers and its profile by hand, so building, checks and quotas are the same.
-  It needs room for all four layers and otherwise creates nothing. Asking again returns the
-  existing copy and builds its failed layers again; after the stack is deleted, the example is
-  set up anew. Definitions in `geoqb-api/app/examples.py`. MCP tools `geoqb_list_examples` and
+  It needs room for all four layers and otherwise creates nothing, and an error during the
+  set-up leaves nothing behind. Asking again returns the existing copy and builds again its
+  layers whose build failed, or stopped because the API was stopped; two set-ups at the same
+  moment keep the older copy. After the stack is deleted, the example is set up anew.
+  Definitions in `geoqb-api/app/examples.py`. MCP tools `geoqb_list_examples` and
   `geoqb_set_up_example`. In the dashboard, **Set up the example** is on the overview and the
   stacks page; the example's stack page explains the example and its layers, follows the build
-  (with **Try again** for failed layers) and shows its five best places on request (one query),
-  numbered on the map.
+  (a failed layer at once, and a build that has not moved for 5 minutes, each with **Try
+  again**) and shows its five best places on request (one query), numbered on the map.
 
 ### Changed
 

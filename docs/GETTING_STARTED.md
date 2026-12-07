@@ -102,8 +102,8 @@ from OpenStreetMap, community centers, libraries, public transport and cafés, a
 in the [README](../README.md).
 
 - **In the dashboard** ([section 7](#7-run-the-dashboard)), click **Set up the example** on the
-  overview. The stack page explains the example, follows the build and, once the layers are
-  built, shows the five best places on request.
+  overview. The stack page explains the example, follows the build and shows the five best
+  places on request.
 - **With an agent** ([section 6](#6-ask-an-agent)), ask "Set up the GeoQB example and show me
   the best places."
 - **With curl**, with the key the demo stored (with Docker,
@@ -130,9 +130,10 @@ curl -s -X POST $B/examples/learning-places-erfurt -H "$H"
 ```
 
 The layers build one after the other, as in [section 3](#3-build-a-stack-with-curl); in our
-runs that took one to two minutes, and seconds when the same data had been loaded in the last
+runs that took one to four minutes, and seconds when the same data had been loaded in the last
 24 hours. Asking again creates nothing: the answer is `"created":false` with your copy, and
-layers of it that failed to build are built again. To start over, delete the stack and ask
+layers of it whose build failed or stopped (the API was stopped during the build) are built
+again. It does not restore what you deleted or changed; to start over, delete the stack and ask
 again. `GET $B/examples` lists the examples, their questions and your copy.
 
 When the layers are built, ask the example's questions. Where are the best places for the team?
@@ -526,7 +527,8 @@ and `demo/start.sh` does not start a second API while that process runs: the two
 overwrite the status of the layers it was building. Run `demo/start.sh stop` again later: it
 prints "GeoQB API stopped." or "GeoQB API is not running." once the process has ended. To end
 it at once, use the `kill -9` command it prints; the layers it was building or had queued then
-stay `processing` or `pending` until you rebuild them with `reingest`.
+stay `processing` or `pending` until you rebuild them with `reingest`. For the example, asking
+for it again rebuilds them.
 
 To start from scratch, stop the API and delete `demo/.data/` (database, cached Overpass
 answers, key and log). The next `demo/start.sh` creates a new demo account and key and writes

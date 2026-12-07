@@ -225,9 +225,13 @@ Stapel-Liste, solange das Konto keine Kopie hat. Danach heißt die Kachel "Open 
 und der Stapel trägt das Zeichen "Example".
 
 Die Stapel-Seite der Kopie erklärt sich selbst ("About this example"). Zuerst steht, wie weit
-der Aufbau ist; sind Schichten gescheitert, baut "Try again" sie neu. Darunter steht, was das
+der Aufbau ist. Eine gescheiterte Schicht steht dort sofort, auch während die anderen noch
+laden, und "Try again" baut sie neu. Ändert sich während des Aufbaus fünf Minuten lang keine
+Schicht, sagt die Seite, dass die Server langsam sein können oder der Aufbau mit der API
+abgebrochen ist; auch dann baut "Try again" neu, was abgebrochen ist. Darunter steht, was das
 Beispiel zeigt, was das Profil tut und mit welchen Gewichten, und vier Fragen mit dem Weg zur
-Antwort. Zwei beantwortet die Seite selbst, jede als eine Abfrage auf Knopfdruck: "Show
+Antwort. Zwei beantwortet die Seite selbst, jede als eine Abfrage auf Knopfdruck, auch während
+des Aufbaus (Schichten, die noch fehlen, lässt die Antwort aus und nennt sie): "Show
 statistics" (die Zahlen erscheinen in den Schichten darunter) und "Show the best places", die
 fünf besten Zellen für das Profil mit Score und Entfernung zum nächsten Ort jeder Schicht,
 nummeriert auch auf der Karte, die dafür an die Zellen heranzoomt. Für die anderen beiden sagt
@@ -304,5 +308,5 @@ Die Berechnung der Scores ist nicht angefasst.
 Für den Beispielstapel neu in `api/v1/examples.py` und `app/examples.py`: `GET /examples`
 (Beispiele mit der eigenen Kopie) und `POST /examples/{id}` (anlegen über dieselben Wege wie
 Stapel, Schichten und Profile von Hand; gibt es die Kopie schon, 200 ohne Neues, gescheiterte
-Schichten werden neu gebaut). Er braucht keine neue Tabelle: welcher Stapel die Kopie ist, hält
-ein Nutzungsereignis `example_created` fest.
+und abgebrochene Schichten werden neu gebaut). Er braucht keine neue Tabelle: welcher Stapel die
+Kopie ist, hält ein Nutzungsereignis `example_created` fest.
