@@ -12,9 +12,9 @@ Run the demo once; it creates the virtual environments you need:
 demo/start.sh
 ```
 
-`demo/start.sh` installs the packages again when `geoqb-api/requirements.txt` or
-`geoqb-mcp/pyproject.toml` is newer than its last install, though not while the API runs, and
-it installs the MCP server without its `test` extra. Install that extra for the MCP tests, and
+`demo/start.sh` installs the API's packages again when `geoqb-api/requirements.txt` is newer
+than its last install, though only while no API runs, and the MCP server's when
+`geoqb-mcp/pyproject.toml` is newer; it installs the MCP server without its `test` extra. Install that extra for the MCP tests, and
 after pulling changes to either file run these commands if you do not restart the demo, or the
 tests and linters run with old versions:
 

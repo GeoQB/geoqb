@@ -73,7 +73,8 @@ eignen:
   gewichtet“ der Apotheken-Tabelle ist der Wert `demand_in_catchment` der API: die Nachfrage
   nach Entfernung gewichtet wie im Modell (Gauß, 1.000 m); der Bericht sagt das unter der
   Tabelle. Der Wert ist deutlich kleiner als die Zahl der Wohngeschosse, die tatsächlich im
-  Umkreis von 1.000 m liegen, für die Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal.
+  Umkreis von 1.000 m liegen; für die Apotheken im aufgezeichneten Bericht ist er um den Faktor
+  2,8 bis 4,2 kleiner.
   Die Tabelle ordnet nach diesem Wert; nach den Wohngeschossen im Umkreis stünden andere
   Apotheken vorn
   ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).

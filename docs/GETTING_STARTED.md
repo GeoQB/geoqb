@@ -32,9 +32,19 @@ bound to `127.0.0.1`. `docker logs geoqb-demo` shows the login; `docker exec geo
 geoqb-demo key` prints the API key for the curl examples below, and `docker exec geoqb-demo
 geoqb-demo help` lists the demo commands. The details are in
 [the demo guide](../demo/README.md#mit-docker) (German). The rest of this guide works the same
-way, except that the demo scripts run with `docker exec geoqb-demo geoqb-demo analysis`,
-`... lernort` and `... zielgruppen <name>`, and an agent is connected with
-`docker exec geoqb-demo geoqb-demo mcp-config > .mcp.json`.
+way, except that
+
+- `KEY=$(docker exec geoqb-demo geoqb-demo key)` takes the place of
+  `KEY=$(cat demo/.data/api-key)`,
+- the demo scripts run with `docker exec geoqb-demo geoqb-demo analysis`, `... lernort` and
+  `... zielgruppen <name>`,
+- an agent is connected with `docker exec geoqb-demo geoqb-demo mcp-config > .mcp.json`
+  ([section 5](#5-ask-an-agent)),
+- the dashboard of [section 6](#6-run-the-dashboard) already runs at `http://localhost:3000`,
+- [section 7](#7-stop-and-reset) is `docker compose down`, and `docker compose down -v` to
+  start from scratch
+  ([Beenden, zurücksetzen, aktualisieren](../demo/README.md#beenden-zurücksetzen-aktualisieren),
+  German).
 
 **Without Docker.** From the repository root:
 
@@ -431,9 +441,9 @@ GeoQB API stopped.
 
 The script waits up to 10 seconds for the API to end. An API that is still building layers
 keeps running until all running and queued builds are done, with the settings it was started
-with; when Overpass servers do not answer, that can take many minutes. The script then says
-so, names the process and exits with status 1, and `demo/start.sh` does not start a second API
-while that process runs: the two would share the database, and the old one would later
+with; when Overpass servers do not answer, that can take many minutes. After those 10 seconds
+the script says that the API is still building, names the process and exits with status 1,
+and `demo/start.sh` does not start a second API while that process runs: the two would share the database, and the old one would later
 overwrite the status of the layers it was building. Run `demo/start.sh stop` again later: it
 prints "GeoQB API stopped." or "GeoQB API is not running." once the process has ended. To end
 it at once, use the `kill -9` command it prints; the layers it was building or had queued then
@@ -447,9 +457,9 @@ server reads it only when it starts: restart the agent, or every GeoQB tool answ
 you when it writes a new key or address to `.mcp.json`.
 
 **After pulling a new version**, run `demo/start.sh stop` and `demo/start.sh`: the script
-installs the packages again when `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is
-newer than the last install, though not while the API runs. Restart a running agent, so that
-it uses the new MCP server. "Notes for upgrading" in the [CHANGELOG](../CHANGELOG.md) says when
+installs the API's packages again when `geoqb-api/requirements.txt` is newer than the last
+install, though only while no API runs, and the MCP server's when `geoqb-mcp/pyproject.toml`
+is newer. Restart a running agent, so that it uses the new MCP server. "Notes for upgrading" in the [CHANGELOG](../CHANGELOG.md) says when
 a database has to be recreated.
 
 ## When layers fail: Overpass

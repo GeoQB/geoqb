@@ -143,9 +143,9 @@ vorher `demo/start.sh stop` aufrufen.
 
 `demo/start.sh stop` wartet bis zu 10 Sekunden, bis die API beendet ist. Baut sie noch
 Schichten, läuft sie weiter, bis alle laufenden und wartenden Aufbauten fertig sind, mit den
-alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Dann sagt
-das Skript das, nennt den Prozess und endet mit Status 1, und `demo/start.sh` startet keine
-zweite API, solange dieser Prozess läuft: Sonst teilten sich alte und neue API die Datenbank,
+alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Nach den
+10 Sekunden meldet das Skript, dass die API noch baut, nennt den Prozess und endet mit Status
+1, und `demo/start.sh` startet keine zweite API, solange dieser Prozess läuft: Sonst teilten sich alte und neue API die Datenbank,
 und die alte überschriebe später den Status der Schichten, die sie noch baut. Später
 `demo/start.sh stop` noch einmal aufrufen; ist der Prozess beendet, meldet es „GeoQB API
 stopped.“ oder „GeoQB API is not running.“. Sofort beenden lässt sie sich mit dem
@@ -159,9 +159,10 @@ mit Fehler 401. Dasselbe gilt nach einem Start mit anderem `GEOQB_DEMO_PORT`. Da
 erinnert daran, wenn es einen neuen Key oder eine neue Adresse in `.mcp.json` schreibt.
 
 Nach `git pull` die Demo mit `demo/start.sh stop` und `demo/start.sh` neu starten: Das Skript
-installiert die Pakete neu, wenn `geoqb-api/requirements.txt` oder `geoqb-mcp/pyproject.toml`
-neuer ist als die letzte Installation, aber nicht, solange die API läuft. Einen laufenden
-Agenten danach neu starten, damit er den neuen MCP-Server nutzt. Ob die Datenbank neu angelegt
+installiert die Pakete der API neu, wenn `geoqb-api/requirements.txt` neuer ist als die letzte
+Installation, aber nur, solange keine API läuft; die des MCP-Servers, wenn
+`geoqb-mcp/pyproject.toml` neuer ist. Einen laufenden Agenten danach neu starten, damit er den
+neuen MCP-Server nutzt. Ob die Datenbank neu angelegt
 werden muss, steht unter „Notes for upgrading“ im [CHANGELOG](../CHANGELOG.md) (englisch).
 
 ## Weboberfläche
