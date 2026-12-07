@@ -50,15 +50,3 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #6b7280;
 }
-
-/* Mapbox GL styles */
-.mapboxgl-map {
-  font-family: inherit;
-}
-
-.mapboxgl-popup-content {
-  background-color: rgba(17, 24, 39, 0.95);
-  color: white;
-  border-radius: 8px;
-  padding: 12px;
-}
