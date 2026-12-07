@@ -8,11 +8,12 @@ import { Hammer, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import {
   CatalogEntry,
   LayerAsset,
+  LayerDefinition,
   assetApi,
   errorMessage,
   workspaceApi,
 } from '@/lib/api'
-import { sameTags } from '@/lib/layerDefinition'
+import { sameDefinition } from '@/lib/layerDefinition'
 import CatalogBrowser, { TopicChips } from '@/components/layers/CatalogBrowser'
 import {
   Card,
@@ -68,19 +69,23 @@ function Library() {
       let asset = source.asset
       if (!asset && source.entry) {
         const entry = source.entry
-        // An unchanged copy of the catalog entry is reused, not duplicated
+        const definition: LayerDefinition = {
+          tags: entry.tags,
+          polarity: entry.polarity,
+          weight: 1,
+          reach_m: entry.reach_m,
+          max_count: entry.max_count,
+          value_tag: entry.value_tag,
+        }
+        // An unchanged copy of the catalog entry is reused, not duplicated. A copy that was
+        // adapted keeps its catalog_id, so the whole definition has to match.
         asset =
-          assets?.find((a) => a.catalog_id === entry.id && sameTags(a.tags, entry.tags)) ??
+          assets?.find((a) => a.catalog_id === entry.id && sameDefinition(a, definition)) ??
           (await assetApi.create({
             name: entry.label,
             description: null,
             topic: entry.topic,
-            tags: entry.tags,
-            polarity: entry.polarity,
-            weight: 1,
-            reach_m: entry.reach_m,
-            max_count: entry.max_count,
-            value_tag: entry.value_tag,
+            ...definition,
             catalog_id: entry.id,
           }))
       }

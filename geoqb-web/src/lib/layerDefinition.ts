@@ -135,6 +135,17 @@ export function loadsDifferentData(
   return !sameTags(a.tags, b.tags) || (a.value_tag || null) !== (b.value_tag || null)
 }
 
+/** True when the two definitions load the same data and count the same way. */
+export function sameDefinition(a: LayerDefinition, b: LayerDefinition): boolean {
+  return (
+    !loadsDifferentData(a, b) &&
+    a.polarity === b.polarity &&
+    a.weight === b.weight &&
+    (a.reach_m ?? null) === (b.reach_m ?? null) &&
+    a.max_count === b.max_count
+  )
+}
+
 // --- Scoring -----------------------------------------------------------------
 // Mirrors geoqb-api/app/services/potential.py, for explanation only: the score
 // itself is always computed by the API.

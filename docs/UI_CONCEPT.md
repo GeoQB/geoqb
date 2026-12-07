@@ -62,7 +62,9 @@ Was daraus folgt und gebaut ist:
 - **Übernehmen.** Eine Schicht ohne Definition, zum Beispiel von einem Agenten über die API
   gebaut, wird mit "keep" zur Definition in der Bibliothek.
 - **Der Katalog bleibt, was er ist:** eine mitgelieferte Liste von Vorlagen. "Adapt" kopiert
-  einen Eintrag in den Editor, "Build as is" legt die Kopie in der Bibliothek an und baut sie.
+  einen Eintrag in den Editor. "Build as is" baut ihn unverändert: Liegt in der Bibliothek
+  schon eine unveränderte Kopie, wird diese gebaut, sonst wird eine angelegt. Eine angepasste
+  Kopie nimmt "Build as is" nie, auch wenn sie aus demselben Eintrag stammt.
 
 Bewusst **nicht** in dieser Fassung:
 
