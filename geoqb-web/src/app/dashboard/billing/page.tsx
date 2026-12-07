@@ -19,7 +19,6 @@ export default function BillingPage() {
       features: [
         '5 spatial layers',
         '100 queries per month',
-        '1 workspace',
         'Community support',
         'Basic analytics',
         'API access',
@@ -36,7 +35,6 @@ export default function BillingPage() {
       features: [
         '50 spatial layers',
         '10,000 queries per month',
-        '10 workspaces',
         'Priority email support',
         'Advanced analytics',
         'API access',
@@ -54,7 +52,6 @@ export default function BillingPage() {
       features: [
         '200 spatial layers',
         '100,000 queries per month',
-        'Unlimited workspaces',
         'Priority support',
         'Advanced analytics',
         'API access',
@@ -98,7 +95,8 @@ export default function BillingPage() {
         <p className="font-semibold">This page is a design preview.</p>
         <p className="text-sm">
           No payment is processed and plans cannot be changed here, so its buttons are disabled.
-          The layer and query limits of each plan are set in the API configuration.
+          The layer and query limits of each plan are set in the API configuration; the other
+          features listed are placeholders.
         </p>
       </div>
 
