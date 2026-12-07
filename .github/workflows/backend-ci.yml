@@ -70,9 +70,10 @@ jobs:
         with:
           python-version: '3.9'
 
+      # The versions pinned in requirements.txt; newer releases format and lint differently.
       - name: Install linting tools
         run: |
-          pip install black ruff mypy
+          pip install "$(grep '^black==' geoqb-api/requirements.txt)" "$(grep '^ruff==' geoqb-api/requirements.txt)"
 
       - name: Run Black
         working-directory: ./geoqb-api

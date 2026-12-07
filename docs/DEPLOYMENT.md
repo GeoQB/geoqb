@@ -128,10 +128,10 @@ Redis instance, a global IP address and a backup bucket on Google Cloud. Known p
 
 | Workflow | Meant to | State |
 |---|---|---|
-| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`, build an image and deploy to GKE on `main` | The test job installs the pinned requirements on Python 3.9 and runs `pytest`; the same suite passes locally (89 tests). The lint job installs the **latest** `black` and `ruff` rather than the pinned versions, so it can fail on rules that the pinned versions accept: with black 26.12 and ruff 0.17 (on Python 3.12) black wants to reformat 31 files and ruff reports 364 findings, while the pinned black 23.12 and ruff 0.1.7 pass. On CI's Python 3.9, pip picks older releases, so the exact result there is not known. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
+| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`, build an image and deploy to GKE on `main` | The test job installs the pinned requirements on Python 3.9 and runs `pytest`; the same suite passes locally (89 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (23.12 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
 | `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main` | Uses Node.js 18 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
 | `ci.yml` | Test pyGeoQB with Poetry and release with python-semantic-release | Broken. The root `pyproject.toml` declares no dependencies and no packages, `poetry.lock` is empty, Python 3.8 and the pinned action versions are long outdated, and the lint step contains only comments. The release job checks for a `master` branch, which does not exist, so it never runs. |
-| `codeql-analysis.yml` | Code scanning for Python and JavaScript | Uses version 2 of the CodeQL actions, which GitHub has retired; the workflow fails until it is moved to version 3. |
+| `codeql-analysis.yml` | Code scanning for Python and JavaScript | Uses version 3 of the CodeQL actions (moved from the retired version 2 in December 2026). Not yet seen running on GitHub. |
 
 Whether these workflows ran on GitHub and with what result was not checked.
 

@@ -107,6 +107,8 @@ Changes since the last state of `main` (merge of pull request #6).
   the demo needs Python 3.10 to 3.12.
 - The dashboard login page no longer links to a password reset page that does not exist; it
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
+- CI: the backend lint job installs the `black` and `ruff` versions pinned in
+  `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
 
 ### Removed
 
