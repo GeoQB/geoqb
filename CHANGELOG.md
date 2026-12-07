@@ -86,10 +86,6 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Fixed
 
-- The login page no longer links to a password-reset page that does not exist; it says to
-  ask the admin, since the API has no password reset.
-- `demo/start.sh` no longer picks Python 3.9, which the MCP server does not support; it now
-  looks for Python 3.10 to 3.12 and says so when none is found.
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
@@ -98,6 +94,10 @@ Changes since the last state of `main` (merge of pull request #6).
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.yml` uses the
   development image.
+- `demo/start.sh` no longer picks Python 3.9, on which the MCP server cannot be installed;
+  the demo needs Python 3.10 to 3.12.
+- The dashboard login page no longer offers a password reset or a "remember me" option;
+  neither exists.
 
 ### Removed
 

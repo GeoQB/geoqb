@@ -30,8 +30,8 @@ if [ "${1:-}" = "stop" ]; then
   exit 0
 fi
 
-# The API's pinned dependencies need Python 3.12 or older, and the MCP server
-# needs 3.10 or newer.
+# The API's pinned dependencies need Python 3.9 to 3.12 and the MCP server
+# needs 3.10 or newer, so the demo needs 3.10 to 3.12.
 PYTHON=""
 for candidate in python3.12 python3.11 python3.10; do
   if command -v "$candidate" >/dev/null 2>&1; then PYTHON="$candidate"; break; fi

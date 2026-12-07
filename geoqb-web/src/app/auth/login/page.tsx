@@ -116,23 +116,6 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded border-gray-600 bg-gray-900/50 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="ml-2 text-sm text-gray-300">Remember me</span>
-              </label>
-              {/* The API has no password reset yet, so there is nothing to link to. */}
-              <span
-                className="text-sm text-gray-400"
-                title="There is no password reset yet. Ask whoever runs this GeoQB server."
-              >
-                Forgot it? Ask your admin.
-              </span>
-            </div>
-
             <button
               type="submit"
               disabled={loading}
