@@ -11,6 +11,7 @@ Configuration (environment variables):
     GEOQB_API_URL   Base URL of the GeoQB API, default http://localhost:8000
     GEOQB_API_KEY   API key created with POST /api/v1/api-keys
 """
+
 import logging
 import os
 import time
@@ -288,7 +289,9 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
         layers = _call("GET", f"/workspaces/{stack_id}/layers")
-        building = [l for l in layers if l["status"] in ("pending", "processing")]
+        building = [
+            layer for layer in layers if layer["status"] in ("pending", "processing")
+        ]
         if not building or time.monotonic() >= deadline:
             break
         time.sleep(3)
