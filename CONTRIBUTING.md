@@ -49,8 +49,9 @@ scope such as `feat(demo): …`.
 ## Documentation
 
 - Write for a newcomer. Run every command you document and use real output, shortened with `…`.
-- English for repository documentation. The demo guides, `docs/AGENT_OPERATIONS.md` and the
-  agent role descriptions are German for the internal demo team; keep them German.
+- English for repository documentation. The demo guides, the agent role descriptions,
+  `docs/AGENT_OPERATIONS.md` and `docs/UI_CONCEPT.md` are German for the internal demo team;
+  keep them German.
 - Do not link to files that do not exist. This checks all relative links in Markdown files
   from the repository root:
 
