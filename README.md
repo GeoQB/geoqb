@@ -121,7 +121,8 @@ and by Terraform's declarative workflow. Created by Mirko Kämpf and contributor
 ## License and data
 
 The code is licensed under the [Apache License 2.0](LICENSE). Data and files from third
-parties keep their own terms; those in this repository are listed below.
+parties keep their own terms; the paragraphs below say where they are and where their terms
+and credits are given.
 
 Data from OpenStreetMap is © OpenStreetMap contributors and available under the
 [Open Database License (ODbL)](https://www.openstreetmap.org/copyright). This applies to every
@@ -137,7 +138,7 @@ given at upload and no license.
 and how pyGeoQB changed the values, are in
 [`workspace/README.md`](workspace/README.md#sources-and-licenses).
 
-[`pyGeoQB/`](pyGeoQB/) contains two more files from third parties: a list of German
-postcodes that names no license, and a TigerGraph GraphStudio export that includes files of
-TigerGraph and files of unknown origin. Both are described under
-[Third-party files](pyGeoQB/README.md#third-party-files) in its README.
+[`pyGeoQB/`](pyGeoQB/) also holds files that come from third parties or have no recorded
+origin, for example a TigerGraph GraphStudio export that contains source files of TigerGraph.
+[Third-party files](pyGeoQB/README.md#third-party-files) in its README lists each of them with
+its origin and terms.

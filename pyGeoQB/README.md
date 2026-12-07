@@ -454,16 +454,19 @@ Missing data can be seen as an indicator of missing awareness. Once the data rea
 <!-- TOC --><a name="third-party-files"></a>
 # Third-party files
 
-The Apache License of this repository covers the pyGeoQB code. It does not cover these files,
-which come from third parties:
+The Apache License of this repository covers the pyGeoQB code. The files below come from third
+parties or have no recorded origin; do not assume that the license covers them:
 
 | File | Origin | Terms |
 |---|---|---|
 | `data/raw/German-Zip-Codes.csv`, read by `geoqb_zipcodes.py` | A byte-identical copy of the GitHub gist [German-Zip-Codes.csv](https://gist.github.com/jbspeakr/4565964) of January 2013: place names, postcodes, dialing codes and federal states | The gist names no license and no source for its data. |
 | `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
+| `docs/images/Places-like-this-large.png` and `docs/images/Places-like-this.png` | A drawing of a map pin over a grid with the words "Places like this". The large image is marked "© semanpix.de"; the small one is a detail of it. No document uses them. | No recorded source or license. |
 
-The population data of the `data4good` module is not stored here: its `init()` downloads it
-from HDX into the workspace folder. It is licensed under CC BY 4.0; the credit it needs is in
+The population data that the `data4good` module reads is not stored here. It has to be
+downloaded by hand from HDX into `stage/data4good/` in the workspace folder; the module's
+`init()` does not download it but prints a `wget` command for it. It is licensed under
+CC BY 4.0; the credit it needs is in
 [`workspace/README.md`](../workspace/README.md#sources-and-licenses).
 
 TigerGraph's GSQL reference card, which used to be in `docs/tigergraph/`, was removed. Use
