@@ -6,14 +6,15 @@ gets a version number and which scheme applies is open (see [RELEASING](RELEASIN
 
 ## [Unreleased]
 
-Changes since the last state of `main` (merge of pull request #6).
+Changes since the merge of pull request #6 (commit 393955c), the state of `main` before
+this work.
 
 ### Added
 
 - **Layers from OpenStreetMap.** The API fetches the objects matching a layer's tags from
   Overpass, places each on the H3 grid and stores it. Requests are cached for 24 hours,
-  serialized and spread over several public Overpass servers with retries. Layer status and
-  error messages show progress and failures.
+  serialized and sent to several public Overpass servers in turn until one answers, with
+  retries. Layer status and error messages show progress and failures.
 - **Workspace areas.** A workspace ("stack") can define a center, a radius of up to 25 km and
   an H3 resolution shared by its layers. Data is loaded with a 2 km margin so that places near
   the edge are not undervalued.
@@ -24,17 +25,19 @@ Changes since the last state of `main` (merge of pull request #6).
   named weight sets per workspace; `compare-profiles` shows where two profiles disagree.
 - **Supply and demand.** Features carry a value read from an OSM tag (`value_tag`) or
   uploaded. `supply-demand` computes a two-step floating catchment area (2SFCA); `huff`
-  estimates market shares and what a candidate site would capture.
+  estimates market shares and what a candidate site would capture. Demand counts only inside
+  the workspace area; facilities in the 2 km margin count as supply.
 - **Uploaded layers** from your own points with values, for data OpenStreetMap does not have,
   such as residents.
 - **API keys** for scripts and agents (`X-API-Key` or `Bearer gqb_…`), with optional expiry.
 - **Tag catalog** with ready-made layer definitions in seven topics, searchable in English and
-  German.
+  German. `parks`, for example, covers `leisure=park` and `leisure=nature_reserve` but not
+  `leisure=garden`, which mostly marks private and allotment gardens.
 - **MCP server** (`geoqb-mcp/`) with 17 tools, so that AI agents can build and query stacks,
   and a role description for a learning-place analyst agent (German).
 - **Demo** (`demo/`): `demo/start.sh` installs and starts the API on SQLite and connects an
-  agent; `demo/analysis/run_demo.py` runs all three models for Erfurt, with a recorded report
-  (German).
+  agent (Python 3.10 to 3.12); `demo/analysis/run_demo.py` runs all three models for Erfurt,
+  with a recorded report (German).
 - **Layer library and layer editor** in the dashboard. A layer definition (tags and counting
   settings without an area) is kept in a per-user library and can be built in any stack;
   definitions are versioned, and layers built from an older version are marked out of date.
@@ -44,8 +47,9 @@ Changes since the last state of `main` (merge of pull request #6).
   `POST /api/v1/layer-preview` and `/api/v1/layer-assets…`, and two new tables,
   `layer_assets` and `layer_asset_uses`. Concept in `docs/UI_CONCEPT.md` (German).
 - **Scripted MCP demos** (`demo/mcp/`, German): a walkthrough of the learning-place analysis
-  for Erfurt through the MCP server and nine more scripts for other target groups, each with a
-  recorded run.
+  for Erfurt through the MCP server (`lernort_walkthrough.py`) and nine more scripted demos for
+  other target groups in `zielgruppen.py`, each with a recorded run (`sample-run.md` and
+  `runs/`).
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
@@ -60,32 +64,23 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Changed
 
-- **Supply and demand and Huff leave out demand outside the workspace area.** Demand in the
-  2 km data margin used to count and looked underserved, because the supply that serves it
-  from farther out is not loaded. Facilities in the margin still count as supply. Results of
-  `supply-demand` and `huff` for stacks with an area change; `demo/analysis/sample-report.md`
-  was recorded again.
-- `PATCH /workspaces/{id}/layers/{layer_id}` checks tags as on creation, can change or clear
-  `value_tag` and clear `reach_m`, and sets `metadata.needs_rebuild` when tags, area,
-  resolution or `value_tag` change.
-- Catalog entry `parks` is now "Parks and nature reserves" (`leisure=park|nature_reserve`);
-  `leisure=garden` mostly matched private and allotment gardens.
-- User-facing texts match the code: `GET /` points to `/openapi.json` and says whether the
-  interactive docs are on; the startup log no longer prints a `/docs` link when they are off;
-  area-limit errors state the real limit (54.5 km including the data margin); quota errors no
-  longer offer a plan upgrade that does not exist; layer texts no longer mention TigerGraph;
-  the method texts of score and huff name the Gaussian cut-off and the 100 m minimum
-  distance; catalog and MCP texts say that a layer needs a name; the top-cells tool describes
-  which cells it scores.
+- `PATCH /workspaces/{id}/layers/{layer_id}` checks new tags as on creation and sets
+  `metadata.needs_rebuild` when tags, area, resolution or `value_tag` change; the layer keeps
+  its features until it is rebuilt. It also changes the new layer settings (`polarity`,
+  `weight`, `reach_m`, `max_count`, `value_tag`); `null` clears `reach_m` and `value_tag`.
+- Texts that existed on `main` now match the code: `GET /` points to `/openapi.json` and says
+  whether the interactive docs are on; the startup log no longer prints a `/docs` link when
+  they are off; quota errors no longer offer a plan upgrade that does not exist; layer texts
+  no longer mention TigerGraph.
 - Dashboard landing page: no more claims of TigerGraph, graph queries, routing, customers or a
   free trial, no links to missing pages, license and OpenStreetMap attribution added. The
   billing page is marked as a design preview, and the settings page no longer hard-codes
   limits.
-
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
-  rewritten to describe the current code and the real state of the deployment drafts.
+- `ARCHITECTURE.md` and `DEPLOYMENT.md` moved from the repository root to
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+  and rewritten to describe the current code and the real state of the deployment drafts.
 - Example configuration files (`.env.example`, `geoqb-api/.env.example`,
   `geoqb-web/.env.local.example`) now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
@@ -126,8 +121,6 @@ Changes since the last state of `main` (merge of pull request #6).
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.dev.yml` uses the
   development image.
-- `demo/start.sh` no longer picks Python 3.9, on which the MCP server cannot be installed;
-  the demo needs Python 3.10 to 3.12.
 - The dashboard login page no longer links to a password reset page that does not exist; it
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
@@ -146,9 +139,9 @@ Changes since the last state of `main` (merge of pull request #6).
 - Internal business documents, duplicate READMEs, a checked-in virtual environment, editor
   and OS files and pitch material.
 - Generated documents that described features GeoQB does not have (Stripe billing, SendGrid
-  e-mail, Redis caching, learner journeys): `docs/MODULES.md`, `docs/DEPLOYMENT_GUIDE.md`,
-  `docs/QUICKSTART.md`, `docs/LOCAL_DEVELOPMENT.md`, `docs/TEST_LOCALLY.md`,
-  `docs/SAAS_README.md`, `docs/SAAS_IMPLEMENTATION_GUIDE.md` and `docs/manuals/`.
+  e-mail, Redis caching, learner journeys), all in the repository root: `MODULES.md`,
+  `DEPLOYMENT_GUIDE.md`, `QUICKSTART.md`, `LOCAL_DEVELOPMENT.md`, `TEST_LOCALLY.md`,
+  `SAAS_README.md`, `SAAS_IMPLEMENTATION_GUIDE.md` and `MANUALS/`.
 - Dashboard packages that were never imported: `deck.gl`, `@deck.gl/geo-layers`,
   `@deck.gl/layers`, `mapbox-gl`, `react-map-gl`, `recharts` and `date-fns`, and the CSS
   rules for Mapbox GL. The maps use Leaflet.
@@ -162,10 +155,11 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Notes for upgrading
 
-- There are no database migrations. Databases created before the first changes on this list
-  (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
-  new tables, which are created at startup, so databases from after those changes keep
-  working.
+- There are no database migrations. Recreate every database that was created before the
+  supply-and-demand models (commit e0316ff, which added columns to the tables `layers` and
+  `layer_features`); this includes every database from `main` before this work. Databases
+  created by `demo/start.sh` are newer. The layer library only adds tables, which are created
+  at startup, so databases from after that change keep working.
 - The draft development stack with PostgreSQL and Redis moved from `docker-compose.yml` to
   `docker-compose.dev.yml`, so that `docker compose up` in the repository root starts the
   demo. The `Makefile`, `start.sh` and `start.bat` use the new name; call Compose yourself
@@ -175,4 +169,4 @@ Changes since the last state of `main` (merge of pull request #6).
   by the `frontend` service of `docker-compose.dev.yml`, now use Node.js 22 instead of 20 and 18.
   Run `npm ci` in `geoqb-web/` again after pulling.
 
-[Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD
+[Unreleased]: https://github.com/GeoQB/geoqb/compare/393955c...HEAD
