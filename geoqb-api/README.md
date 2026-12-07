@@ -10,14 +10,15 @@ the [demo](../demo/).
 
 ## Run it
 
-The quickest way is the demo from the repository root, which installs and starts the API on
-SQLite and creates a demo account:
+You need Python 3.10 to 3.12; the pinned requirements do not build on 3.13. The quickest way
+is the demo from the repository root, which installs and starts the API on SQLite and creates
+a demo account:
 
 ```bash
 demo/start.sh
 ```
 
-To run it by hand you need Python 3.10 to 3.12 (the pinned requirements do not build on 3.13):
+To run it by hand:
 
 ```bash
 cd geoqb-api
@@ -39,6 +40,7 @@ The API listens on `http://127.0.0.1:8000`. `GET /health` reports its status,
 | Workspaces ("stacks") | create with an optional area (center, radius up to 25 km, H3 resolution), list, read, rename, delete |
 | Layers | build from OpenStreetMap tags in the background, upload your own points with values, rebuild, delete |
 | Catalog | ready-made layer definitions in seven topics, searchable in English and German |
+| Layer library | save layer definitions with a version, build them in any stack with an area, bring built layers up to date; preview what tags find in an area without building a layer |
 | Queries | describe, score, top-cells, stats, profiles, compare-profiles, supply-demand (2SFCA), huff |
 
 Every query answer carries the source, license and fetch time of each layer it used.
@@ -69,8 +71,9 @@ The tests never contact Overpass.
 - Layer building runs inside the API process, one Overpass request at a time. Run one process.
 - Data comes from public Overpass servers, which are often slow or down. See
   [When layers fail](../docs/GETTING_STARTED.md#when-layers-fail-overpass).
-- Several settings (Redis, TigerGraph, SendGrid, Stripe) are not used; three of them are
-  required anyway. See [Configuration](../docs/CONFIGURATION.md#settings-without-effect).
+- Several settings (Redis, TigerGraph, SendGrid, Stripe) are not used; four of them
+  (`REDIS_URL`, `TIGERGRAPH_HOST`, `TIGERGRAPH_USERNAME`, `TIGERGRAPH_PASSWORD`) are required
+  anyway. See [Configuration](../docs/CONFIGURATION.md#settings-without-effect).
 
 OpenStreetMap data is © OpenStreetMap contributors and available under the
 [Open Database License](https://www.openstreetmap.org/copyright).
