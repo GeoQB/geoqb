@@ -15,14 +15,19 @@ this work.
   Overpass, places each on the H3 grid and stores it. Requests are cached for 24 hours,
   serialized and sent to several public Overpass servers in turn until one answers, with
   retries; two builds or previews of the same tags and area at the same time ask Overpass only
-  once. Layer status and error messages show progress and failures.
+  once. Layer status and error messages show progress and failures. Tags are checked before
+  they go into a query: keys and values hold letters, digits, `_`, `:` and `-`, and a value is
+  `*` (any value) or plain values separated by `|`; anything else, such as `school*` or
+  `school|`, is refused (422).
 - **Workspace areas.** A workspace ("stack") can define a center, a radius of up to 25 km and
-  an H3 resolution shared by its layers. Data is loaded for the square around the area, at
-  least 2 km beyond the radius, so that places near the edge are not undervalued.
+  an H3 resolution from 7 to 10 shared by its layers. Data is loaded for the square around the
+  area, at least 2 km beyond the radius, so that places near the edge are not undervalued.
 - **Queries**: `describe`, `score`, `top-cells` and `stats`. Every query answer carries the
   source, license (none for uploaded layers) and fetch time of the layers it used
-  (`provenance`). Searches for nearby features cover the whole requested distance in every
-  direction.
+  (`provenance`), where `needs_rebuild` marks a layer whose definition changed after its data
+  was fetched. Layers that are not built are left out and listed under `layers_not_ready`; for
+  a failed one the note says that it stays out until a rebuild succeeds. Searches for nearby
+  features cover the whole requested distance in every direction.
 - **Potential score with profiles.** Gaussian distance decay up to a reach per layer, a cap
   on the features counted per layer (`max_count`), signed weights and polarity. Profiles are
   named weight sets per workspace; `compare-profiles` shows where two profiles disagree.
@@ -34,12 +39,13 @@ this work.
   such as residents.
 - **API keys** for scripts and agents (`X-API-Key` or `Bearer gqb_…`), with optional expiry.
 - **Tag catalog** with ready-made layer definitions in seven topics, searchable in English and
-  German. The search matches whole words first, also in the plural (`Bibliotheken`,
-  `Kindergärten`, `Supermärkte`), and parts of words only when no whole word matches; in a
-  compound a keyword at the end counts, or else one of at least five letters at the start
-  (`Stadtbibliothek`, `Industriegebiet`). So `parking`, `Parkplatz`, `Sparkasse` and
-  `Barrierefreiheit` find nothing unrelated, and compounds that start with a shorter keyword,
-  such as `Buslinie` or `Lärmschutz`, find nothing. `parks` covers `leisure=park` and
+  German. The search looks at each word of a query: as a whole word, also in the plural
+  (`Bibliotheken`, `Kindergärten`, `Supermärkte`), or else as part of a compound, where a
+  keyword at the end counts, or else one of at least five letters at the start
+  (`Stadtbibliothek`, `Industriegebiet`); so `Bushaltestelle Bibliothek` finds stops and
+  libraries. `parking`, `Parkplatz`, `Sparkasse` and `Barrierefreiheit` find nothing
+  unrelated, and compounds that start with a shorter keyword, such as `Buslinie` or
+  `Lärmschutz`, find nothing. `parks` covers `leisure=park` and
   `leisure=nature_reserve`, with the keywords Parkanlage, Grünanlage and Grünfläche, but not
   `leisure=garden`, which mostly marks private and allotment gardens.
 - **MCP server** (`geoqb-mcp/`) with 17 tools, so that AI agents can build and query stacks,
@@ -50,15 +56,30 @@ this work.
   repels (0.5 for +1 and −1), a demand layer counts in scores unless it gets weight 0, `ready`
   in `geoqb_get_stack` includes failed layers, a failed layer is removed before it is added
   again, objects count as one point, data is loaded in a margin around the area, and which
-  ranges the API enforces. Tests in `geoqb-mcp/tests` replace the API with a fake
-  (`pip install -e '.[test]'`); the workflow `mcp-ci.yml` runs them.
+  ranges the API enforces. They also say which cells `geoqb_compare_profiles` scores (those of
+  `geoqb_top_cells`), which run of the Huff model each part of a `geoqb_market_shares` answer
+  describes, that `geoqb_supply_demand` lists up to `limit` cells and weights
+  `demand_in_catchment` by distance, which resolutions `geoqb_create_stack` accepts (7 to 10;
+  9 or finer for the demand models) and that `geoqb_upload_layer` suits up to a few hundred
+  points; the API's endpoint descriptions say the same. `geoqb_get_stack` shows
+  `needs_rebuild` per layer. Tests in `geoqb-mcp/tests` replace the API with a fake
+  (`pip install -e '.[test]'`); the workflow `mcp-ci.yml` runs them. The code passes black and
+  ruff in the versions pinned for the API.
 - **Demo** (`demo/`): `demo/start.sh` installs and starts the API on SQLite and connects an
   agent (Python 3.10 to 3.12); `demo/analysis/run_demo.py` runs all three models for Erfurt,
   with a recorded report (German). The report explains contributions (weight × potential),
   lists each profile's weights, shows every weighted layer around the best cell with its count
   within 400 m and says when the OpenStreetMap data was fetched. The script calls the API on
   the port in `GEOQB_DEMO_PORT`, like `demo/start.sh`, and its usage line writes `report.md`,
-  not the recorded `sample-report.md`.
+  not the recorded `sample-report.md`. It gives the residential-buildings layer, the proxy for
+  demand, weight 0, also in an existing stack, so that it does not lead scores without a
+  profile, and the report labels `demand_in_catchment` as demand weighted by distance.
+  `demo/start.sh stop` waits up to 10 seconds; when the API is still finishing layer builds,
+  it says so, names the process and exits with 1, and `demo/start.sh` does not start a second
+  API on the same database meanwhile. `demo/start.sh` installs the packages again when
+  `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is newer than the last install
+  (not while the API runs) and says to restart a running agent when it writes a new key or API
+  address to `.mcp.json`.
 - **Layer library and layer editor** in the dashboard. A layer definition (tags and counting
   settings without an area) is kept in a per-user library and can be built in any stack;
   definitions are versioned. Library, editor and stack page tell a layer built from an older
@@ -69,11 +90,15 @@ this work.
   keeps a missing reach (a score then uses the reach of the query) and saves only the fields
   that changed; before a change to tags, size tag or counting settings, which raises the
   version, it says that layers already built stay as they are. Preview and statistics count
-  over the whole loaded box (the area plus the margin) and say so, and the editor says that
-  loading statistics counts as one query. Stacks are created by picking an area on a map
-  (Leaflet with OpenStreetMap tiles, configurable with `NEXT_PUBLIC_TILE_URL`). New API
-  endpoints `POST /api/v1/layer-preview` and `/api/v1/layer-assets…`, and two new tables,
-  `layer_assets` and `layer_asset_uses`. Concept in `docs/UI_CONCEPT.md` (German).
+  over the whole loaded box (the area plus the margin) and say so. The editor loads a layer's
+  statistics only on request, like the stack page, and says that each load counts as one
+  query; a saved definition without changes is built as it is ("Build in …"). Stacks are
+  created by picking an area on a map (Leaflet with OpenStreetMap tiles, configurable with
+  `NEXT_PUBLIC_TILE_URL`) and a grid named by its use (8 regions and small towns, 9 cities,
+  10 neighborhoods). New API endpoints `POST /api/v1/layer-preview` and
+  `/api/v1/layer-assets…`, and two new tables, `layer_assets` and `layer_asset_uses`. `apply`
+  also builds a layer that still waits for a rebuild, for example after an `apply` with
+  `rebuild=false`. Concept in `docs/UI_CONCEPT.md` (German).
 - **Scripted MCP demos** (`demo/mcp/`, German): a walkthrough of the learning-place analysis
   for Erfurt through the MCP server (`lernort_walkthrough.py`) and nine more scripted demos for
   other target groups in `zielgruppen.py`, each with a recorded run (`sample-run.md` and
@@ -81,7 +106,8 @@ this work.
   and the analysis report show how far candidates and cells lie from the center and flag those
   within 2 km of the edge, where the models leave out the demand beyond the area; 07 to 09
   list the edge effect among their limits. Demo 05 places the Zughafen Kulturbahnhof at its own
-  coordinates, not at a stop. The German guides document the demo names and `--cleanup` and
+  coordinates, not at a stop. Demo 08 labels `demand_in_catchment` as demand weighted by
+  distance. The German guides document the demo names and `--cleanup` and
   start the dashboard with `npm ci` and `NEXT_PUBLIC_API_URL`, like the English ones.
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
@@ -110,7 +136,11 @@ this work.
   it is rebuilt. A layer in a workspace with a resolution cannot change it, and an uploaded
   layer cannot change `bbox`, `resolution` or `value_tag` (409). `PATCH` also changes the new
   layer settings (`polarity`, `weight`, `reach_m`, `max_count`, `value_tag`); `null` clears
-  `reach_m` and `value_tag`.
+  `reach_m` and `value_tag`. Sending the layer's current `bbox` back is no change, also the
+  zero-size box of an upload of one point.
+- Layers accept H3 resolutions 7 to 10 instead of 0 to 15, and so do workspaces, uploads and
+  previews (422 otherwise): finer grids slow every query down (23 s instead of 0.1 s for a
+  small stack at resolution 13), coarser ones leave small areas without cells.
 - Creating a layer with `layer_type` `upload` is refused (422); the value marks uploaded
   layers, which cannot be rebuilt. The `bbox` fields in the OpenAPI schema say that latitude
   comes first.
@@ -123,8 +153,9 @@ this work.
   that scores and analyses run through the API or an agent, while the browser builds and
   checks stacks. The overview no longer shows an invented $99 upgrade offer or a query counter
   that always showed 0, sign-up no longer hard-codes plan limits, and the remaining "spatial
-  knowledge graphs" wording is gone. The billing and settings pages are marked as design
-  previews.
+  knowledge graphs" wording is gone. The overview writes the plan as a word ("Professional")
+  and puts its three tiles side by side only from 1024 px, so that the name fits. The billing
+  and settings pages are marked as design previews.
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
 - `ARCHITECTURE.md` and `DEPLOYMENT.md` moved from the repository root to
@@ -191,6 +222,8 @@ this work.
   banner; `script/bootstrap.sh` no longer clears the screen at the end, which hid a failed
   install; `getURL` in `tebiS3Store/uplaodReport.py` no longer appends a fixed query string to
   every link, which made the links unusable, and asks boto3 for a signed link instead.
+- pyGeoQB: `describe()` of the population data, which `gqws ls` and `gqws init` call, no
+  longer opens the downloaded file for writing, which emptied it.
 - The dashboard builds: missing API client and auth store added, type and lint errors fixed,
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.dev.yml` uses the
@@ -200,13 +233,15 @@ this work.
   "email-validator is not installed". The runtime stage now installs `requirements.txt` from
   the builder's wheels only.
 - The dashboard login page no longer links to a password reset page that does not exist; it
-  says to ask the admin instead. The "remember me" box, which did nothing, is gone.
+  says that there is no password reset, and that whoever runs the server can only replace a
+  password directly in the database. The "remember me" box, which did nothing, is gone.
 - Login and sign-up no longer crash on e-mail addresses the API rejects, and no longer call a
   blocked or missing API "wrong credentials": they show the API's message, and when the API
   does not answer, what to check (`CORS_ORIGINS`).
 - The dashboard's settings page no longer reports "Settings saved successfully!" for profile
-  and password changes that are never sent: it shows name, e-mail and plan and keeps the
-  password, two-factor and notification forms disabled.
+  and password changes that are never sent: it shows name, e-mail and plan, keeps the
+  password, two-factor and notification forms disabled and says that there is no supported way
+  yet to change a password or e-mail address or to delete an account.
 - Sign-up no longer requires agreeing to Terms of Service and a Privacy Policy that do not
   exist, and the overview's "View Documentation" opens the documentation on GitHub instead of a
   missing `/docs` page.
@@ -247,6 +282,8 @@ this work.
   `pyGeoQB/img.png` and `pyGeoQB/docs/img.png`, which named commands that do not exist;
   `pyGeoQB/tempDUMP.tsv` and the placeholder tests in `pyGeoQB/test/`; and the path of a local
   folder stored in the layer definition spreadsheet in `pyGeoQB/docs/`.
+- The `./pyGeoQB` mount of the API container in `docker-compose.dev.yml` and the commented
+  pyGeoQB line in `geoqb-api/requirements.txt`; the API does not use pyGeoQB.
 
 ### Security
 
@@ -258,6 +295,17 @@ this work.
   image.
 - The release checklist in [RELEASING](RELEASING.md) includes a check for credentials in
   images, PDFs and archives, which most secret scanners do not read.
+- With `DEBUG=true` the API logs SQL statements without their parameter values. E-mail
+  addresses, password hashes and uploaded points no longer end up in the log or in database
+  error messages, such as a failed layer's `error_message`.
+- `docker-compose.prod.yml` stops unless `SECRET_KEY` and `POSTGRES_PASSWORD` are set; before,
+  it fell back to the public placeholders "generate-a-secure-key-here" and
+  "change-this-password".
+- Git ignores `.env` files of every name except the `*.example` templates, SQLite databases
+  (`*.db`, `*.db-journal`) and the dumps of `make backup-db` in `backups/`, which hold accounts
+  with password and API-key hashes.
+- `demo/start.sh` makes `demo/.data/` (database, log, API key) readable only by its owner.
+- pyGeoQB: `initTG` no longer prints the TigerGraph API token it requests.
 
 ### Notes for upgrading
 
@@ -266,10 +314,16 @@ this work.
   `layer_features`); this includes every database from `main` before this work. Databases
   created by `demo/start.sh` are newer. The layer library only adds tables, which are created
   at startup, so databases from after that change keep working.
-- The API's pinned packages changed (see Changed). `demo/start.sh` installs packages only into
-  missing virtual environments, so install them again after pulling:
+- The API's pinned packages changed (see Changed). `demo/start.sh` installs the packages again
+  when `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is newer than its last
+  install, though not while the API runs; virtual environments made by an older
+  `demo/start.sh` are updated on its first start. Without the script, run
   `geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt` and
-  `geoqb-mcp/.venv/bin/pip install -e geoqb-mcp`, or delete both `.venv` folders.
+  `geoqb-mcp/.venv/bin/pip install -e geoqb-mcp`.
+- The API accepts H3 resolutions 7 to 10 only. Workspaces and layers stored with another
+  resolution keep working, but requests that set one are refused (422).
+- `docker-compose.prod.yml` needs `SECRET_KEY` and `POSTGRES_PASSWORD` in the environment or in
+  the `.env` next to it ([Configuration](docs/CONFIGURATION.md#root-envexample)).
 - The draft development stack with PostgreSQL and Redis moved from `docker-compose.yml` to
   `docker-compose.dev.yml`, so that `docker compose up` in the repository root starts the
   demo. The `Makefile`, `start.sh` and `start.bat` use the new name; call Compose yourself
