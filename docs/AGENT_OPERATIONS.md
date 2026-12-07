@@ -64,7 +64,9 @@ flowchart LR
 ```
 
 - **MCP-Server:** eigenes Paket `geoqb-mcp/` auf Basis des Python-MCP-SDK. Er übersetzt
-  Tool-Aufrufe in API-Aufrufe und kürzt Antworten auf eine für Agenten brauchbare Größe.
+  Tool-Aufrufe in API-Aufrufe. Antworten der Abfragen gibt er unverändert weiter, nur Stapel-
+  und Schichtlisten kürzt er. Die Größe begrenzt `limit`: `geoqb_top_cells` mit `limit` 50
+  liefert für die zehn Schichten des Stapels „Demo Erfurt“ rund 110 KB JSON.
 - **API:** bleibt die einzige Stelle mit Fachlogik, Kontingenten und Zugriffsrechten.
   Dashboard und Agenten sehen dieselben Daten.
 - **Speicher:** eine relationale Datenbank, SQLite in der Demo, Postgres vorgesehen für den Betrieb (noch nicht erprobt). Die
@@ -98,9 +100,9 @@ vollständige Beschreibung steht in [`geoqb-mcp/README.md`](../geoqb-mcp/README.
 
 | Werkzeug | Zweck | API |
 |----------|-------|-----|
-| `geoqb_create_stack(name, center_lat, center_lon, radius_km, resolution, description)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten; die Daten werden 2 km über das Gebiet hinaus geladen. | `POST /workspaces` |
+| `geoqb_create_stack(name, center_lat, center_lon, radius_km, resolution, description)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten; die Daten werden im Quadrat um das Gebiet geladen, mindestens 2 km über den Radius hinaus. | `POST /workspaces` |
 | `geoqb_add_layer(stack_id, name, tags, polarity, weight, reach_m, max_count, value_tag)` | Fügt eine Schicht aus OpenStreetMap hinzu und startet den Aufbau. | `POST /workspaces/{id}/layers` |
-| `geoqb_upload_layer(stack_id, name, features, value_unit, source, polarity, weight, reach_m, max_count)` | Fügt eine Schicht aus eigenen Punkten mit Werten hinzu, vor allem für Nachfrage (Einwohner). Sofort fertig. Eine Nachfrageschicht bekommt das Gewicht 0, sonst zählt sie in Bewertungen wie jede andere Schicht. | `POST /workspaces/{id}/layers/upload` |
+| `geoqb_upload_layer(stack_id, name, features, value_unit, source, polarity, weight, reach_m, max_count)` | Fügt eine Schicht aus eigenen Punkten mit Werten hinzu, vor allem für Nachfrage (Einwohner). Sofort fertig. Eine Nachfrageschicht bekommt das Gewicht 0, sonst zählt sie in Bewertungen wie jede andere Schicht. Die Punkte stehen im Werkzeugaufruf selbst; das passt für einige hundert Punkte. Größere Daten wie ein Zensus-Gitter über die API hochladen und dem Agenten die Schicht-ID geben. | `POST /workspaces/{id}/layers/upload` |
 | `geoqb_get_stack(stack_id, wait_seconds)` | Zeigt Schichten mit Status, Anzahl der Objekte und Fehlermeldung; wartet auf Wunsch bis zu 120 s auf den Aufbau. `ready` ist wahr, sobald keine Schicht mehr wartet oder aufgebaut wird, auch wenn welche gescheitert sind. | `GET /workspaces/{id}`, `GET /workspaces/{id}/layers` |
 | `geoqb_list_stacks()` | Zeigt die eigenen Stapel. | `GET /workspaces` |
 | `geoqb_remove_layer`, `geoqb_delete_stack` | Entfernt eigene Schichten oder Stapel. | `DELETE …` |

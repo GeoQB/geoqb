@@ -28,10 +28,10 @@ GeoQB is a **preview**. There is no tagged release yet.
 
 | Component | Path | Status |
 |---|---|---|
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 89 tests. |
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 115 tests. |
 | MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
 | Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
-| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; no queries or profiles yet; the billing page is a design preview. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; statistics on request, no other queries and no profiles yet; the settings and billing pages are design previews. |
 | Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.dev.yml`](docker-compose.dev.yml), [`start.sh`](start.sh), [`start.bat`](start.bat), [`Makefile`](Makefile), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
 | pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
 | Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
@@ -52,14 +52,13 @@ demo/start.sh
 
 The script installs the API and the MCP server into two virtual environments, starts the API
 at `http://127.0.0.1:8000` with a local SQLite database, creates a demo account with an API
-key and writes `.mcp.json`. The `start.sh` in the repository root is something else: a draft
-that starts the development stack in `docker-compose.dev.yml`, with PostgreSQL and Redis (see
-[Deployment](docs/DEPLOYMENT.md#makefile-startsh-startbat)).
-Then:
+key and writes `.mcp.json`. Then:
 
 - **Ask an agent.** Start an MCP-capable agent such as Claude Code in the repository root. It
-  finds the GeoQB tools. Ask, for example, "Build a stack for Erfurt with libraries, cafés and
-  public transport and show me the best places."
+  finds the GeoQB tools. On first start it asks whether to use the `geoqb` server from
+  `.mcp.json`; confirm it. In Claude Code `/mcp` shows whether the server is connected. Ask,
+  for example, "Build a stack for Erfurt with libraries, cafés and public transport and show
+  me the best places."
 - **Use curl.** [Getting started](docs/GETTING_STARTED.md) builds a stack and runs every query
   step by step, with real output.
 - **Run the analysis demo.** `geoqb-api/.venv/bin/python demo/analysis/run_demo.py` builds ten
@@ -71,9 +70,11 @@ Then:
 - **Open the dashboard.** Create stacks and build layers with the editor; see
   [`geoqb-web/`](geoqb-web/).
 
-`demo/start.sh stop` stops the API. OpenStreetMap data comes from public Overpass servers,
-which are often slow or down; [Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass)
-shows what to do.
+`demo/start.sh stop` stops the API. The `start.sh` in the repository root is something else: a
+draft that starts the development stack in `docker-compose.dev.yml`, with PostgreSQL and Redis
+(see [Deployment](docs/DEPLOYMENT.md#makefile-startsh-startbat)). OpenStreetMap data comes from
+public Overpass servers, which are often slow or down;
+[Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass) shows what to do.
 
 ## What you can do
 
@@ -94,7 +95,7 @@ straight-line distances and on assumptions such as profile weights; read
 
 | | |
 |---|---|
-| [Getting started](docs/GETTING_STARTED.md) | Run the demo, build and query a stack with curl, an agent and the dashboard |
+| [Getting started](docs/GETTING_STARTED.md) | Run the demo, build and query a stack with curl and an agent, look at it in the dashboard |
 | [Concepts](docs/CONCEPTS.md) | Stacks, layers, H3 cells, catalog, profiles, provenance |
 | [Methods](docs/METHODS.md) | How results are computed, their limits, references |
 | [API](docs/API.md) | Authentication, quotas, errors, endpoints |
@@ -133,12 +134,14 @@ block, the source and license of the layers it used; for uploaded layers it show
 given at upload and no license.
 
 [`workspace/`](workspace/) also holds population values from Meta's Data for Good program
-(HDX dataset "Germany: High Resolution Population Density Maps + Demographic Estimates",
+(HDX dataset
+"[Germany: High Resolution Population Density Maps + Demographic Estimates](https://data.humdata.org/dataset/germany-high-resolution-population-density-maps-demographic-estimates)",
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The credit their license asks for,
 and how pyGeoQB changed the values, are in
 [`workspace/README.md`](workspace/README.md#sources-and-licenses).
 
-[`pyGeoQB/`](pyGeoQB/) also holds files that come from third parties or have no recorded
-origin, for example a TigerGraph GraphStudio export that contains source files of TigerGraph.
-[Third-party files](pyGeoQB/README.md#third-party-files) in its README lists each of them with
-its origin and terms.
+[`pyGeoQB/`](pyGeoQB/) also holds a TigerGraph GraphStudio export that contains source files of
+TigerGraph and files without a recorded origin.
+[Third-party files](pyGeoQB/README.md#third-party-files) in its README describes it, together
+with the third-party files that were removed because no permission to share them was
+recorded.

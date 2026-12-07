@@ -147,7 +147,7 @@ Schreibweise an. Solange etwas falsch ist, sind Vorschau und Speichern gesperrt.
 
 ![Prüfung beim Tippen](images/ui/editor-validation.png)
 
-**Vorschau.** Zählt, was die Tags im Gebiet des gewählten Stapels finden: Anzahl der Objekte,
+**Vorschau.** Zählt, was die Tags um den gewählten Stapel finden: Anzahl der Objekte,
 belegte H3-Zellen, Abdeckung (Anteil der Zellen mit mindestens einem Objekt), häufigste
 Tag-Werte, Beispiele mit Link zu OpenStreetMap und eine Karte mit Gebiet (Kreis), geladenem
 Ausschnitt (gestrichelt) und den Objekten als Punkte. Objekte, Zellen und Abdeckung zählen im
@@ -178,7 +178,9 @@ die alten, ohne Hinweis. Die Entscheidung dazu:
   geladen wird. Das wirkt ab dem nächsten Score.
 - Ändert man Tags oder Größen-Tag, kündigt der Editor **vor** dem Speichern den Neuaufbau an
   (Dauer, kein zusätzliches Kontingent, Schicht fehlt so lange in Scores) und der Knopf heißt
-  "Save and rebuild". Speichern ohne Neuaufbau bietet er nicht an.
+  "Save and rebuild". Speichern ohne Neuaufbau bietet er nicht an. Scheitert der Neuaufbau,
+  etwa weil kein Overpass-Server antwortet, bleibt die Schicht mit Status `failed` aus allen
+  Antworten draußen, bis ein späterer Neuaufbau gelingt; ihre alten Objekte zählen nicht mehr.
 - Entsteht der Zustand trotzdem (über die API, durch einen Agenten, nach einem Abbruch),
   setzt die API `metadata.needs_rebuild`. Die Oberfläche zeigt dann "definition changed, data
   is old" mit "Rebuild now".
@@ -239,8 +241,10 @@ Braucht in der API, dass Nutzungsereignisse den API-Key festhalten; heute tun si
 **Weggelassen in der ersten Fassung**, neben dem oben Genannten: Hexagon-Darstellung auf den
 Karten (die Vorschau zeigt Punkte), Gebiete als Polygon oder Gemeindegrenze, eigene Daten
 hochladen in der Oberfläche (geht über die API), deutsche Sprachfassung der Oberfläche,
-Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen gehören nicht zu dieser Fassung
-(die Abrechnungsseite ist ein Gestaltungsentwurf ohne Funktion).
+Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen gehören nicht zu dieser Fassung:
+Beide Seiten sind Gestaltungsentwürfe ohne Funktion. Die Einstellungsseite zeigt nur Name,
+E-Mail und Tarif; Passwort, Name, E-Mail, Zwei-Faktor-Anmeldung und Benachrichtigungen lassen
+sich weder dort noch über die API ändern.
 
 ## 6. Änderungen an der API
 

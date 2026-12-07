@@ -32,6 +32,10 @@ What the API does today, so that you can judge where to run it:
   another account loaded the same tags for the same area within that time.
 - **Signup is open** and needs no e-mail verification. There is no password reset, no rate
   limiting of logins and no account lockout.
+- **Passwords, e-mail addresses and accounts cannot be changed or deleted**, neither in the API
+  nor in the dashboard, and GeoQB has no tool for operators to do it either. A user whose
+  password leaked cannot change it; the only way is a direct change to the `users` table of the
+  database, where passwords are bcrypt hashes.
 - **Overpass queries** are built from layer tags, which are checked against a restricted
   character set before they become part of a query. Building or previewing a layer sends its
   tags and the stack's area to the Overpass servers in `OVERPASS_URLS`. The defaults are public

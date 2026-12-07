@@ -28,7 +28,8 @@ reads `.mcp.json`, started in the repository root gets the GeoQB tools. See
 
 For another API or account, install the server in its own virtual environment and configure
 `GEOQB_API_URL` and `GEOQB_API_KEY` as described in the
-[MCP server README](../geoqb-mcp/README.md#setup).
+[MCP server README](../geoqb-mcp/README.md#setup). The server reads both only when it starts:
+after a new key or URL, restart the agent. With an old key every tool answers with error 401.
 
 A new account is on the free plan. With the API's defaults that allows 5 layers in total and
 100 queries a month ([Configuration](CONFIGURATION.md#quotas)). The recorded learning-place
@@ -63,6 +64,12 @@ The server sends these instructions to the agent when it connects (`INSTRUCTIONS
    `geoqb_market_shares` (Huff). A demand layer also counts in scores like any other layer,
    so it gets weight 0 (`geoqb_upload_layer` and `geoqb_add_layer` both take a `weight`).
 
+`geoqb_upload_layer` takes the points inside the tool call, and the MCP server cannot read a
+file or a URL. That suits up to a few hundred points. Upload larger data, such as a census
+grid, with `POST /api/v1/workspaces/{id}/layers/upload`
+([Getting started](GETTING_STARTED.md#4-supply-demand-and-competition)) and give the agent the
+layer id.
+
 A failed layer is removed with `geoqb_remove_layer` and added again; adding it again without
 removing it leaves the failed layer in the stack, where it keeps a layer slot. Layers that are
 not ready are left out of answers and listed under `layers_not_ready`. Agents are told to
@@ -81,7 +88,9 @@ cite the source, license and fetch time from the `provenance` block.
 Some API functions have no tool: changing a stack or a layer, rebuilding a layer in place
 (`reingest`), deleting a profile, the layer library and preview (`/layer-assets`,
 `/layer-preview`), and API key management. Agents remove and add a layer instead of changing
-or rebuilding it.
+or rebuilding it. The layer added again gets a new id, and profiles refer to layers by id: set
+every profile that used the old layer again with the new id (`geoqb_set_profile`), or the
+layer has weight 0 in it.
 
 ## What agents should and should not conclude
 
@@ -92,6 +101,8 @@ Answers are only as good as the data and the assumptions behind them. A good age
 - says that distances are straight lines and that weights, reaches and Huff exponents are
   assumptions;
 - does not treat a missing feature as proof that nothing is there;
+- does not read a count of features as a count of places: OpenStreetMap often maps one stop
+  as several objects (stop positions and platforms), see [Methods](METHODS.md#7-limitations);
 - compares scores only within one weighting: each repelling layer lowers the best possible
   score (with weights +1 and −1 it is 0.5), so a score well below 1 can be the best there is
   ([Methods](METHODS.md#combining-layers));

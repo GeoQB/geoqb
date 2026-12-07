@@ -41,6 +41,10 @@ You need a running GeoQB API and an API key. The server reads two environment va
 | `GEOQB_API_URL` | `http://localhost:8000` | Base URL of the API, without `/api/v1` |
 | `GEOQB_API_KEY` | none | API key (`gqb_…`) |
 
+The server reads both only when it starts. After a new key or URL, for example after the demo
+was reset, restart the agent (or its `geoqb` server). With an old key every tool answers with
+error 401.
+
 Install the server in its own virtual environment in `geoqb-mcp/`. It needs newer versions of
 some packages than the API does, so do not share the API's environment. From the repository
 root:
@@ -133,9 +137,15 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
 - Every object is one point: ways and areas count at the center of their bounding box, so a
   long road or a large park is near only around its middle.
 - Distances are straight lines; weights, reaches and Huff exponents are assumptions.
+- `geoqb_upload_layer` takes the points inside the tool call; the server cannot read a file or
+  a URL. That suits up to a few hundred points. Upload larger data, such as a census grid, with
+  `POST /api/v1/workspaces/{id}/layers/upload`
+  ([Getting started](../docs/GETTING_STARTED.md#4-supply-demand-and-competition)) and give the
+  agent the layer id.
 - There is no tool to change a stack or a layer, rebuild a layer in place (`reingest`), delete
   a profile, use the layer library or the preview (`/layer-assets`, `/layer-preview`), or
-  manage API keys; use the API for those.
+  manage API keys; use the API for those. A layer that is removed and added again gets a new
+  id: set the profiles that used it again (`geoqb_set_profile`), or it has weight 0 there.
 
 OpenStreetMap data is © OpenStreetMap contributors and available under the
 [Open Database License](https://www.openstreetmap.org/copyright).

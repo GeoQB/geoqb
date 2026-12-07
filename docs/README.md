@@ -7,7 +7,7 @@ Start with the [README](../README.md) for an overview and with
 
 | Document | For | Language | Content |
 |---|---|---|---|
-| [Getting started](GETTING_STARTED.md) | everyone | English | Run the demo; build and query a stack with curl, an agent and the dashboard; Overpass troubleshooting |
+| [Getting started](GETTING_STARTED.md) | everyone | English | Run the demo; build and query a stack with curl and an agent, look at it in the dashboard; Overpass troubleshooting |
 | [Concepts](CONCEPTS.md) | everyone | English | Stack and workspace, layers, features and values, H3 cells, catalog, profiles, queries, provenance |
 | [Methods](METHODS.md) | analysts, anyone who reports results | English | Potential score, 2SFCA, Huff: formulas as implemented, limitations, references |
 | [API](API.md) | developers, script authors | English | Authentication, ownership, quotas, errors, endpoint list (generated) |
