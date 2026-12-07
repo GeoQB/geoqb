@@ -14,81 +14,145 @@ this work.
 - **Layers from OpenStreetMap.** The API fetches the objects matching a layer's tags from
   Overpass, places each on the H3 grid and stores it. Requests are cached for 24 hours,
   serialized and sent to several public Overpass servers in turn until one answers, with
-  retries. Layer status and error messages show progress and failures.
+  retries; two builds or previews of the same tags and area at the same time ask Overpass only
+  once. Layer status and error messages show progress and failures.
 - **Workspace areas.** A workspace ("stack") can define a center, a radius of up to 25 km and
-  an H3 resolution shared by its layers. Data is loaded with a 2 km margin so that places near
-  the edge are not undervalued.
-- **Queries**: `describe`, `score`, `top-cells` and `stats`, and every answer carries the
-  source, license and fetch time of its layers (`provenance`).
+  an H3 resolution shared by its layers. Data is loaded for the square around the area, at
+  least 2 km beyond the radius, so that places near the edge are not undervalued.
+- **Queries**: `describe`, `score`, `top-cells` and `stats`. Every query answer carries the
+  source, license (none for uploaded layers) and fetch time of the layers it used
+  (`provenance`). Searches for nearby features cover the whole requested distance in every
+  direction.
 - **Potential score with profiles.** Gaussian distance decay up to a reach per layer, a cap
   on the features counted per layer (`max_count`), signed weights and polarity. Profiles are
   named weight sets per workspace; `compare-profiles` shows where two profiles disagree.
 - **Supply and demand.** Features carry a value read from an OSM tag (`value_tag`) or
   uploaded. `supply-demand` computes a two-step floating catchment area (2SFCA); `huff`
   estimates market shares and what a candidate site would capture. Demand counts only inside
-  the workspace area; facilities in the 2 km margin count as supply.
+  the workspace area; facilities in the margin count as supply.
 - **Uploaded layers** from your own points with values, for data OpenStreetMap does not have,
   such as residents.
 - **API keys** for scripts and agents (`X-API-Key` or `Bearer gqb_…`), with optional expiry.
 - **Tag catalog** with ready-made layer definitions in seven topics, searchable in English and
-  German. `parks`, for example, covers `leisure=park` and `leisure=nature_reserve` but not
+  German. The search matches whole words first, also in the plural (`Bibliotheken`,
+  `Kindergärten`, `Supermärkte`), and parts of words only when no whole word matches; in a
+  compound a keyword at the end counts, or else one of at least five letters at the start
+  (`Stadtbibliothek`, `Industriegebiet`). So `parking`, `Parkplatz`, `Sparkasse` and
+  `Barrierefreiheit` find nothing unrelated, and compounds that start with a shorter keyword,
+  such as `Buslinie` or `Lärmschutz`, find nothing. `parks` covers `leisure=park` and
+  `leisure=nature_reserve`, with the keywords Parkanlage, Grünanlage and Grünfläche, but not
   `leisure=garden`, which mostly marks private and allotment gardens.
 - **MCP server** (`geoqb-mcp/`) with 17 tools, so that AI agents can build and query stacks,
-  and a role description for a learning-place analyst agent (German).
+  and a role description for a learning-place analyst agent (German). `geoqb_upload_layer`
+  takes `polarity`, `weight`, `reach_m` and `max_count` with the API's defaults, so that a
+  demand layer can get weight 0 and stay out of scores. The instructions and tool descriptions
+  say what agents need to read results right: the best possible score is below 1 when a layer
+  repels (0.5 for +1 and −1), a demand layer counts in scores unless it gets weight 0, `ready`
+  in `geoqb_get_stack` includes failed layers, a failed layer is removed before it is added
+  again, objects count as one point, data is loaded in a margin around the area, and which
+  ranges the API enforces. Tests in `geoqb-mcp/tests` replace the API with a fake
+  (`pip install -e '.[test]'`); the workflow `mcp-ci.yml` runs them.
 - **Demo** (`demo/`): `demo/start.sh` installs and starts the API on SQLite and connects an
   agent (Python 3.10 to 3.12); `demo/analysis/run_demo.py` runs all three models for Erfurt,
-  with a recorded report (German).
+  with a recorded report (German). The report explains contributions (weight × potential),
+  lists each profile's weights, shows every weighted layer around the best cell with its count
+  within 400 m and says when the OpenStreetMap data was fetched. The script calls the API on
+  the port in `GEOQB_DEMO_PORT`, like `demo/start.sh`, and its usage line writes `report.md`,
+  not the recorded `sample-report.md`.
 - **Layer library and layer editor** in the dashboard. A layer definition (tags and counting
   settings without an area) is kept in a per-user library and can be built in any stack;
-  definitions are versioned, and layers built from an older version are marked out of date.
-  The editor checks input as you type, draws the decay curve of the reach and previews what
-  the tags find in a stack's area. Stacks are created by picking an area on a map (Leaflet
-  with OpenStreetMap tiles, configurable with `NEXT_PUBLIC_TILE_URL`). New API endpoints
-  `POST /api/v1/layer-preview` and `/api/v1/layer-assets…`, and two new tables,
+  definitions are versioned. Library, editor and stack page tell a layer built from an older
+  version ("out of date") from one that was changed in its stack ("differs from library") and
+  ask before the definition replaces a layer's settings. "Build as is" on a catalog entry
+  reuses a library copy only if its whole definition is unchanged. The editor checks input as
+  you type, draws the decay curve of the reach, previews what the tags find around a stack,
+  keeps a missing reach (a score then uses the reach of the query) and saves only the fields
+  that changed; before a change to tags, size tag or counting settings, which raises the
+  version, it says that layers already built stay as they are. Preview and statistics count
+  over the whole loaded box (the area plus the margin) and say so, and the editor says that
+  loading statistics counts as one query. Stacks are created by picking an area on a map
+  (Leaflet with OpenStreetMap tiles, configurable with `NEXT_PUBLIC_TILE_URL`). New API
+  endpoints `POST /api/v1/layer-preview` and `/api/v1/layer-assets…`, and two new tables,
   `layer_assets` and `layer_asset_uses`. Concept in `docs/UI_CONCEPT.md` (German).
 - **Scripted MCP demos** (`demo/mcp/`, German): a walkthrough of the learning-place analysis
   for Erfurt through the MCP server (`lernort_walkthrough.py`) and nine more scripted demos for
   other target groups in `zielgruppen.py`, each with a recorded run (`sample-run.md` and
-  `runs/`).
+  `runs/`). The nine take their layers from the tag catalog where it has them. Demos 07 and 08
+  and the analysis report show how far candidates and cells lie from the center and flag those
+  within 2 km of the edge, where the models leave out the demand beyond the area; 07 to 09
+  list the edge effect among their limits. Demo 05 places the Zughafen Kulturbahnhof at its own
+  coordinates, not at a stop. The German guides document the demo names and `--cleanup` and
+  start the dashboard with `npm ci` and `NEXT_PUBLIC_API_URL`, like the English ones.
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
   contribution guide and a release checklist. Concept for agent-based operations (German).
+  Methods and Concepts cover what changes conclusions: weight overrides, what `order=worst`
+  lists, what the 2SFCA summary counts, the two runs in a Huff answer, the data margin, demand
+  at cell centers and places that OpenStreetMap maps as several objects; API and Architecture
+  say that a query blocks the API process. Getting started uploads its example residents with
+  `"weight": 0`. The agent documents say that the default free plan (5 layers, 100 queries a
+  month) is too small for an agent, that an API key can create and revoke keys, and how to set
+  up the MCP server for another API, starting with signup.
 - **Docker demo.** `docker compose up -d --build` in the repository root builds and starts the
   API with the demo scripts and the MCP server (`demo/docker/Dockerfile`) and the dashboard;
-  `compose.yaml` includes `demo/docker-compose.yml`, which defines the services; `docker exec geoqb-demo
-  geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
+  `compose.yaml` includes `demo/docker-compose.yml`, which defines the services; `docker exec
+  geoqb-demo geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
 - **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
   real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
   the profile Lernreise on H3 resolution 9.
 
 ### Changed
 
-- `PATCH /workspaces/{id}/layers/{layer_id}` checks new tags as on creation and sets
-  `metadata.needs_rebuild` when tags, area, resolution or `value_tag` change; the layer keeps
-  its features until it is rebuilt. It also changes the new layer settings (`polarity`,
-  `weight`, `reach_m`, `max_count`, `value_tag`); `null` clears `reach_m` and `value_tag`.
+- `PATCH /workspaces/{id}/layers/{layer_id}` checks new tags and a new `bbox` as on creation,
+  the area limit of 54.5 km included (422), and sets `metadata.needs_rebuild` when tags, area,
+  resolution or `value_tag` change; the layer keeps its features, which count as before, until
+  it is rebuilt. A layer in a workspace with a resolution cannot change it, and an uploaded
+  layer cannot change `bbox`, `resolution` or `value_tag` (409). `PATCH` also changes the new
+  layer settings (`polarity`, `weight`, `reach_m`, `max_count`, `value_tag`); `null` clears
+  `reach_m` and `value_tag`.
+- Creating a layer with `layer_type` `upload` is refused (422); the value marks uploaded
+  layers, which cannot be rebuilt. The `bbox` fields in the OpenAPI schema say that latitude
+  comes first.
 - Texts that existed on `main` now match the code: `GET /` points to `/openapi.json` and says
   whether the interactive docs are on; the startup log no longer prints a `/docs` link when
   they are off; quota errors no longer offer a plan upgrade that does not exist; layer texts
   no longer mention TigerGraph.
 - Dashboard landing page: no more claims of TigerGraph, graph queries, routing, customers or a
-  free trial, no links to missing pages, license and OpenStreetMap attribution added. The
-  billing page is marked as a design preview, and the settings page no longer hard-codes
-  limits.
+  free trial, no links to missing pages, license and OpenStreetMap attribution added. It says
+  that scores and analyses run through the API or an agent, while the browser builds and
+  checks stacks. The overview no longer shows an invented $99 upgrade offer or a query counter
+  that always showed 0, sign-up no longer hard-codes plan limits, and the remaining "spatial
+  knowledge graphs" wording is gone. The billing and settings pages are marked as design
+  previews.
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
 - `ARCHITECTURE.md` and `DEPLOYMENT.md` moved from the repository root to
   [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
   and rewritten to describe the current code and the real state of the deployment drafts.
-- Example configuration files (`.env.example`, `geoqb-api/.env.example`,
-  `geoqb-web/.env.local.example`) now list the settings the code reads.
+- The tracked root `.env.local` became `.env.example`; it, `geoqb-api/.env.example` and
+  `geoqb-web/.env.local.example` now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API and the
   dashboard, what `DEBUG` logs and what the demo and the compose files expose.
 - Third-party data is credited: the README's "License and data" limits the ODbL to the
   OpenStreetMap-derived data, [`workspace/README.md`](workspace/README.md#sources-and-licenses)
   gives the source, license (CC BY 4.0), citation and changes of the population values, and
   pyGeoQB's README lists its [third-party files](pyGeoQB/README.md#third-party-files).
+- [`workspace/README.md`](workspace/README.md) describes the sample graph as the files hold
+  it: there is one `fact` node, and the population values sit on 12 843 `observed_at` edges;
+  every edge is listed twice; `attributes.res` on `located_on_h3_cell` is an unset default; a
+  population value is the estimate at one source point in the cell, not the population of the
+  cell; the files came from `examples/test_szenario_1d.py`, not from `gql extract`.
+- pyGeoQB's README and QUICKSTART describe the code as it is: which CLI commands are not
+  implemented (`gql rm` and `extract-all`, `gqblend init` and `clear`) and which commands and
+  example scripts fail, and why; the four changes `requirements.txt` needs (scikit-learn,
+  `h3<4`, `pandas<2`, click) and the Python version that should fit (3.11, untried); where the
+  TigerGraph schema and queries are and that importing the GraphStudio export can overwrite a
+  TigerGraph instance; the `env.sh` variables `GEOQB_TG_GRAPHNAME` and `GEOQB_WORKSPACE_TC`;
+  that the population file must be downloaded by hand; that `gqws` and `gqblend` need the
+  Confluent settings to start; and that importing `geoqb_profiles.py` turns off certificate
+  checks. The claims of a Data Commons connector, of other graph databases and of SOLID
+  support are gone. `pyGeoQB/geoanalysis/README.md` is a short status note.
 - API code formatted with black and checked with ruff.
 - pyGeoQB: `tornado` raised from 5.0 to 6.6.1 in `pyGeoQB/requirements.txt` (security updates
   proposed by Dependabot); 6.6.1 needs Python 3.11 or later.
@@ -98,39 +162,66 @@ this work.
   (proposed by Dependabot). Both need Python 3.10 or later, so the API now needs Python 3.10
   to 3.12, and `geoqb-api/Dockerfile` and `geoqb-api/Dockerfile.dev` use Python 3.12
   instead of 3.9.
+- `jinja2` raised from 3.1.2 to 3.1.6, `python-jose` from 3.3.0 to 3.5.0 and `pytest` from
+  7.4.3 to 9.0.3 (security updates proposed by Dependabot).
 - `black` raised from 23.12.0 to 26.10.1 (proposed by Dependabot), and the API code
   reformatted with it; only blank lines and one pair of parentheses change.
 - `geoqb-web/Dockerfile`: Node.js 22, two stages, build arguments for the API URL and the map
-  tiles.
+  tiles. The dashboard turns off Next.js image optimization, which it does not use, and leaves
+  the image library `sharp` out of the standalone output (262 MB on Node.js 22 instead of
+  331 MB with it).
 - Dashboard: Next.js 16.5.1 and React 19 instead of Next.js 14.0.4 and React 18, with
   framer-motion 11.18 and lucide-react 0.397 (React 19 support starts with framer-motion
-  11.13.5 and lucide-react 0.397.0). `npm run lint` runs `eslint .` with ESLint 10 and the
-  flat config `eslint.config.mjs`, using the core-web-vitals config of eslint-config-next as
+  11.13.5 and lucide-react 0.397.0) and `@tanstack/react-query` 5.52.1 or later, the first
+  release that accepts React 19. `npm run lint` runs `eslint .` with ESLint 10 and the flat
+  config `eslint.config.mjs`, using the core-web-vitals config of eslint-config-next as
   before; Next.js 16 removed `next lint`. That config now also enforces the React Compiler
   rules of eslint-plugin-react-hooks 7 (for example no synchronous setState in effects, no
-  reading or writing refs during render), so code that passed lint before can fail now. This
-  takes up the Dependabot pull requests #13 to #16 (Next.js, PostCSS, ESLint, glob,
-  fast-xml-parser); `npm audit` reports no advisories for the dashboard.
+  reading or writing refs during render), so code that passed lint before can fail now.
+  `next.config.js` keeps `next dev` from writing an `AGENTS.md` for coding agents into
+  `geoqb-web/` and turns off the Next.js upgrade reminders. This takes up the Dependabot pull
+  requests #13 to #16 (Next.js, PostCSS, ESLint, glob, fast-xml-parser); `npm audit` reports
+  no advisories for the dashboard.
 
 ### Fixed
 
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
-  banner.
+  banner; `script/bootstrap.sh` no longer clears the screen at the end, which hid a failed
+  install; `getURL` in `tebiS3Store/uplaodReport.py` no longer appends a fixed query string to
+  every link, which made the links unusable, and asks boto3 for a signed link instead.
 - The dashboard builds: missing API client and auth store added, type and lint errors fixed,
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.dev.yml` uses the
-  development image.
+  development image. `geoqb-api/Dockerfile` builds an image that starts: it built its wheels
+  with `pip wheel --no-deps`, which dropped the extras of `pydantic[email]`,
+  `python-jose[cryptography]` and `uvicorn[standard]`, so the API stopped at startup with
+  "email-validator is not installed". The runtime stage now installs `requirements.txt` from
+  the builder's wheels only.
 - The dashboard login page no longer links to a password reset page that does not exist; it
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
+- Login and sign-up no longer crash on e-mail addresses the API rejects, and no longer call a
+  blocked or missing API "wrong credentials": they show the API's message, and when the API
+  does not answer, what to check (`CORS_ORIGINS`).
+- The dashboard's settings page no longer reports "Settings saved successfully!" for profile
+  and password changes that are never sent: it shows name, e-mail and plan and keeps the
+  password, two-factor and notification forms disabled.
+- Sign-up no longer requires agreeing to Terms of Service and a Privacy Policy that do not
+  exist, and the overview's "View Documentation" opens the documentation on GitHub instead of a
+  missing `/docs` page.
+- The dashboard no longer shows the previous user's stacks, layers and library entries after a
+  logout and a login or sign-up as someone else in the same tab, and no longer renders
+  dashboard pages before the login is confirmed.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
 - CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 22; GitHub's current
   runners no longer offer Python 3.9.
 - CI: `ci.yml`, which tested and released the unpublished pyGeoQB with Poetry and could no
   longer run, is replaced by `docs.yml`. It checks the links and anchors in all Markdown files
-  (new script `docs/scripts/check_links.py`) and the endpoint table in `docs/API.md`.
+  (new script `docs/scripts/check_links.py`) and the endpoint table in `docs/API.md`, which
+  `docs/scripts/api_endpoints.py` generates with the Auth column taken from the OpenAPI schema;
+  a `.env` in the directory it runs from no longer stops it.
 - CI: the build and deploy jobs of `backend-ci` and `frontend-ci` are switched off; they run
   only when the repository variable `GEOQB_DEPLOY` is `true`.
 
@@ -148,12 +239,25 @@ this work.
   rules for Mapbox GL. The maps use Leaflet.
 - TigerGraph's GSQL reference card (`pyGeoQB/docs/tigergraph/Query Language Cheatsheet.pdf`),
   a TigerGraph document; pyGeoQB's README links to TigerGraph's GSQL reference instead.
-- `pyGeoQB/docs/TODO.md`, a to-do note from 2022.
+- Third-party files in pyGeoQB that nobody had recorded permission to share:
+  `pyGeoQB/data/raw/German-Zip-Codes.csv`, a copy of a GitHub gist that names no license, and
+  `pyGeoQB/docs/images/Places-like-this.png` and `Places-like-this-large.png`, an unused
+  drawing marked "© semanpix.de".
+- Leftovers in pyGeoQB: `pyGeoQB/docs/TODO.md`, a to-do note from 2022; the CLI figures
+  `pyGeoQB/img.png` and `pyGeoQB/docs/img.png`, which named commands that do not exist;
+  `pyGeoQB/tempDUMP.tsv` and the placeholder tests in `pyGeoQB/test/`; and the path of a local
+  folder stored in the layer definition spreadsheet in `pyGeoQB/docs/`.
 
 ### Security
 
+- `docker-compose.dev.yml` publishes PostgreSQL, Redis, the API and the dashboard on
+  `127.0.0.1` only. Before, the database (password in the file), Redis (no password) and the
+  API with `DEBUG` on were open on every network interface of the host.
+- `geoqb-api/Dockerfile.dev` copies only `app/`, `tests/` and `pytest.ini`, so a local `.venv/`
+  or a SQLite database with accounts and password hashes no longer ends up in the development
+  image.
 - The release checklist in [RELEASING](RELEASING.md) includes a check for credentials in
-  images, PDFs and archives, which secret scanners do not read.
+  images, PDFs and archives, which most secret scanners do not read.
 
 ### Notes for upgrading
 
@@ -162,6 +266,10 @@ this work.
   `layer_features`); this includes every database from `main` before this work. Databases
   created by `demo/start.sh` are newer. The layer library only adds tables, which are created
   at startup, so databases from after that change keep working.
+- The API's pinned packages changed (see Changed). `demo/start.sh` installs packages only into
+  missing virtual environments, so install them again after pulling:
+  `geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt` and
+  `geoqb-mcp/.venv/bin/pip install -e geoqb-mcp`, or delete both `.venv` folders.
 - The draft development stack with PostgreSQL and Redis moved from `docker-compose.yml` to
   `docker-compose.dev.yml`, so that `docker compose up` in the repository root starts the
   demo. The `Makefile`, `start.sh` and `start.bat` use the new name; call Compose yourself
