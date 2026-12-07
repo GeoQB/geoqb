@@ -57,7 +57,9 @@ Before:
 
 - [ ] Decide what is released and the version number (see above).
 - [ ] All API tests pass: `cd geoqb-api && .venv/bin/python -m pytest -q`.
-- [ ] The MCP server's tests pass: `cd geoqb-mcp && .venv/bin/python -m pytest`.
+- [ ] The MCP server's tests pass: `cd geoqb-mcp && .venv/bin/python -m pytest`, with the
+      `test` extra installed (`.venv/bin/pip install -e '.[test]'` in `geoqb-mcp/`;
+      `demo/start.sh` installs the server without it).
 - [ ] Lint passes with the pinned tools: `.venv/bin/black --check .` and `.venv/bin/ruff check .`
       in `geoqb-api/`.
 - [ ] Dashboard checks pass: `npm run lint`, `npm run type-check`, `npm run build` in
@@ -115,7 +117,8 @@ Release:
 
 - [ ] The workflows in `.github/workflows/` pass on the pull request that brings the release
       to `main`. Backend CI/CD runs only when the pull request changes `geoqb-api/`, Frontend
-      CI/CD only when it changes `geoqb-web/`.
+      CI/CD only when it changes `geoqb-web/`, MCP server only when it changes `geoqb-mcp/` or
+      its workflow file; Docs and CodeQL always run.
 - [ ] Merge to `main`.
 - [ ] Tag: `git tag -a vX.Y.Z -m "GeoQB X.Y.Z"` and push the tag.
 - [ ] Create a GitHub release from the tag with the changelog section as notes.
@@ -131,6 +134,8 @@ After:
 These are not needed for a preview release, but are for a `1.0.0`:
 
 - database migrations (Alembic is already a dependency);
-- working CI for the API, the MCP server and the dashboard;
+- CI that has been seen passing on GitHub, with tests for the dashboard (CI only lints,
+  type-checks and builds it) and for the MCP server against a running API (its tests replace
+  the API with a fake);
 - a deployment that has run end to end ([Deployment](docs/DEPLOYMENT.md));
 - removal of the unused settings that are required at startup (TigerGraph, Redis).
