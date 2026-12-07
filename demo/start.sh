@@ -17,6 +17,11 @@ mkdir -p "$DATA"
 
 if [ "${1:-}" = "stop" ]; then
   if [ -f "$DATA/api.pid" ] && kill "$(cat "$DATA/api.pid")" 2>/dev/null; then
+    # Wait until the port is free, so that a start right after a stop works
+    for _ in $(seq 1 20); do
+      if ! kill -0 "$(cat "$DATA/api.pid")" 2>/dev/null; then break; fi
+      sleep 0.5
+    done
     echo "GeoQB API stopped."
   else
     echo "GeoQB API was not running."

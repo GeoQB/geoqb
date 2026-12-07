@@ -136,8 +136,10 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
         query: Free text in English or German, e.g. "library" or "bibliothek".
         topic: Restrict to one topic. Call without arguments to see all topics.
 
-    Returns entries with id, label, tags and a suggested polarity. Pass tags and
-    polarity to geoqb_add_layer unchanged.
+    Returns entries with id, label, tags and suggested polarity, reach_m,
+    max_count and value_tag. Pass them to geoqb_add_layer unchanged. The topic
+    "demand" holds a proxy for where people live, for geoqb_supply_demand and
+    geoqb_market_shares when no population data is at hand.
     """
     params = {k: v for k, v in {"q": query, "topic": topic}.items() if v}
     return _call("GET", "/catalog/tags", params=params)

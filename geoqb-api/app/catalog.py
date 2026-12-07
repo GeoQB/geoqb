@@ -207,6 +207,78 @@ CATALOG = [
 ]
 
 
+# Entries for supply-and-demand questions
+CATALOG += [
+    {
+        "id": "pharmacies",
+        "topic": "services",
+        "label": "Pharmacies",
+        "keywords": ["apotheke", "pharmacy", "medikamente"],
+        "tags": {"amenity": "pharmacy"},
+        "polarity": "positive",
+        "reach_m": 1000,
+        "max_count": 1,
+    },
+    {
+        "id": "doctors",
+        "topic": "services",
+        "label": "Doctors and clinics",
+        "keywords": ["arzt", "ärzte", "praxis", "doctor", "hausarzt"],
+        "tags": {"amenity": "doctors|clinic"},
+        "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 2,
+    },
+    {
+        "id": "supermarkets",
+        "topic": "services",
+        "label": "Supermarkets",
+        "keywords": ["supermarkt", "supermarket", "nahversorgung", "einzelhandel"],
+        "tags": {"shop": "supermarket"},
+        "polarity": "positive",
+        "reach_m": 1000,
+        "max_count": 2,
+    },
+    {
+        "id": "nightlife",
+        "topic": "leisure",
+        "label": "Bars, pubs and nightclubs",
+        "keywords": ["nachtleben", "bar", "kneipe", "club", "nightlife"],
+        "tags": {"amenity": "bar|pub|nightclub"},
+        # Attracts some groups and repels others; set the sign per profile
+        "polarity": "positive",
+        "reach_m": 600,
+        "max_count": 3,
+    },
+    {
+        "id": "residential_buildings",
+        "topic": "demand",
+        "label": "Residential buildings (proxy for where people live)",
+        "keywords": [
+            "wohnen",
+            "bevölkerung",
+            "einwohner",
+            "nachfrage",
+            "population",
+            "residents",
+            "demand",
+        ],
+        "tags": {
+            "building": (
+                "apartments|residential|house|detached|semidetached_house"
+                "|terrace|dormitory"
+            )
+        },
+        "polarity": "positive",
+        "reach_m": 500,
+        "max_count": 3,
+        # A building counts with its number of floors, or 1 where OSM has none.
+        # This is a rough stand-in for population, not a count of people.
+        "value_tag": "building:levels",
+    },
+]
+
+
 def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dict]:
     """
     Find catalog entries.
