@@ -51,14 +51,19 @@ Was daraus folgt und gebaut ist:
 
 - **Wiederverwenden.** Eine Definition wird in jedem Stapel mit einem Klick gebaut. Die
   Bibliothek zeigt, in welchen Stapeln sie liegt.
-- **Version und Abweichung.** Jede Änderung an Tags oder Zählweise erhöht die Version.
-  Bereits gebaute Schichten ändern sich dadurch **nicht** von selbst; sie werden als
-  "out of date" markiert und einzeln nachgezogen. Unterscheiden sich die Tags, wird dabei
-  neu gebaut, sonst nicht. Stillschweigendes Ändern aller Stapel würde Ergebnisse ändern,
-  die jemand schon verwendet hat.
+- **Version und Abweichung.** Jede Änderung an Tags, Größen-Tag oder Zählweise erhöht die
+  Version, eine an Name, Beschreibung oder Thema nicht. Bereits gebaute Schichten ändern sich
+  dadurch **nicht** von selbst; Bibliothek, Editor und Stapel-Ansicht markieren sie als
+  "out of date", und sie werden einzeln mit "update" nachgezogen. Unterscheiden sich Tags
+  oder Größen-Tag, wird dabei neu gebaut, sonst nicht. Stillschweigendes Ändern aller Stapel
+  würde Ergebnisse ändern, die jemand schon verwendet hat.
 - **Lokale Abweichung ist erlaubt.** Eine Schicht darf im Stapel anders eingestellt werden
-  als ihre Definition (etwa kürzere Reichweite in einer dichten Innenstadt). Die Oberfläche
-  zeigt dann "differs from library".
+  als ihre Definition (etwa kürzere Reichweite in einer dichten Innenstadt). Ist die
+  Definition seit dem Bau oder dem letzten "update" unverändert, zeigt die Oberfläche dann
+  "differs from library" mit "reset". "Update" und "reset" übernehmen die ganze Definition
+  und verwerfen damit auch lokale Einstellungen; beide fragen vorher nach. Wurden Definition
+  und Schicht beide geändert, steht nur "out of date": Die API speichert je Schicht nur die
+  Version, aus der sie stammt, und keinen Verlauf, mit dem sich beides trennen ließe.
 - **Übernehmen.** Eine Schicht ohne Definition, zum Beispiel von einem Agenten über die API
   gebaut, wird mit "keep" zur Definition in der Bibliothek.
 - **Der Katalog bleibt, was er ist:** eine mitgelieferte Liste von Vorlagen. "Adapt" kopiert
@@ -233,7 +238,7 @@ Neu, in eigenen Dateien (`api/v1/layer_assets.py`, `services/layer_preview.py`):
 | `GET/POST /layer-assets`, `GET/PATCH/DELETE /layer-assets/{id}` | Definitionen der Bibliothek, mit Liste der daraus gebauten Schichten |
 | `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen |
 | `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht) |
-| `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen; baut neu, wenn die Tags abweichen |
+| `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen (alle Felder der Definition); baut neu, wenn Tags oder Größen-Tag abweichen. Mit `?rebuild=false` behält die Schicht ihre Daten und bekommt `metadata.needs_rebuild` |
 
 Geändert an `PATCH /workspaces/{id}/layers/{layer_id}`: Tags werden jetzt geprüft wie beim
 Anlegen, `value_tag` ist änderbar, `reach_m` und `value_tag` lassen sich mit `null` leeren,

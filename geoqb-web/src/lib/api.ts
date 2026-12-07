@@ -118,7 +118,9 @@ export interface LayerAssetUse {
   layer_name: string
   status: LayerStatus
   feature_count: number
+  /** The version of the definition the layer was built or last updated from. */
   asset_version: number
+  /** False whenever layer and definition differ, for any reason; see libraryState(). */
   is_current: boolean
 }
 
@@ -392,7 +394,7 @@ export const assetApi = {
     return response.data
   },
 
-  /** Bring a layer up to the asset's definition; rebuilds when the tags differ. */
+  /** Bring a layer up to the asset's definition; rebuilds when the tags or the value tag differ. */
   async applyToLayer(id: string, workspaceId: string, layerId: string): Promise<Layer> {
     const response = await api.post<Layer>(
       `/layer-assets/${id}/apply/${workspaceId}/${layerId}`

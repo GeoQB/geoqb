@@ -9,6 +9,7 @@ import {
   CatalogEntry,
   Layer,
   LayerAsset,
+  LayerAssetUse,
   LayerDefinition,
   Workspace,
   assetApi,
@@ -20,8 +21,11 @@ import {
 import {
   COMMON_VALUE_TAGS,
   LIMITS,
+  LibraryState,
   TagRow,
+  applyQuestion,
   describeTags,
+  libraryState,
   loadsDifferentData,
   newRow,
   rowsFromTags,
@@ -323,14 +327,20 @@ function Editor() {
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     })
 
-  const applyToUse = (workspaceId: string, useLayerId: string) =>
-    run(`apply:${useLayerId}`, async () => {
+  const applyToUse = (use: LayerAssetUse, state: Exclude<LibraryState, 'current'>) => {
+    const question = applyQuestion(state, form.name.trim(), use.layer_name, use.workspace_name)
+    if (!confirm(dirty ? `${question}\n\nYour changes to the definition are saved first.` : question)) {
+      return
+    }
+    const { workspace_id: workspaceId, layer_id: useLayerId } = use
+    return run(`apply:${useLayerId}`, async () => {
       const result = dirty ? await saveAsset() : (asset as LayerAsset)
       const updated = await assetApi.applyToLayer(result.id, workspaceId, useLayerId)
       queryClient.setQueryData(['layer', workspaceId, useLayerId], updated)
       setWatched({ workspaceId, layerId: useLayerId })
       queryClient.invalidateQueries({ queryKey: ['asset', result.id] })
     })
+  }
 
   // --- Layer of a stack ----------------------------------------------------
 
@@ -771,40 +781,49 @@ function Editor() {
             <Card className="p-5">
               <h2 className="text-base font-semibold text-white mb-1">Used in</h2>
               <p className="text-sm text-gray-400 mb-3 leading-snug">
-                Layers built from this definition. Updating one applies the saved definition; if the
-                tags differ, that layer is rebuilt.
+                Layers built from this definition. “Out of date”: the definition changed after the
+                layer was built or last updated. “Differs from library”: the layer was changed in
+                its stack. Updating or resetting applies the saved definition after you confirm; if
+                the tags or the size tag differ, the layer is rebuilt.
               </p>
               <ul className="space-y-2">
-                {asset.uses.map((use) => (
-                  <li key={use.layer_id} className="rounded-lg bg-gray-900 px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/dashboard/workspaces/${use.workspace_id}`}
-                        className="text-sm text-white hover:underline truncate"
-                      >
-                        {use.workspace_name}
-                      </Link>
-                      <StatusBadge status={use.status} />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <span className="text-xs text-gray-400 truncate">
-                        {use.layer_name} · {formatCount(use.feature_count)} features
-                      </span>
-                      {use.is_current ? (
-                        <span className="text-xs text-green-300 whitespace-nowrap">up to date</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => applyToUse(use.workspace_id, use.layer_id)}
-                          disabled={busy !== null}
-                          className="text-xs font-medium text-amber-200 underline hover:text-white whitespace-nowrap disabled:opacity-50"
+                {asset.uses.map((use) => {
+                  const state = libraryState(asset, use)
+                  return (
+                    <li key={use.layer_id} className="rounded-lg bg-gray-900 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link
+                          href={`/dashboard/workspaces/${use.workspace_id}`}
+                          className="text-sm text-white hover:underline truncate"
                         >
-                          {busy === `apply:${use.layer_id}` ? 'Updating …' : 'Out of date · update'}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                          {use.workspace_name}
+                        </Link>
+                        <StatusBadge status={use.status} />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <span className="text-xs text-gray-400 truncate">
+                          {use.layer_name} · {formatCount(use.feature_count)} features
+                        </span>
+                        {state === 'current' ? (
+                          <span className="text-xs text-green-300 whitespace-nowrap">up to date</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => applyToUse(use, state)}
+                            disabled={busy !== null}
+                            className="text-xs font-medium text-amber-200 underline hover:text-white whitespace-nowrap disabled:opacity-50"
+                          >
+                            {busy === `apply:${use.layer_id}`
+                              ? 'Updating …'
+                              : state === 'outdated'
+                                ? 'Out of date · update'
+                                : 'Differs from library · reset'}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </Card>
           )}

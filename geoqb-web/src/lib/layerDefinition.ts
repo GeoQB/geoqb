@@ -5,7 +5,7 @@
  * matches ANY key, and "|" separates alternative values. "*" means any value.
  * The editor shows this as rows of a key with a list of values.
  */
-import type { LayerDefinition } from './api'
+import type { LayerAsset, LayerAssetUse, LayerDefinition } from './api'
 
 export interface TagRow {
   id: number
@@ -144,6 +144,38 @@ export function sameDefinition(a: LayerDefinition, b: LayerDefinition): boolean 
     (a.reach_m ?? null) === (b.reach_m ?? null) &&
     a.max_count === b.max_count
   )
+}
+
+// --- Layers built from a library definition --------------------------------
+
+/**
+ * How a layer stands against the definition it was built from. The API only says whether
+ * the two are equal (is_current). When they are not, the version tells why: "outdated" when
+ * the definition changed after the layer was built or last updated from it, "local" when
+ * the definition is unchanged and the layer was changed in its stack. A layer can also be
+ * both; the API keeps no history to tell, so that shows as "outdated".
+ */
+export type LibraryState = 'current' | 'outdated' | 'local'
+
+export function libraryState(
+  asset: Pick<LayerAsset, 'version'>,
+  use: Pick<LayerAssetUse, 'is_current' | 'asset_version'>
+): LibraryState {
+  if (use.is_current) return 'current'
+  return use.asset_version < asset.version ? 'outdated' : 'local'
+}
+
+/** The question to ask before the library definition replaces a layer's settings. */
+export function applyQuestion(
+  state: Exclude<LibraryState, 'current'>,
+  assetName: string,
+  layerName: string,
+  stackName: string
+): string {
+  const rebuild = 'If the tags or the size tag differ, the layer is rebuilt.'
+  return state === 'outdated'
+    ? `Update “${layerName}” in “${stackName}” to the current definition of “${assetName}”? Its settings are replaced, also any that were changed only in this stack. ${rebuild}`
+    : `“${layerName}” was changed in “${stackName}” and differs from “${assetName}”. Reset it to the library definition? The changes made in the stack are lost. ${rebuild}`
 }
 
 // --- Scoring -----------------------------------------------------------------

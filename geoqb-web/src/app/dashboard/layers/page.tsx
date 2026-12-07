@@ -13,7 +13,7 @@ import {
   errorMessage,
   workspaceApi,
 } from '@/lib/api'
-import { sameDefinition } from '@/lib/layerDefinition'
+import { libraryState, sameDefinition } from '@/lib/layerDefinition'
 import CatalogBrowser, { TopicChips } from '@/components/layers/CatalogBrowser'
 import {
   Card,
@@ -186,7 +186,9 @@ function Library() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {shown.map((asset) => {
-              const outdated = asset.uses.filter((use) => !use.is_current).length
+              const states = asset.uses.map((use) => libraryState(asset, use))
+              const outdated = states.filter((state) => state === 'outdated').length
+              const local = states.filter((state) => state === 'local').length
               const inStack = asset.uses.some((use) => use.workspace_id === stackId)
               return (
                 <Card key={asset.id} className="p-4 flex flex-col gap-2.5">
@@ -211,7 +213,22 @@ function Library() {
                       ? 'Not built in any stack yet'
                       : `Built in: ${Array.from(new Set(asset.uses.map((u) => u.workspace_name))).join(', ')}`}
                     {outdated > 0 && (
-                      <span className="text-amber-200"> · {outdated} out of date</span>
+                      <span
+                        className="text-amber-200"
+                        title="Built from an older version of this definition"
+                      >
+                        {' '}
+                        · {outdated} out of date
+                      </span>
+                    )}
+                    {local > 0 && (
+                      <span
+                        className="text-amber-200"
+                        title="Changed in the stack after it was built from this definition"
+                      >
+                        {' '}
+                        · {local} {local === 1 ? 'differs' : 'differ'} from library
+                      </span>
                     )}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-auto pt-1">

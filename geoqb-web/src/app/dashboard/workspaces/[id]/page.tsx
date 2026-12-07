@@ -26,6 +26,7 @@ import {
   workspaceApi,
 } from '@/lib/api'
 import { isBuilding, needsRebuild } from '@/components/layers/BuildStatus'
+import { applyQuestion, libraryState } from '@/lib/layerDefinition'
 import {
   Card,
   Notice,
@@ -206,6 +207,7 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
               <LayerRow
                 key={layer.id}
                 layer={layer}
+                stackName={stack.name}
                 asset={assetOf(layer.id)}
                 assetsLoaded={assets !== undefined}
                 stats={stats?.layers.find((s) => s.layer_id === layer.id)}
@@ -241,6 +243,7 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
 
 function LayerRow({
   layer,
+  stackName,
   asset,
   assetsLoaded,
   stats,
@@ -251,6 +254,7 @@ function LayerRow({
   onKeep,
 }: {
   layer: Layer
+  stackName: string
   asset: LayerAsset | null
   assetsLoaded: boolean
   stats?: LayerStats
@@ -262,6 +266,7 @@ function LayerRow({
 }) {
   const editHref = `/dashboard/layers/edit?workspace=${layer.workspace_id}&layer=${layer.id}`
   const use = asset?.uses.find((u) => u.layer_id === layer.id)
+  const state = asset && use ? libraryState(asset, use) : 'current'
   const upload = layer.layer_type === 'upload'
 
   return (
@@ -343,15 +348,23 @@ function LayerRow({
                 <BookMarked className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
                 {asset.name}
               </Link>
-              {!use.is_current && (
+              {state !== 'current' && (
                 <button
                   type="button"
-                  onClick={() => onUpdate(asset)}
+                  onClick={() => {
+                    if (confirm(applyQuestion(state, asset.name, layer.name, stackName))) {
+                      onUpdate(asset)
+                    }
+                  }}
                   disabled={busy}
-                  title="The library definition differs from this layer. Updating applies it; if the tags differ, the layer is rebuilt."
+                  title={
+                    state === 'outdated'
+                      ? 'The library definition changed after this layer was built or last updated. Updating applies it; if the tags or the size tag differ, the layer is rebuilt.'
+                      : 'This layer was changed in this stack. Resetting applies the library definition and drops those changes; if the tags or the size tag differ, the layer is rebuilt.'
+                  }
                   className="font-medium text-amber-200 underline hover:text-white"
                 >
-                  differs from library · update
+                  {state === 'outdated' ? 'out of date · update' : 'differs from library · reset'}
                 </button>
               )}
             </>
