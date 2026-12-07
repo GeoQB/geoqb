@@ -103,11 +103,14 @@ Changes since the last state of `main` (merge of pull request #6).
 - `geoqb-web/Dockerfile`: Node.js 22, two stages, build arguments for the API URL and the map
   tiles.
 - Dashboard: Next.js 16.5.1 and React 19 instead of Next.js 14.0.4 and React 18, with
-  framer-motion 11 and lucide-react 0.397, the first versions that support React 19.
-  `npm run lint` runs `eslint .` with ESLint 10 and the flat config `eslint.config.mjs`, using
-  the same Next.js rules; Next.js 16 removed `next lint`. This takes up the Dependabot pull
-  requests #13 to #16 (Next.js, PostCSS, ESLint, glob, fast-xml-parser); `npm audit` reports
-  no advisories for the dashboard.
+  framer-motion 11.18 and lucide-react 0.397 (React 19 support starts with framer-motion
+  11.13.5 and lucide-react 0.397.0). `npm run lint` runs `eslint .` with ESLint 10 and the
+  flat config `eslint.config.mjs`, using the core-web-vitals config of eslint-config-next as
+  before; Next.js 16 removed `next lint`. That config now also enforces the React Compiler
+  rules of eslint-plugin-react-hooks 7 (for example no synchronous setState in effects, no
+  reading or writing refs during render), so code that passed lint before can fail now. This
+  takes up the Dependabot pull requests #13 to #16 (Next.js, PostCSS, ESLint, glob,
+  fast-xml-parser); `npm audit` reports no advisories for the dashboard.
 
 ### Fixed
 
