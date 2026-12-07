@@ -33,13 +33,6 @@ export default function DashboardPage() {
       bgColor: 'bg-purple-500/10',
     },
     {
-      name: 'Queries This Month',
-      value: 0, // TODO: Implement usage tracking
-      icon: Activity,
-      color: 'text-green-400',
-      bgColor: 'bg-green-500/10',
-    },
-    {
       name: 'Current Plan',
       value: user?.plan.toUpperCase() || 'FREE',
       icon: TrendingUp,
@@ -56,12 +49,12 @@ export default function DashboardPage() {
           Welcome back, {user?.full_name}!
         </h1>
         <p className="text-gray-400">
-          Here&apos;s an overview of your spatial knowledge graphs
+          Here&apos;s an overview of your stacks
         </p>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
@@ -178,32 +171,6 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-
-      {/* Plan Usage */}
-      {user?.plan === 'free' && (
-        <div className="mt-8 bg-gradient-to-r from-blue-600/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                Upgrade to Professional
-              </h3>
-              <p className="text-gray-300 mb-4">
-                Get 50 layers, 10,000 queries/month, and priority support
-              </p>
-              <Link
-                href="/dashboard/billing"
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
-              >
-                View Plans
-              </Link>
-            </div>
-            <div className="text-right">
-              <p className="text-3xl font-bold text-white mb-1">$99</p>
-              <p className="text-gray-400 text-sm">per month</p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

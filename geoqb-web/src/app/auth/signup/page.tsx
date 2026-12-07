@@ -99,7 +99,7 @@ export default function SignupPage() {
             <span className="text-3xl font-bold text-white">GeoQB</span>
           </Link>
           <h1 className="text-2xl font-bold text-white mb-2">Create Your Account</h1>
-          <p className="text-gray-400">Start building spatial knowledge graphs today</p>
+          <p className="text-gray-400">Start building layer stacks</p>
         </div>
 
         {/* Signup Form */}
@@ -240,27 +240,13 @@ export default function SignupPage() {
           </div>
         </div>
 
-        {/* Features */}
+        {/* The limits depend on the server's configuration, so none are named here */}
         <div className="mt-8 bg-gray-800/30 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <h3 className="text-white font-semibold mb-3">What&apos;s included in free plan:</h3>
-          <ul className="space-y-2 text-sm text-gray-300">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              5 spatial layers
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              100 queries per month
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              Full API access
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              Community support
-            </li>
-          </ul>
+          <h3 className="text-white font-semibold mb-3">The free plan</h3>
+          <p className="text-sm text-gray-300">
+            New accounts start on the free plan. How many layers and queries it allows is set in
+            the API configuration of this GeoQB server.
+          </p>
         </div>
       </motion.div>
     </div>

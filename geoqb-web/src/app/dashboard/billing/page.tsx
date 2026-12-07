@@ -102,7 +102,7 @@ export default function BillingPage() {
       <div className="mb-12 text-center">
         <h1 className="text-4xl font-bold text-white mb-4">Choose Your Plan</h1>
         <p className="text-xl text-gray-400">
-          Unlock the full power of spatial knowledge graphs
+          More layers and queries
         </p>
       </div>
 
