@@ -135,10 +135,14 @@ dmypy.json
 # local virtualenvs
 pyGeoQB/env1/
 
-# local env files: every .env.* except the *.example templates
+# local env files: every .env.* and *.env except the *.example templates
 .env.local
 .env.*
+*.env
 !.env*.example
+
+# Kubernetes secrets filled in from k8s/secrets.yaml.example
+k8s/secrets.yaml
 
 # Local databases and dumps: they hold accounts with password and API-key hashes
 *.db
