@@ -101,6 +101,12 @@ Changes since the last state of `main` (merge of pull request #6).
   reformatted with it; only blank lines and one pair of parentheses change.
 - `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
   tiles.
+- Dashboard: Next.js 16.5.1 and React 19 instead of Next.js 14.0.4 and React 18, with
+  framer-motion 11 and lucide-react 0.397, the first versions that support React 19.
+  `npm run lint` runs `eslint .` with ESLint 10 and the flat config `eslint.config.mjs`, using
+  the same Next.js rules; Next.js 16 removed `next lint`. This takes up the Dependabot pull
+  requests #13 to #16 (Next.js, PostCSS, ESLint, glob, fast-xml-parser); `npm audit` reports
+  no advisories for the dashboard.
 
 ### Fixed
 
@@ -134,6 +140,9 @@ Changes since the last state of `main` (merge of pull request #6).
   e-mail, Redis caching, learner journeys): `docs/MODULES.md`, `docs/DEPLOYMENT_GUIDE.md`,
   `docs/QUICKSTART.md`, `docs/LOCAL_DEVELOPMENT.md`, `docs/TEST_LOCALLY.md`,
   `docs/SAAS_README.md`, `docs/SAAS_IMPLEMENTATION_GUIDE.md` and `docs/manuals/`.
+- Dashboard packages that were never imported: `deck.gl`, `@deck.gl/geo-layers`,
+  `@deck.gl/layers`, `mapbox-gl`, `react-map-gl`, `recharts` and `date-fns`, and the CSS
+  rules for Mapbox GL. The maps use Leaflet.
 
 ### Notes for upgrading
 
@@ -141,5 +150,9 @@ Changes since the last state of `main` (merge of pull request #6).
   (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
   new tables, which are created at startup, so databases from after those changes keep
   working.
+- The dashboard needs Node.js 20.19 or later (Next.js 16 needs 20.9, ESLint 10 needs 20.19,
+  or 22.13 on Node.js 22). `geoqb-web/Dockerfile.dev`, used by the `frontend` service of
+  `docker-compose.yml`, now starts from Node.js 20 instead of 18. Run `npm ci` in
+  `geoqb-web/` again after pulling.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD

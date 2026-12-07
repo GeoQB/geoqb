@@ -4,7 +4,7 @@ Run GeoQB on your machine, build a first stack and query it with curl, with an a
 dashboard. Everything here was run as written; outputs are real and shortened with `…`.
 
 You need Linux or macOS, Python 3.10 to 3.12 (the API's pinned dependencies do not build on
-3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to an Overpass server. Node.js 18 or later is only needed
+3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to an Overpass server. Node.js 20.19 or later is only needed
 for the dashboard.
 
 - [1. Start the demo](#1-start-the-demo)

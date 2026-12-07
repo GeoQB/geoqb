@@ -21,7 +21,7 @@ geoqb-api/            REST API (FastAPI): the core of GeoQB
 geoqb-mcp/            MCP server for agents
   geoqb_mcp/server.py all 17 tools
   agents/             role descriptions for agents (German)
-geoqb-web/            dashboard (Next.js 14); src/components/layers/ holds the layer editor
+geoqb-web/            dashboard (Next.js 16); src/components/layers/ holds the layer editor
 demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/
 docs/                 documentation; docs/scripts/ holds documentation tooling
 pyGeoQB/              original 2022 library and CLI (not published, not used by the API)
@@ -184,7 +184,7 @@ and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
 
 ## Dashboard
 
-Node.js 18 or later.
+Node.js 20.19 or later.
 
 ```bash
 cd geoqb-web
