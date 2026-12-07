@@ -164,7 +164,7 @@ def describe():
     for k in DOWNLOAD_URLS:
 
         print(f"({i}) => {k} :: [estimated size: {ts} MB]" )
-        localFile = gqws.getFileHandle( DS_STAGE_PATH, k, 'wb' )
+        # Only describes: opening the file with 'wb' here emptied a finished download
         myUrl = DOWNLOAD_URLS[k]
         print(f"> Data asset can be (re)loaded\n  from : [{myUrl}]\n  into : <{DS_STAGE_PATH}>  ({s} MB)")
         print( f"")
