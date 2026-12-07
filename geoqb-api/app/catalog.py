@@ -177,9 +177,11 @@ CATALOG = [
     {
         "id": "parks",
         "topic": "environment",
-        "label": "Parks and gardens",
-        "keywords": ["park", "grün", "garten", "green", "erholung"],
-        "tags": {"leisure": "park|garden|nature_reserve"},
+        "label": "Parks and nature reserves",
+        # leisure=garden is left out on purpose: in OpenStreetMap it mostly marks
+        # private and allotment gardens (in Erfurt about 1,100 of 1,200 matches).
+        "keywords": ["park", "grün", "green", "erholung", "natur"],
+        "tags": {"leisure": "park|nature_reserve"},
         "polarity": "positive",
         "reach_m": 800,
         "max_count": 2,

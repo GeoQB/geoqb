@@ -42,7 +42,7 @@ def check_layer_quota(db: Session, user: User) -> Tuple[bool, str]:
     if layer_count >= limit:
         return (
             False,
-            f"Layer limit reached ({layer_count}/{limit}). Upgrade your plan to create more layers.",
+            f"Layer limit reached ({layer_count}/{limit}). The limits are set per plan in the API configuration.",
         )
 
     return True, ""
@@ -89,7 +89,7 @@ def check_query_quota(db: Session, user: User) -> Tuple[bool, str]:
     if query_count >= limit:
         return (
             False,
-            f"Query limit reached ({query_count}/{limit} this month). Upgrade your plan to execute more queries.",
+            f"Query limit reached ({query_count}/{limit} this month). The limits are set per plan in the API configuration.",
         )
 
     return True, ""

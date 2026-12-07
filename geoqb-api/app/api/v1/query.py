@@ -26,7 +26,8 @@ router = APIRouter(tags=["query"])
 SCORE_METHOD = (
     "Potential score between -1 and 1. Each layer contributes its nearest features "
     "(up to max_count, each counting half as much as the one before), faded with a "
-    "Gaussian that reaches zero at reach_m. Layers are combined with signed weights: "
+    "Gaussian (sigma = reach_m / 3) that is cut to zero at reach_m. Layers are combined "
+    "with signed weights: "
     "positive attracts, negative repels. Distances are straight lines."
 )
 
@@ -479,7 +480,7 @@ async def huff(
         notes,
         method=(
             "Huff model (Huff 1963): probability of choosing a store is "
-            "attractiveness^alpha / distance^beta, normalized over the stores "
+            "attractiveness^alpha / max(distance, 100 m)^beta, normalized over the stores "
             "within max_distance_m. The exponents are assumptions unless "
             "calibrated against observed behavior. Distances are straight lines."
         ),

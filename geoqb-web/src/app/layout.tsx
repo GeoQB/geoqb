@@ -6,9 +6,9 @@ import { Providers } from './providers'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'GeoQB - Spatial Knowledge Graph Platform',
-  description: 'Build spatial knowledge graphs in minutes. Transform geographic data into actionable insights.',
-  keywords: 'spatial data, knowledge graph, GIS, graph database, TigerGraph, H3, OpenStreetMap',
+  title: 'GeoQB – answers about places from open map data',
+  description: 'Stack OpenStreetMap layers on an H3 grid, score places with profiles, and analyze supply, demand and market shares.',
+  keywords: 'spatial data, GIS, H3, OpenStreetMap, accessibility, location analysis, site selection, MCP',
 }
 
 export default function RootLayout({

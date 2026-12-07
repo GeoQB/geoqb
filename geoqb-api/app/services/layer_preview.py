@@ -43,7 +43,9 @@ def area_problem(bbox: List[float]) -> Optional[str]:
     if height_km > max_span_km or width_km > max_span_km:
         return (
             f"The area is {height_km:.0f} km x {width_km:.0f} km. "
-            f"The limit is {2 * settings.MAX_RADIUS_KM:.0f} km in each direction."
+            f"The limit is {max_span_km:.1f} km in each direction: a "
+            f"{settings.MAX_RADIUS_KM:.0f} km radius plus the "
+            f"{settings.AREA_BUFFER_KM:.0f} km data margin."
         )
     return None
 

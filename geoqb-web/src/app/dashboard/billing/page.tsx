@@ -91,6 +91,14 @@ export default function BillingPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
+      <div className="mb-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200">
+        <p className="font-semibold">This page is a design preview.</p>
+        <p className="text-sm">
+          No payment is processed and plans cannot be changed here. The layer and query limits of
+          each plan are set in the API configuration.
+        </p>
+      </div>
+
       <div className="mb-12 text-center">
         <h1 className="text-4xl font-bold text-white mb-4">Choose Your Plan</h1>
         <p className="text-xl text-gray-400">
@@ -109,7 +117,7 @@ export default function BillingPage() {
             <div className="flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-gray-400" />
               <span className="text-gray-400">
-                {user.plan === 'free' ? 'No payment method required' : '•••• 4242'}
+                No payment method on file
               </span>
             </div>
           </div>

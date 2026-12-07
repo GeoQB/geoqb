@@ -137,7 +137,7 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
         topic: Restrict to one topic. Call without arguments to see all topics.
 
     Returns entries with id, label, tags and suggested polarity, reach_m,
-    max_count and value_tag. Pass them to geoqb_add_layer unchanged. The topic
+    max_count and value_tag. Pass them to geoqb_add_layer together with a name. The topic
     "demand" holds a proxy for where people live, for geoqb_supply_demand and
     geoqb_market_shares when no population data is at hand.
     """
@@ -311,9 +311,10 @@ def geoqb_top_cells(
 ) -> dict:
     """Find the best or worst spots in a stack.
 
-    Scores every H3 cell between -1 and 1 and returns the top ones with their
-    coordinates and the contribution of each layer. Follow up with
-    geoqb_describe_location to see what is actually there.
+    Scores the H3 cells that hold a place of any layer, plus the ring of cells
+    around them, inside the stack's area. Scores range from -1 to 1. Returns the
+    top cells with their coordinates and the contribution of each layer. Follow
+    up with geoqb_describe_location to see what is actually there.
 
     How the score works: every layer has a potential between 0 and 1 at a
     spot. Its nearest places count (up to the layer's max_count, each half as

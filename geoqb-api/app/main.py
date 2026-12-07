@@ -1,5 +1,5 @@
 """
-GeoQB SaaS API
+GeoQB API
 
 A FastAPI application providing spatial knowledge graph services.
 """
@@ -21,7 +21,7 @@ settings = get_settings()
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Spatial Knowledge Graph Platform",
+    description="Layer stacks for questions about places, built from OpenStreetMap.",
     docs_url="/docs" if settings.DEBUG else None,
     redoc_url="/redoc" if settings.DEBUG else None,
 )
@@ -78,7 +78,10 @@ async def startup_event():
     init_db()
     print(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} started")
     print(f"📊 Environment: {settings.ENVIRONMENT}")
-    print("🔗 API docs: http://localhost:8000/docs")
+    if settings.DEBUG:
+        print("🔗 API docs: /docs")
+    else:
+        print("🔗 API schema: /openapi.json (interactive docs need DEBUG=true)")
 
 
 # Health check endpoints
@@ -99,7 +102,8 @@ async def root():
     return {
         "message": "Welcome to GeoQB API",
         "version": settings.APP_VERSION,
-        "docs": "/docs" if settings.DEBUG else "Documentation disabled in production",
+        "docs": "/docs" if settings.DEBUG else "Interactive docs are off (DEBUG=false)",
+        "openapi": "/openapi.json",
     }
 
 

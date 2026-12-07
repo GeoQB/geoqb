@@ -22,7 +22,8 @@ async def search_tags(
     - **q**: Free text, e.g. "library" or "bibliothek"
     - **topic**: One of the topics listed in the answer
 
-    Each entry can be passed to layer creation as it is.
+    The tags, polarity, reach_m, max_count and value_tag of an entry can be passed
+    to layer creation as they are; add a name and a layer_type.
     """
     entries = catalog.search(query=q, topic=topic)
     return {

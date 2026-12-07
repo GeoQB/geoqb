@@ -103,7 +103,9 @@ async def create_layer(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"The area is {height_km:.0f} km x {width_km:.0f} km. "
-                f"The limit is {2 * settings.MAX_RADIUS_KM:.0f} km in each direction."
+                f"The limit is {max_span_km:.1f} km in each direction: a "
+                f"{settings.MAX_RADIUS_KM:.0f} km radius plus the "
+                f"{settings.AREA_BUFFER_KM:.0f} km data margin."
             ),
         )
 
@@ -191,7 +193,9 @@ async def upload_layer(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"The points span {height_km:.0f} km x {width_km:.0f} km. "
-                f"The limit is {2 * settings.MAX_RADIUS_KM:.0f} km in each direction."
+                f"The limit is {max_span_km:.1f} km in each direction: a "
+                f"{settings.MAX_RADIUS_KM:.0f} km radius plus the "
+                f"{settings.AREA_BUFFER_KM:.0f} km data margin."
             ),
         )
 
@@ -431,7 +435,7 @@ async def delete_layer(
     """
     Delete a layer.
 
-    This will remove the layer from the database and TigerGraph.
+    This removes the layer and its features.
     """
     # Check workspace ownership
     workspace = (
@@ -456,8 +460,6 @@ async def delete_layer(
             status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
-    # TODO: Delete from TigerGraph
-
     db.delete(layer)
     db.commit()
 
@@ -475,7 +477,8 @@ async def reingest_layer(
     """
     Trigger re-ingestion of layer data.
 
-    This will re-fetch OSM data and reload into TigerGraph.
+    This fetches the OpenStreetMap data again (or takes it from the cache) and
+    rebuilds the layer's features.
     """
     # Check workspace ownership
     workspace = (
