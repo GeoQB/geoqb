@@ -83,6 +83,8 @@ Changes since the last state of `main` (merge of pull request #6).
   `geoqb-web/.env.local.example`) now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
 - API code formatted with black and checked with ruff.
+- pyGeoQB: `tornado` raised from 5.0 to 6.3.3 in `pyGeoQB/requirements.txt` (security update
+  proposed by Dependabot in 2023).
 
 ### Fixed
 
