@@ -142,3 +142,8 @@ pyGeoQB/env1/
 demo/.data/
 .mcp.json
 .venv/
+
+# Dashboard build output and dependencies
+node_modules/
+.next/
+next-env.d.ts

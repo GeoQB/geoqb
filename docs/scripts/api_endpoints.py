@@ -1,0 +1,76 @@
+"""
+Regenerate the endpoint table in docs/API.md from the API's OpenAPI schema.
+
+The table sits between the markers <!-- BEGIN ENDPOINTS --> and
+<!-- END ENDPOINTS -->. Run from the repository root with the API's
+virtual environment:
+
+    geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py          # rewrite
+    geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check  # exit 1 if stale
+
+The schema is taken from the application object, so no server and no database
+with data is needed. Placeholder settings are used only if none are set.
+"""
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DOC = ROOT / "docs" / "API.md"
+BEGIN, END = "<!-- BEGIN ENDPOINTS -->", "<!-- END ENDPOINTS -->"
+
+# Settings are read when the app is imported; these placeholders only allow the import.
+for name, value in {
+    "SECRET_KEY": "placeholder-for-schema-export-only",
+    "DATABASE_URL": "sqlite:///:memory:",
+    "REDIS_URL": "redis://localhost:6379/0",
+    "TIGERGRAPH_HOST": "unused",
+    "TIGERGRAPH_USERNAME": "unused",
+    "TIGERGRAPH_PASSWORD": "unused",
+}.items():
+    os.environ.setdefault(name, value)
+sys.path.insert(0, str(ROOT / "geoqb-api"))
+
+from app.main import app  # noqa: E402
+
+PUBLIC = {"/health", "/", "/api/v1/auth/signup", "/api/v1/auth/login"}
+ORDER = ["get", "post", "put", "patch", "delete"]
+
+
+def first_line(operation: dict) -> str:
+    text = (operation.get("description") or "").strip()
+    line = text.splitlines()[0].strip() if text else ""
+    return line or operation.get("summary", "")
+
+
+def table() -> str:
+    schema = app.openapi()
+    rows = [
+        "| Method | Path | Auth | What it does |",
+        "|---|---|---|---|",
+    ]
+    for path, operations in schema["paths"].items():
+        for method in sorted(operations, key=ORDER.index):
+            auth = "no" if path in PUBLIC else "yes"
+            summary = first_line(operations[method]).replace("|", "\\|")
+            rows.append(f"| `{method.upper()}` | `{path}` | {auth} | {summary} |")
+    return "\n".join(rows)
+
+
+def main() -> int:
+    text = DOC.read_text(encoding="utf-8")
+    start, stop = text.index(BEGIN) + len(BEGIN), text.index(END)
+    updated = text[:start] + "\n" + table() + "\n" + text[stop:]
+    if "--check" in sys.argv:
+        if updated != text:
+            print("docs/API.md is out of date. Run docs/scripts/api_endpoints.py.")
+            return 1
+        print("docs/API.md matches the API.")
+        return 0
+    DOC.write_text(updated, encoding="utf-8")
+    print("docs/API.md updated.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
