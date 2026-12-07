@@ -16,7 +16,7 @@ The design, the idea of a layer definition as a reusable asset and the screens a
 | Page | Path | State |
 |---|---|---|
 | Landing page | `/` | Static page: what GeoQB does, license and OpenStreetMap attribution |
-| Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage. There is no password reset. |
+| Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage. There is no password reset; the login page says to ask the admin. |
 | Overview | `/dashboard` | Lists stacks and counts layers. "Queries This Month" always shows 0. |
 | Stacks | `/dashboard/workspaces` | List and delete stacks; create a stack by picking center and radius (up to 25 km) on a map |
 | Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("differs from library", "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query) |

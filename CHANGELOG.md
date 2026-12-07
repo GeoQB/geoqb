@@ -98,8 +98,8 @@ Changes since the last state of `main` (merge of pull request #6).
   development image.
 - `demo/start.sh` no longer picks Python 3.9, on which the MCP server cannot be installed;
   the demo needs Python 3.10 to 3.12.
-- The dashboard login page no longer offers a password reset or a "remember me" option;
-  neither exists.
+- The dashboard login page no longer links to a password reset page that does not exist; it
+  says to ask the admin instead. The "remember me" box, which did nothing, is gone.
 
 ### Removed
 

@@ -116,6 +116,14 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {/* The API has no password reset yet, so there is nothing to link to. */}
+            <p
+              className="text-right text-sm text-gray-400"
+              title="There is no password reset yet. Ask whoever runs this GeoQB server."
+            >
+              Forgot it? Ask your admin.
+            </p>
+
             <button
               type="submit"
               disabled={loading}
