@@ -504,10 +504,18 @@ def test_changing_tags_marks_layer_until_rebuilt(client, auth_headers, stack):
     assert data["feature_count"] == 3  # the old data is still there
     assert data["metadata"]["cell_count"] == 3  # and so is its provenance
 
+    # Answers use the old data and say so next to the new tags
+    stats_url = f"/api/v1/workspaces/{stack['id']}/query/stats"
+    source = client.get(stats_url, headers=auth_headers).json()["provenance"]
+    assert source["layers"][0]["tags"] == {"amenity": "library|school"}
+    assert source["layers"][0]["needs_rebuild"] is True
+
     client.post(f"{url}/reingest", headers=auth_headers)
     data = client.get(url, headers=auth_headers).json()
     assert data["status"] == "completed"
     assert not data["metadata"].get("needs_rebuild")
+    source = client.get(stats_url, headers=auth_headers).json()["provenance"]
+    assert source["layers"][0]["needs_rebuild"] is False
 
 
 def test_layer_update_validates_tags_and_sets_value_tag(client, auth_headers, stack):

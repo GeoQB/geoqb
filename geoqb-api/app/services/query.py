@@ -97,7 +97,13 @@ def load_stack(
 
 
 def provenance(indexes: List[LayerIndex]) -> dict:
-    """Where the data behind an answer comes from."""
+    """
+    Where the data behind an answer comes from.
+
+    needs_rebuild is true for a layer whose tags, bbox, resolution or value tag
+    changed after its data was fetched: the answer used the old data, while name
+    and tags already show the new definition.
+    """
     layers = []
     for index in indexes:
         metadata = index.layer.extra_metadata or {}
@@ -109,6 +115,7 @@ def provenance(indexes: List[LayerIndex]) -> dict:
                 "source": metadata.get("source", OSM_SOURCE),
                 "license": metadata.get("license", OSM_LICENSE),
                 "fetched_at": metadata.get("fetched_at"),
+                "needs_rebuild": bool(metadata.get("needs_rebuild")),
             }
         )
     uses_osm = any(layer["source"] == OSM_SOURCE for layer in layers)
