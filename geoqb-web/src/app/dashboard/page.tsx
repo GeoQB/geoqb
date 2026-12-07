@@ -98,20 +98,22 @@ export default function DashboardPage() {
           </div>
         </Link>
 
-        <Link
-          href="/docs"
+        <a
+          href="https://github.com/GeoQB/geoqb/tree/main/docs"
+          target="_blank"
+          rel="noreferrer"
           className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
         >
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
               <p className="text-purple-100">
-                Learn how to build spatial knowledge graphs
+                Learn how to build and query layer stacks (on GitHub)
               </p>
             </div>
             <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
           </div>
-        </Link>
+        </a>
       </div>
 
       {/* Recent Workspaces */}

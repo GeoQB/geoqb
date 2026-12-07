@@ -221,25 +221,6 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <div className="flex items-start">
-              <input
-                id="terms"
-                type="checkbox"
-                required
-                className="w-4 h-4 mt-1 rounded border-gray-600 bg-gray-900/50 text-blue-600 focus:ring-blue-500"
-              />
-              <label htmlFor="terms" className="ml-2 text-sm text-gray-300">
-                I agree to the{' '}
-                <Link href="/terms" className="text-blue-400 hover:text-blue-300">
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link href="/privacy" className="text-blue-400 hover:text-blue-300">
-                  Privacy Policy
-                </Link>
-              </label>
-            </div>
-
             <button
               type="submit"
               disabled={loading}
