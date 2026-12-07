@@ -128,7 +128,7 @@ answers 500 with the plain text `Internal Server Error`.
 | 409 | An uploaded layer: `reingest`, or `PATCH` with tags, `bbox`, `resolution` or `value_tag` | `"Uploaded layers cannot be re-ingested. Upload the data again."`, `"Uploaded layers have no tags. Upload the data again."`, `"Uploaded layers cannot change bbox, resolution or value_tag. Upload the data again."` |
 | 409 | `PATCH` of a layer with a resolution other than its workspace's | `"The workspace sets the resolution of all its layers to 9."` |
 | 409 | Layer library: `from-layer` with an uploaded layer or with one that already belongs to a definition; `apply` to an uploaded layer or to a layer built from another definition | `"Uploaded layers have no definition that could be reused"`, `"This layer already belongs to an asset"`, `"Uploaded layers cannot take a definition"`, `"This layer belongs to another asset"` |
-| 422 | Invalid input: field validation (for example a `resolution` outside 7 to 10), tags with characters outside the allowed set or with `*` inside a value ([Methods](METHODS.md#query)), `layer_type` `upload`, an area that is too large (also a `bbox` changed with `PATCH`), no `bbox` for a workspace without an area, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
+| 422 | Invalid input: field validation (for example a `resolution` outside 7 to 10, or `NaN` or `Infinity`, which JSON does not have but some JSON writers produce), tags with characters outside the allowed set or with `*` inside a value ([Methods](METHODS.md#query)), `layer_type` `upload`, an area that is too large (also a `bbox` changed with `PATCH`), no `bbox` for a workspace without an area, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body`, with `NaN` and `Infinity` written as text (`"nan"`, `"inf"`) |
 | 500 | Database error | `"Database error occurred"` |
 | 502 | `POST /layer-preview` when no Overpass server answers | the message naming each server, as for a failed layer |
 
@@ -228,7 +228,7 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 | `GET …/query/compare-profiles` | `profile_a`, `profile_b` (both required), `limit` (5, ≤ 25), `reach_m` (1000) |
 | `GET …/query/stats` | none |
 | `POST …/query/supply-demand` | `supply_layer_id`, `demand_layer_id`, `catchment_m` (1500, ≤ 10 000), `decay` (`gaussian` or `step`), `limit` (10, ≤ 50) |
-| `POST …/query/huff` | `store_layer_id`, `demand_layer_id`, `alpha` (1, 0 to 5), `beta` (2, 0 to 5), `max_distance_m` (5000, ≤ 10 000), `candidate` (`{lat, lon, attractiveness, label}`), `locations` (≤ 20), `limit` (10, ≤ 50) |
+| `POST …/query/huff` | `store_layer_id`, `demand_layer_id`, `alpha` (1, 0 to 5), `beta` (2, 0 to 5), `max_distance_m` (5000, ≤ 10 000), `candidate` (`{lat, lon, attractiveness, label}`, `attractiveness` 1 by default, above 0 and ≤ 1 000 000 000), `locations` (≤ 20), `limit` (10, ≤ 50) |
 
 Workspace fields (`POST /workspaces`): `name`, `description`, and for an area `center_lat`,
 `center_lon` and `radius_km` (at most 25) together, `resolution`. Every `resolution` field of
@@ -242,11 +242,11 @@ resolution replaces it), `polarity` (`positive`), `weight` (1, 0 to 100), `reach
 `max_count` (3, 1 to 5), `value_tag`.
 
 Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
-`{lat, lon, value, name}`), `value_unit`, `source`, `resolution`, `polarity` (`positive`),
-`weight` (1), `reach_m`, `max_count`. The points may span at most about 54 km in each
-direction. Without a profile, an uploaded layer counts in `score` and `top-cells` with its
-own polarity and weight like any other layer; give a layer that only holds demand
-`"weight": 0`.
+`{lat, lon, value, name}`, `value` 1 by default, 0 to 1 000 000 000), `value_unit`, `source`,
+`resolution`, `polarity` (`positive`), `weight` (1), `reach_m`, `max_count`. The points may
+span at most about 54 km in each direction. Without a profile, an uploaded layer counts in
+`score` and `top-cells` with its own polarity and weight like any other layer; give a layer
+that only holds demand `"weight": 0`.
 
 Layer changes (`PATCH …/layers/{id}`): name, polarity, weight, `max_count` and `reach_m`
 take effect at the next query; `reach_m` and `value_tag` can be cleared with `null`. Changing

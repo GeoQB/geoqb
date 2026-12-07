@@ -146,7 +146,8 @@ where useful, `value_tag`. Search accepts English and German keywords (`library`
 not a whole word also finds the names it is part of (`bibli`). In a compound, a keyword at
 the end counts, or else a keyword of at least five letters at the start, so that `Parkplatz`
 does not find parks. Compounds that start with a shorter keyword, such as `Buslinie` or
-`Lärmschutz`, find nothing; search for `bus` or `lärm` instead.
+`Lärmschutz`, find nothing; search for `bus` or `lärm` instead. A query has at most 100
+characters (422 otherwise).
 
 To create a layer from an entry, pass its `tags`, `polarity`, `reach_m`, `max_count` and
 `value_tag`, and use the `label` as `name`. The API also needs a `layer_type`; any short

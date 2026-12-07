@@ -56,7 +56,8 @@ Was daraus folgt und gebaut ist:
   dadurch **nicht** von selbst; der Editor sagt das vor dem Speichern einer solchen Änderung.
   Bibliothek, Editor und Stapel-Ansicht markieren danach jede Schicht, die von der neuen
   Definition abweicht, als "out of date", und sie wird einzeln mit "update" nachgezogen.
-  Unterscheiden sich Tags oder Größen-Tag, wird dabei neu gebaut, sonst nicht.
+  Unterscheiden sich Tags oder Größen-Tag, wird dabei neu gebaut, ebenso wenn die Schicht noch
+  auf einen Neuaufbau wartet; sonst nicht.
   Stillschweigendes Ändern aller Stapel würde Ergebnisse ändern, die jemand schon verwendet
   hat.
 - **Lokale Abweichung ist erlaubt.** Eine Schicht darf im Stapel anders eingestellt werden

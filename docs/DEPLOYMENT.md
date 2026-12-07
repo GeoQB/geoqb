@@ -23,8 +23,9 @@ Files covered: [`docker-compose.dev.yml`](../docker-compose.dev.yml),
 ## How this review was done
 
 - Every file was read against the code on this branch.
-- `docker compose config` was run on both draft compose files; both parse (with a warning that
-  the `version` attribute is obsolete).
+- `docker compose config` was run on both draft compose files; both parse, the production file
+  only with `SECRET_KEY` and `POSTGRES_PASSWORD` set (each with a warning that the `version`
+  attribute is obsolete).
 - At first no image was built and no container was started: the machine used had a Docker
   client but no Docker daemon. Later, `geoqb-web/Dockerfile` and `demo/docker/Dockerfile`
   were built and run for the Docker demo, and the images of both API Dockerfiles were built
@@ -171,13 +172,15 @@ Redis instance, a global IP address and a backup bucket on Google Cloud. Known p
 
 | Workflow | Meant to | State |
 |---|---|---|
-| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (140 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (26.10 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
+| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (142 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (26.10 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
 | `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | Uses Node.js 22 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
 | `docs.yml` | Check the documentation on pushes and pull requests to `main`: relative links and anchors in every Markdown file (`docs/scripts/check_links.py`) and the endpoint table in `docs/API.md` (`docs/scripts/api_endpoints.py --check`) | Added in December 2026. It replaces `ci.yml`, which tested and released pyGeoQB with Poetry and could not run: Python 3.8 is no longer available, `poetry.lock` was empty and the release job waited for a `master` branch. |
 | `mcp-ci.yml` | Test the MCP server on pushes and pull requests that touch `geoqb-mcp/` | Installs the server with its `test` extra on Python 3.12 and runs `pytest` in `geoqb-mcp/`; the tests replace the API with a fake. Added in December 2026. |
 | `codeql-analysis.yml` | Code scanning for Python and JavaScript | Uses version 3 of the CodeQL actions (moved from the retired version 2 in December 2026). Not yet seen running on GitHub. |
 
-Whether these workflows ran on GitHub and with what result was not checked.
+Whether these workflows ran on GitHub and with what result was not checked. All of them give
+the repository token read access only (`permissions: contents: read`); CodeQL may also write
+its findings (`security-events: write`).
 
 There is no CI for the demo.
 

@@ -148,7 +148,7 @@ Angebot und Nachfrage und eigene Schichten.
 | Ingestion | Umgesetzt. Overpass-Abfrage aus Tags und Gebiet, H3-Indexierung, Ablage der Objekte in der Datenbank. Ohne pyGeoQB-Abhängigkeiten. |
 | Gebiet am Workspace | Umgesetzt. Mittelpunkt, Radius (höchstens 25 km) und Auflösung; Daten mit 2 km Rand. |
 | Polarität, Gewicht, Reichweite und Anzahl am Layer | Umgesetzt (`polarity`, `weight`, `reach_m`, `max_count`). |
-| Abfrage-Endpunkte | Umgesetzt: `describe`, `score`, `top-cells`, `stats`. Jeder Aufruf zählt gegen das Abfrage-Kontingent. |
+| Abfrage-Endpunkte | Umgesetzt: `describe`, `score`, `top-cells`, `stats`. Jeder Aufruf, der die Prüfung der Parameter besteht und einen eigenen Stapel nennt, zählt gegen das Abfrage-Kontingent, auch wenn er danach mit 404 oder 422 endet ([API, Quotas](API.md#quotas)). |
 | Tag-Katalog | Umgesetzt. Statische Liste in `geoqb-api/app/catalog.py`, lesbar über `GET /catalog/tags`. |
 | Bewertung als Potential | Umgesetzt. Gauß-Abklingen bis zur Reichweite, die nächsten Objekte zählen abnehmend, Gewichte mit Vorzeichen. |
 | Profile | Umgesetzt. Benannte Gewichtssätze je Workspace, Vergleich zweier Profile Zelle für Zelle. |
