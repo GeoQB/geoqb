@@ -139,7 +139,7 @@ root.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1`. Read by `demo/start.sh` and the scripts in `demo/mcp/`, not by `demo/analysis/run_demo.py` (see below). |
+| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1`. Read by `demo/start.sh` and the scripts in `demo/mcp/`. For `demo/analysis/run_demo.py`, see below. |
 | `GEOQB_API_URL` | `http://127.0.0.1:$GEOQB_DEMO_PORT` | API that the scripts in `demo/mcp/` use. It wins over `GEOQB_DEMO_PORT`. |
 | `GEOQB_API_KEY` | the key in `demo/.data/api-key` | API key that the scripts in `demo/mcp/` use |
 
@@ -164,8 +164,8 @@ settings only apply when the API starts.
 are still exported for another API, the scripts in `demo/mcp/` build their stacks there; unset
 them to use the local demo.
 
-`demo/analysis/run_demo.py` takes the API's URL from its first argument and otherwise calls
-`http://127.0.0.1:8000`. With another port:
+`demo/analysis/run_demo.py` takes the API's URL as its first argument. With another port, pass
+the URL:
 
 ```bash
 geoqb-api/.venv/bin/python demo/analysis/run_demo.py "http://127.0.0.1:$GEOQB_DEMO_PORT" > demo/analysis/report.md
