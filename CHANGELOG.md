@@ -33,10 +33,11 @@ this work.
   named weight sets per workspace; `compare-profiles` shows where two profiles disagree.
 - **Supply and demand.** Features carry a value read from an OSM tag (`value_tag`) or
   uploaded. `supply-demand` computes a two-step floating catchment area (2SFCA); `huff`
-  estimates market shares and what a candidate site would capture. Demand counts only inside
-  the workspace area; facilities in the margin count as supply.
-- **Uploaded layers** from your own points with values, for data OpenStreetMap does not have,
-  such as residents.
+  estimates market shares and what a candidate site would capture (attractiveness above 0, at
+  most 1 000 000 000). Demand counts only inside the workspace area; facilities in the margin
+  count as supply.
+- **Uploaded layers** from your own points with values (0 to 1 000 000 000), for data
+  OpenStreetMap does not have, such as residents.
 - **API keys** for scripts and agents (`X-API-Key` or `Bearer gqb_…`), with optional expiry.
 - **Tag catalog** with ready-made layer definitions in seven topics, searchable in English and
   German. The search looks at each word of a query: as a whole word, also in the plural
@@ -45,9 +46,9 @@ this work.
   (`Stadtbibliothek`, `Industriegebiet`); so `Bushaltestelle Bibliothek` finds stops and
   libraries. `parking`, `Parkplatz`, `Sparkasse` and `Barrierefreiheit` find nothing
   unrelated, and compounds that start with a shorter keyword, such as `Buslinie` or
-  `Lärmschutz`, find nothing. `parks` covers `leisure=park` and
-  `leisure=nature_reserve`, with the keywords Parkanlage, Grünanlage and Grünfläche, but not
-  `leisure=garden`, which mostly marks private and allotment gardens.
+  `Lärmschutz`, find nothing. A query has at most 100 characters (422 otherwise). `parks`
+  covers `leisure=park` and `leisure=nature_reserve`, with the keywords Parkanlage, Grünanlage
+  and Grünfläche, but not `leisure=garden`, which mostly marks private and allotment gardens.
 - **MCP server** (`geoqb-mcp/`) with 17 tools, so that AI agents can build and query stacks,
   and a role description for a learning-place analyst agent (German). `geoqb_upload_layer`
   takes `polarity`, `weight`, `reach_m` and `max_count` with the API's defaults, so that a
@@ -112,7 +113,8 @@ this work.
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
-  contribution guide and a release checklist. Concept for agent-based operations (German).
+  contribution guide and a release checklist, which includes a check for credentials in all
+  files and in the history. Concept for agent-based operations (German).
   Methods and Concepts cover what changes conclusions: weight overrides, what `order=worst`
   lists, what the 2SFCA summary counts, the two runs in a Huff answer, the data margin, demand
   at cell centers and places that OpenStreetMap maps as several objects; API and Architecture
@@ -123,7 +125,9 @@ this work.
 - **Docker demo.** `docker compose up -d --build` in the repository root builds and starts the
   API with the demo scripts and the MCP server (`demo/docker/Dockerfile`) and the dashboard;
   `compose.yaml` includes `demo/docker-compose.yml`, which defines the services; `docker exec
-  geoqb-demo geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
+  geoqb-demo geoqb-demo …` runs the demos and connects an agent. Only Docker is needed. The
+  demos write their reports and transcripts to standard output; `zielgruppen --save` is
+  refused in the container, where it cannot write.
 - **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
   real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
   the profile Lernreise on H3 resolution 9.
@@ -134,10 +138,10 @@ this work.
   the area limit of 54.5 km included (422), and sets `metadata.needs_rebuild` when tags, area,
   resolution or `value_tag` change; the layer keeps its features, which count as before, until
   it is rebuilt. A layer in a workspace with a resolution cannot change it, and an uploaded
-  layer cannot change `bbox`, `resolution` or `value_tag` (409). `PATCH` also changes the new
-  layer settings (`polarity`, `weight`, `reach_m`, `max_count`, `value_tag`); `null` clears
-  `reach_m` and `value_tag`. Sending the layer's current `bbox` back is no change, also the
-  zero-size box of an upload of one point.
+  layer cannot change its tags, `bbox`, `resolution` or `value_tag` (409). `PATCH` also
+  changes the new layer settings (`polarity`, `weight`, `reach_m`, `max_count`, `value_tag`);
+  `null` clears `reach_m` and `value_tag`. Sending the layer's current `bbox` back is no
+  change, also the zero-size box of an upload of one point.
 - Layers accept H3 resolutions 7 to 10 instead of 0 to 15, and so do workspaces, uploads and
   previews (422 otherwise): finer grids slow every query down (23 s instead of 0.1 s for a
   small stack at resolution 13), coarser ones leave small areas without cells.
@@ -155,7 +159,9 @@ this work.
   that always showed 0, sign-up no longer hard-codes plan limits, and the remaining "spatial
   knowledge graphs" wording is gone. The overview writes the plan as a word ("Professional")
   and puts its three tiles side by side only from 1024 px, so that the name fits. The billing
-  and settings pages are marked as design previews.
+  and settings pages are marked as design previews, with their buttons disabled; the billing
+  page no longer answers questions about plan changes, payment and a free trial, and no longer
+  shows a sample card and invoices.
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
 - `ARCHITECTURE.md` and `DEPLOYMENT.md` moved from the repository root to
@@ -218,6 +224,8 @@ this work.
 
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
+- Requests with `NaN` or `Infinity`, which JSON does not have but Python's JSON reader accepts,
+  are refused with 422 instead of failing with 500; the answer writes such numbers as text.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
   banner; `script/bootstrap.sh` no longer clears the screen at the end, which hid a failed
   install; `getURL` in `tebiS3Store/uplaodReport.py` no longer appends a fixed query string to
@@ -293,17 +301,17 @@ this work.
 - `geoqb-api/Dockerfile.dev` copies only `app/`, `tests/` and `pytest.ini`, so a local `.venv/`
   or a SQLite database with accounts and password hashes no longer ends up in the development
   image.
-- The release checklist in [RELEASING](RELEASING.md) includes a check for credentials in
-  images, PDFs and archives, which most secret scanners do not read.
+- The CI workflows give the repository token read access only
+  (`permissions: contents: read`); before, they had the repository's default permissions.
 - With `DEBUG=true` the API logs SQL statements without their parameter values. E-mail
   addresses, password hashes and uploaded points no longer end up in the log or in database
   error messages, such as a failed layer's `error_message`.
 - `docker-compose.prod.yml` stops unless `SECRET_KEY` and `POSTGRES_PASSWORD` are set; before,
   it fell back to the public placeholders "generate-a-secure-key-here" and
   "change-this-password".
-- Git ignores `.env` files of every name except the `*.example` templates, SQLite databases
-  (`*.db`, `*.db-journal`) and the dumps of `make backup-db` in `backups/`, which hold accounts
-  with password and API-key hashes.
+- Git ignores SQLite databases (`*.db`, `*.db-journal`) and the dumps of `make backup-db` in
+  `backups/`, which hold accounts with password and API-key hashes. It also ignores `.env`
+  files of every name except the `*.example` templates.
 - `demo/start.sh` makes `demo/.data/` (database, log, API key) readable only by its owner.
 - pyGeoQB: `initTG` no longer prints the TigerGraph API token it requests.
 
