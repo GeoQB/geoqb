@@ -30,7 +30,9 @@ this work.
   features cover the whole requested distance in every direction.
 - **Potential score with profiles.** Gaussian distance decay up to a reach per layer, a cap
   on the features counted per layer (`max_count`), signed weights and polarity. Profiles are
-  named weight sets per workspace; `compare-profiles` shows where two profiles disagree.
+  named weight sets per workspace; `compare-profiles` shows where two profiles disagree. A
+  score request can also set the weights of single layers, from −1 000 000 000 to
+  1 000 000 000.
 - **Supply and demand.** Features carry a value read from an OSM tag (`value_tag`) or
   uploaded. `supply-demand` computes a two-step floating catchment area (2SFCA); `huff`
   estimates market shares and what a candidate site would capture (attractiveness above 0, at
@@ -71,16 +73,16 @@ this work.
   with a recorded report (German). The report explains contributions (weight × potential),
   lists each profile's weights, shows every weighted layer around the best cell with its count
   within 400 m and says when the OpenStreetMap data was fetched. The script calls the API on
-  the port in `GEOQB_DEMO_PORT`, like `demo/start.sh`, and its usage line writes `report.md`,
-  not the recorded `sample-report.md`. It gives the residential-buildings layer, the proxy for
-  demand, weight 0, also in an existing stack, so that it does not lead scores without a
-  profile, and the report labels `demand_in_catchment` as demand weighted by distance.
-  `demo/start.sh stop` waits up to 10 seconds; when the API is still finishing layer builds,
-  it says so, names the process and exits with 1, and `demo/start.sh` does not start a second
-  API on the same database meanwhile. `demo/start.sh` installs the packages again when
-  `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is newer than the last install
-  (not while the API runs) and says to restart a running agent when it writes a new key or API
-  address to `.mcp.json`.
+  the port in `GEOQB_DEMO_PORT` or at a URL given as its first argument. It gives the
+  residential-buildings layer, the proxy for demand, weight 0, also in an existing stack, so
+  that it does not lead scores without a profile, and the report labels `demand_in_catchment`
+  as demand weighted by distance. `demo/start.sh stop` waits up to 10 seconds; when the API is
+  still finishing layer builds, it says so, names the process and exits with 1. `demo/start.sh`
+  runs one API on the demo database: while that process runs it starts no second one, and when
+  the process answers on another port, it names that port. It installs the API's packages
+  again when `geoqb-api/requirements.txt` is newer than the last install, though only while no
+  API runs, and the MCP server's when `geoqb-mcp/pyproject.toml` is newer, and says to restart
+  a running agent when it writes a new key or API address to `.mcp.json`.
 - **Layer library and layer editor** in the dashboard. A layer definition (tags and counting
   settings without an area) is kept in a per-user library and can be built in any stack;
   definitions are versioned. Library, editor and stack page tell a layer built from an older
@@ -106,10 +108,8 @@ this work.
   `runs/`). The nine take their layers from the tag catalog where it has them. Demos 07 and 08
   and the analysis report show how far candidates and cells lie from the center and flag those
   within 2 km of the edge, where the models leave out the demand beyond the area; 07 to 09
-  list the edge effect among their limits. Demo 05 places the Zughafen Kulturbahnhof at its own
-  coordinates, not at a stop. Demo 08 labels `demand_in_catchment` as demand weighted by
-  distance. The German guides document the demo names and `--cleanup` and
-  start the dashboard with `npm ci` and `NEXT_PUBLIC_API_URL`, like the English ones.
+  list the edge effect among their limits. Demo 08 labels `demand_in_catchment` as demand
+  weighted by distance. The German guides document the demo names and `--cleanup`.
 - **Documentation**: getting started, concepts, methods with references, API reference with
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
@@ -160,8 +160,9 @@ this work.
   knowledge graphs" wording is gone. The overview writes the plan as a word ("Professional")
   and puts its three tiles side by side only from 1024 px, so that the name fits. The billing
   and settings pages are marked as design previews, with their buttons disabled; the billing
-  page no longer answers questions about plan changes, payment and a free trial, and no longer
-  shows a sample card and invoices.
+  page no longer answers questions about plan changes, payment and a free trial, no longer
+  shows a sample card and invoices, and no longer lists a number of stacks per plan, which the
+  API does not limit.
 - README rewritten around the API, the MCP server and the demo; the pyGeoQB quick start moved
   to [`pyGeoQB/README.md`](pyGeoQB/README.md).
 - `ARCHITECTURE.md` and `DEPLOYMENT.md` moved from the repository root to
@@ -225,13 +226,14 @@ this work.
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
 - Requests with `NaN` or `Infinity`, which JSON does not have but Python's JSON reader accepts,
-  are refused with 422 instead of failing with 500; the answer writes such numbers as text.
+  are refused with 422 instead of failing with 500.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
   banner; `script/bootstrap.sh` no longer clears the screen at the end, which hid a failed
   install; `getURL` in `tebiS3Store/uplaodReport.py` no longer appends a fixed query string to
   every link, which made the links unusable, and asks boto3 for a signed link instead.
-- pyGeoQB: `describe()` of the population data, which `gqws ls` and `gqws init` call, no
-  longer opens the downloaded file for writing, which emptied it.
+- pyGeoQB: `describe()` of the population data, which `gqws ls` calls, no longer opens the
+  downloaded file for writing, which emptied it. `gqws init` with `Yes!` still empties it
+  ([pyGeoQB's README](pyGeoQB/README.md#how-to-use-the-cli)).
 - The dashboard builds: missing API client and auth store added, type and lint errors fixed,
   lockfile and lint configuration added.
 - Docker: a `COPY` outside the build context removed; `docker-compose.dev.yml` uses the
@@ -255,7 +257,9 @@ this work.
   missing `/docs` page.
 - The dashboard no longer shows the previous user's stacks, layers and library entries after a
   logout and a login or sign-up as someone else in the same tab, and no longer renders
-  dashboard pages before the login is confirmed.
+  dashboard pages before the login is confirmed. Logging out from the overview, and opening a
+  dashboard page while logged out, no longer send requests without a token, which the API
+  refused with 403.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
 - CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 22; GitHub's current
@@ -301,8 +305,13 @@ this work.
 - `geoqb-api/Dockerfile.dev` copies only `app/`, `tests/` and `pytest.ini`, so a local `.venv/`
   or a SQLite database with accounts and password hashes no longer ends up in the development
   image.
-- The CI workflows give the repository token read access only
-  (`permissions: contents: read`); before, they had the repository's default permissions.
+- The backend and frontend workflows and the new docs and MCP workflows give the repository
+  token read access only (`permissions: contents: read`); before, backend and frontend had the
+  repository's default permissions. CodeQL keeps `security-events: write`, which it needs to
+  report its results.
+- Validation errors (422) list only `type`, `loc` and `msg` for each error. They no longer
+  repeat the request body and the refused values, so a refused password is no longer sent
+  back in plain text.
 - With `DEBUG=true` the API logs SQL statements without their parameter values. E-mail
   addresses, password hashes and uploaded points no longer end up in the log or in database
   error messages, such as a failed layer's `error_message`.
@@ -311,7 +320,8 @@ this work.
   "change-this-password".
 - Git ignores SQLite databases (`*.db`, `*.db-journal`) and the dumps of `make backup-db` in
   `backups/`, which hold accounts with password and API-key hashes. It also ignores `.env`
-  files of every name except the `*.example` templates.
+  files of every name (`.env`, `.env.*`, `*.env`) except the `*.example` templates, and
+  `k8s/secrets.yaml`.
 - `demo/start.sh` makes `demo/.data/` (database, log, API key) readable only by its owner.
 - pyGeoQB: `initTG` no longer prints the TigerGraph API token it requests.
 
@@ -322,11 +332,11 @@ this work.
   `layer_features`); this includes every database from `main` before this work. Databases
   created by `demo/start.sh` are newer. The layer library only adds tables, which are created
   at startup, so databases from after that change keep working.
-- The API's pinned packages changed (see Changed). `demo/start.sh` installs the packages again
-  when `geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml` is newer than its last
-  install, though not while the API runs; virtual environments made by an older
-  `demo/start.sh` are updated on its first start. Without the script, run
-  `geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt` and
+- The API's pinned packages changed (see Changed). `demo/start.sh` installs the API's packages
+  again when `geoqb-api/requirements.txt` is newer than its last install, though only while no
+  API runs, and the MCP server's when `geoqb-mcp/pyproject.toml` is newer; virtual
+  environments made by an older `demo/start.sh` are updated on its first start. Without the
+  script, run `geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt` and
   `geoqb-mcp/.venv/bin/pip install -e geoqb-mcp`.
 - The API accepts H3 resolutions 7 to 10 only. Workspaces and layers stored with another
   resolution keep working, but requests that set one are refused (422).
