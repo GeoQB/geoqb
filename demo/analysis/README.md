@@ -42,7 +42,9 @@ der aufgezeichnete Lauf.
 ## Mit dem Agenten weiterfragen
 
 Nach `demo/start.sh` hat ein im Hauptverzeichnis gestarteter Agent Zugriff auf den Stapel.
-Fragen, die sich für eine Vorführung eignen:
+Am besten mit einem der drei Profile fragen: Ohne Profil zählt jede Schicht mit ihrem eigenen
+Gewicht, und dann zieht auch die Schicht der Wohngebäude als Näherung für die Nachfrage mit
+Gewicht 1 an und führt die besten Zellen an. Fragen, die sich für eine Vorführung eignen:
 
 - „Welche Stapel gibt es in GeoQB? Zeig mir die Schichten und Profile von Demo Erfurt.“
 - „Wo in Erfurt ist es für das Profil lernreise am besten, und welche Einrichtungen liegen
