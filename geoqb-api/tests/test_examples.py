@@ -323,9 +323,12 @@ def test_example_needs_room_for_all_its_layers(
     assert _set_up(client, auth_headers)["created"] is True
 
 
-def test_half_built_example_is_removed(client, auth_headers, monkeypatch):
+def test_half_built_example_is_removed(
+    client, auth_headers, test_db, fake_overpass, monkeypatch
+):
     """If a layer cannot be created after all, no partial example is left."""
     from app.api.v1 import layers as layers_api
+    from app.models import Layer
 
     calls = []
 
@@ -339,8 +342,54 @@ def test_half_built_example_is_removed(client, auth_headers, monkeypatch):
     response = client.post(URL, headers=auth_headers)
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert client.get("/api/v1/workspaces", headers=auth_headers).json() == []
+    assert test_db.query(Layer).count() == 0
     listed = client.get("/api/v1/examples", headers=auth_headers).json()
     assert listed[0]["workspace_id"] is None
+    # The two builds queued before the error never ran
+    assert fake_overpass == []
+
+
+def test_example_is_removed_after_any_error(
+    client, auth_headers, test_db, fake_overpass, monkeypatch
+):
+    """Not only refusals: a database error during set-up leaves nothing either."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.api.v1 import query as query_api
+    from app.models import Layer, Profile
+
+    def broken_write_profile(*args, **kwargs):
+        raise OperationalError("INSERT INTO profiles", {}, Exception("disk I/O error"))
+
+    working_write_profile = query_api.write_profile
+    monkeypatch.setattr(query_api, "write_profile", broken_write_profile)
+    response = client.post(URL, headers=auth_headers)
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert response.json()["detail"] == "Database error occurred"
+    assert client.get("/api/v1/workspaces", headers=auth_headers).json() == []
+    assert test_db.query(Layer).count() == 0
+    assert test_db.query(Profile).count() == 0
+    assert fake_overpass == []
+
+    # Nothing is left that would take up the quota or count as a copy
+    monkeypatch.setattr(query_api, "write_profile", working_write_profile)
+    assert _set_up(client, auth_headers)["created"] is True
+
+
+def test_example_that_the_plan_cannot_fit(
+    client, auth_headers, fake_overpass, monkeypatch
+):
+    from app.services import quota
+
+    monkeypatch.setattr(quota.settings, "FREE_PLAN_LAYER_LIMIT", 3)
+    response = client.post(URL, headers=auth_headers)
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["detail"] == (
+        "The example needs 4 layers, but your plan allows only 3, so it cannot be "
+        "set up on this plan."
+    )
+    assert client.get("/api/v1/workspaces", headers=auth_headers).json() == []
+    assert fake_overpass == []
 
 
 def test_set_up_again_rebuilds_failed_layers(

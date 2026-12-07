@@ -6,6 +6,7 @@ its layers and its profiles by hand, so building, quotas and checks are the
 same. The definitions are in app/examples.py.
 """
 
+import logging
 import uuid
 from typing import List, Optional
 
@@ -30,6 +31,7 @@ from app.schemas import (
 from app.services.quota import layer_usage
 
 router = APIRouter(prefix="/examples", tags=["examples"])
+logger = logging.getLogger(__name__)
 
 # Recorded when an example is set up; resource_id is the workspace. This is how
 # an account's copy is found again without a column on the workspace.
@@ -84,6 +86,20 @@ def _describe(example: dict, workspace_id: Optional[str]) -> dict:
         "questions": example["questions"],
         "workspace_id": workspace_id,
     }
+
+
+def _remove(db: Session, workspace_id: str) -> None:
+    """Delete a workspace of an example that was not set up completely."""
+    db.rollback()
+    try:
+        workspace = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+        if workspace is not None:
+            db.delete(workspace)
+            db.commit()
+    except Exception:
+        # The caller raises its own error; this one is only logged.
+        db.rollback()
+        logger.exception("Could not remove the half-built example %s", workspace_id)
 
 
 def _setup(db: Session, example: dict, workspace: Workspace, created: bool) -> dict:
@@ -181,6 +197,14 @@ async def set_up_example(
     # All layers or none: a half-built example would explain nothing.
     needed = len(example["layers"])
     layer_count, limit = layer_usage(db, current_user)
+    if limit is not None and needed > limit:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"The example needs {needed} layers, but your plan allows only "
+                f"{limit}, so it cannot be set up on this plan."
+            ),
+        )
     if limit is not None and layer_count + needed > limit:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -232,26 +256,23 @@ async def set_up_example(
                 current_user,
                 db,
             )
-    except HTTPException:
-        # For example the quota, used up by another request in the meantime.
-        # The builds already queued find no layer and stop.
-        db.rollback()
-        workspace = db.query(Workspace).filter(Workspace.id == created.id).first()
-        if workspace is not None:
-            db.delete(workspace)
-            db.commit()
+        db.add(
+            UsageEvent(
+                id=str(uuid.uuid4()),
+                user_id=current_user.id,
+                event_type=EVENT,
+                resource_id=created.id,
+                quantity=1,
+                extra_metadata={"example": example_id},
+            )
+        )
+        db.commit()
+    except Exception:
+        # Any error, for example the quota used up by another request in the
+        # meantime or a database error, leaves no half-built example behind.
+        # The builds queued so far never run: an error answer drops them.
+        _remove(db, created.id)
         raise
 
-    db.add(
-        UsageEvent(
-            id=str(uuid.uuid4()),
-            user_id=current_user.id,
-            event_type=EVENT,
-            resource_id=created.id,
-            quantity=1,
-            extra_metadata={"example": example_id},
-        )
-    )
-    db.commit()
     workspace = db.query(Workspace).filter(Workspace.id == created.id).first()
     return _setup(db, example, workspace, created=True)
