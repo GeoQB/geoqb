@@ -10,7 +10,13 @@ from app.database import get_db
 from datetime import datetime
 
 from app.models import User, Workspace, Layer, LayerFeature, LayerStatus, UsageEvent
-from app.schemas import LayerCreate, LayerUpdate, LayerResponse, LayerUpload
+from app.schemas import (
+    LayerCreate,
+    LayerUpdate,
+    LayerResponse,
+    LayerUpload,
+    check_bbox,
+)
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
 from app.services.geo import bbox_from_center, bbox_span_km, cell_of
@@ -417,7 +423,15 @@ async def update_layer(
             ),
         )
 
-    if layer_data.bbox is not None:
+    # The layer's own bbox, sent back unchanged, is no change. That of an upload
+    # of one point has no height or width and would fail the check below.
+    if layer_data.bbox is not None and layer_data.bbox != layer.bbox:
+        try:
+            check_bbox(layer_data.bbox)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+            )
         problem = area_problem(layer_data.bbox)
         if problem:
             raise HTTPException(

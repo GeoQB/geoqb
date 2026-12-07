@@ -290,3 +290,34 @@ def test_resolution_must_be_7_to_10(client, auth_headers, test_workspace):
                 resolution,
                 path,
             )
+
+
+def test_one_point_upload_can_send_its_bbox_back(client, auth_headers):
+    response = client.post(
+        "/api/v1/workspaces", headers=auth_headers, json={"name": "Erfurt", **AREA}
+    )
+    base = f"/api/v1/workspaces/{response.json()['id']}"
+    layer = client.post(
+        f"{base}/layers/upload",
+        headers=auth_headers,
+        json={"name": "School", "features": [{**AT_LIBRARY, "value": 300}]},
+    ).json()
+    point = [AT_LIBRARY["lat"], AT_LIBRARY["lon"]] * 2
+    assert layer["bbox"] == [point[0], point[1], point[0], point[1]]
+
+    # A client that sends the whole layer back changes only what differs
+    response = client.patch(
+        f"{base}/layers/{layer['id']}",
+        headers=auth_headers,
+        json={"weight": 0, "bbox": layer["bbox"]},
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["weight"] == 0
+
+    # A new box without height is still refused, as on creation
+    base, url = make_stack(client, auth_headers, **AREA)
+    response = client.patch(
+        url, headers=auth_headers, json={"bbox": [50.95, 11.0, 50.95, 11.06]}
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.json()["detail"] == "Invalid latitude range"

@@ -142,8 +142,15 @@ BBOX_DESCRIPTION = (
 )
 
 
-def check_bbox(v: Optional[List[float]]) -> Optional[List[float]]:
-    """A bounding box [lat_min, lon_min, lat_max, lon_max], latitude first."""
+def check_bbox(
+    v: Optional[List[float]], allow_point: bool = False
+) -> Optional[List[float]]:
+    """
+    A bounding box [lat_min, lon_min, lat_max, lon_max], latitude first.
+
+    With allow_point a box without height or width passes too: an upload of a
+    single point has one.
+    """
     if v is None:
         return v
     if len(v) != 4:
@@ -151,9 +158,11 @@ def check_bbox(v: Optional[List[float]]) -> Optional[List[float]]:
             "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
         )
     lat_min, lon_min, lat_max, lon_max = v
-    if not (-90 <= lat_min < lat_max <= 90):
+    lat_ok = lat_min <= lat_max if allow_point else lat_min < lat_max
+    lon_ok = lon_min <= lon_max if allow_point else lon_min < lon_max
+    if not (-90 <= lat_min and lat_max <= 90 and lat_ok):
         raise ValueError("Invalid latitude range")
-    if not (-180 <= lon_min < lon_max <= 180):
+    if not (-180 <= lon_min and lon_max <= 180 and lon_ok):
         raise ValueError("Invalid longitude range")
     return v
 
@@ -198,8 +207,8 @@ class LayerUpdate(BaseModel):
 
     @validator("bbox")
     def validate_bbox(cls, v):
-        """Checked as in layer creation."""
-        return check_bbox(v)
+        """A layer's own bbox may be sent back; a new one is checked as on creation."""
+        return check_bbox(v, allow_point=True)
 
 
 class LayerResponse(BaseModel):
