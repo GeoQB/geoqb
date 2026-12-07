@@ -13,18 +13,21 @@ The API calls a stack a **workspace**. Both words name the same object:
 
 | Where | Word | Identifier |
 |---|---|---|
-| REST API, dashboard | workspace | `workspace_id`, `/api/v1/workspaces/{workspace_id}` |
-| MCP tools, agent instructions, demos | stack (German: Stapel) | `stack_id` (the same value) |
+| REST API | workspace | `workspace_id`, `/api/v1/workspaces/{workspace_id}` |
+| Dashboard, MCP tools, agent instructions, demos | stack (German: Stapel) | `stack_id` (the same value); the dashboard's URLs say `/dashboard/workspaces/{id}` |
 
 This documentation says **stack** for the idea and **workspace** when it refers to the API
 object or endpoint.
 
-A workspace can have an **area**: a center (`center_lat`, `center_lon`), a radius
-(`radius_km`, at most 25 km) and an H3 **resolution**. Layers added without their own bounding
-box then all cover the same ground on the same grid, which is what makes them comparable. Data
-is loaded 2 km beyond the radius so that places near the edge are not undervalued
-([Methods, section 1](METHODS.md#area-and-margin)). The MCP tool `geoqb_create_stack` always
-creates a workspace with an area; so does the dashboard, where you pick center and radius on a map.
+A workspace can have an **area**: a center (`center_lat`, `center_lon`) and a radius
+(`radius_km`, at most 25 km). Separately, it can have an H3 **resolution**. Layers added
+without their own bounding box then all cover the same ground, and with a workspace
+resolution they also share one grid, which is what makes them comparable. Data is loaded for
+the square around the area, at least 2 km beyond the radius, so that places near the edge are
+not undervalued ([Methods, section 1](METHODS.md#area-and-margin)). The MCP tool
+`geoqb_create_stack` always creates a workspace with an area and a resolution; so does the
+dashboard, where you pick center and radius on a map. Only the REST API can create a
+workspace without them.
 
 The area and the resolution cannot be changed after the workspace is created.
 
@@ -68,10 +71,13 @@ effect at the next query.
 
 The dashboard's layer library stores **layer definitions** (API: `/api/v1/layer-assets`): tags,
 value tag and counting settings with a name, but without an area. A definition can be built in
-any stack, which creates an ordinary layer there. Each change to a definition raises its
-version; layers built from an older version are marked as out of date and are updated one by
-one, never silently. `POST /api/v1/layer-preview` shows what a set of tags would find in a
-stack's area without building anything. The idea is described in
+any stack that has an area (every stack made with the dashboard or the MCP server has one),
+which creates an ordinary layer there. A change to the tags, value tag, polarity, weight, reach
+or `max_count` raises the definition's version; a new name, description or topic does not. In
+the definition's `uses`, a layer whose settings differ from the definition has
+`is_current: false`. Layers are brought up to date one by one with `apply`, never silently.
+`POST /api/v1/layer-preview` shows what a set of tags would find in a stack's area without
+building anything. The idea is described in
 [`UI_CONCEPT.md`](UI_CONCEPT.md) (German).
 
 ## Feature and feature value
@@ -104,9 +110,12 @@ common key that makes layers comparable, and they are the places `top-cells` ran
 | 9 (default) | 174 m | 0.11 km² | about 350 m | cities |
 | 10 | 66 m | 0.015 km² | about 130 m | neighborhoods |
 
-Values from the `h3` library (4.1) for the averages. Distances in GeoQB are always measured
-between points, never between cells, so the resolution affects which places `top-cells`
-looks at, not the distances.
+Values from the `h3` library (4.1) for the averages. Distances in GeoQB are measured between
+points, with two exceptions that depend on the resolution: `top-cells` and
+`compare-profiles` score the center of each cell, and `supply-demand` and `huff` place all
+demand of a cell at its center. That moves demand by up to about 200 m at resolution 9,
+530 m at 8 and 1.4 km at 7, enough to put a block that lies inside a 1 km catchment outside
+it. Use resolution 9 or finer for `supply-demand` and `huff`.
 
 ## Catalog
 
@@ -149,6 +158,9 @@ group of people. The same layer can attract one profile and repel another; night
   `PUT /api/v1/workspaces/{id}/profiles/{name}`.
 - `score`, `top-cells` and `compare-profiles` accept a profile. Without one, each layer counts
   with its own weight and polarity.
+- Profiles refer to layers by id. A layer that is removed and added again gets a new id and
+  has weight 0 in every existing profile until you write the profile again with the new id;
+  the answer's `weights` show the 0. The profile keeps the old id, which no longer counts.
 
 ## Queries
 
@@ -156,13 +168,14 @@ group of people. The same layer can attract one profile and repel another; night
 |---|---|---|
 | `describe` | What is around this point? | Counts and nearest features per layer |
 | `score` | How good are these points? | Potential score |
-| `top-cells` | Where is it best, or worst? | Potential score over H3 cells |
+| `top-cells` | Where is it best, or worst? | Potential score over the H3 cells that hold a feature, and their neighbors |
 | `compare-profiles` | Where do two groups disagree? | Potential score with two profiles |
 | `stats` | How much data is there? | Counts and coverage per layer |
 | `supply-demand` | Is there enough supply, where is it short? | Two-step floating catchment area |
 | `huff` | Who wins which share, what would a new site capture? | Huff model |
 
-Every query counts against the monthly query quota of the account.
+Queries count against the monthly query quota of the account; [API](API.md#quotas) says which
+requests count.
 
 ## Provenance
 
@@ -186,8 +199,10 @@ attributed:
 }
 ```
 
-For uploaded layers `source` is whatever was given at upload (default `Uploaded data`) and
-`license` is empty. Whenever you show results that rest on OpenStreetMap data, show the
+`fetched_at` is the time GeoQB received the answer from Overpass, in UTC without a time-zone
+suffix. A layer built from the cache carries the time of that earlier answer, up to 24 hours
+before the build. For uploaded layers `fetched_at` is the upload time, `source` is whatever
+was given at upload (default `Uploaded data`) and `license` is empty. Whenever you show results that rest on OpenStreetMap data, show the
 attribution "© OpenStreetMap contributors" and the license (ODbL); see
 [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
 
@@ -195,5 +210,6 @@ attribution "© OpenStreetMap contributors" and the license (ODbL); see
 
 Everything belongs to a user account. A person logs in with e-mail and password and gets a
 JSON Web Token; scripts and agents use an **API key** (`gqb_…`) that acts as that user. Each
-account has a plan with limits for layers and queries per month. All new accounts are on the
-free plan; there is no way to change the plan through the API. Details are in [API](API.md).
+account has a plan that limits the number of layers it has at a time and the number of
+queries per calendar month (UTC). All new accounts are on the free plan; there is no way to
+change the plan through the API. Details are in [API](API.md).
