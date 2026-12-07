@@ -3,7 +3,9 @@ MCP server for GeoQB.
 
 Lets an agent put together its own stack of layers for an area, have GeoQB build
 them from OpenStreetMap and then ask questions about locations. The server holds
-no state and no logic of its own: every tool is one or two calls to the GeoQB API.
+no state and no logic of its own: every tool is one or two calls to the GeoQB API,
+except geoqb_get_stack with wait_seconds, which asks for the layers every 3 seconds
+while it waits.
 
 Configuration (environment variables):
     GEOQB_API_URL   Base URL of the GeoQB API, default http://localhost:8000
@@ -28,7 +30,9 @@ Typical workflow:
 1. geoqb_search_tags: find layer definitions for the topic.
 2. geoqb_create_stack: create a stack for an area (center and radius).
 3. geoqb_add_layer: add one layer per aspect. Building runs in the background.
-4. geoqb_get_stack with wait_seconds: wait until all layers are "completed".
+4. geoqb_get_stack with wait_seconds: wait until ready is true, which means
+   that no layer is pending or processing any more. Then check each layer's
+   status: a failed layer has an error_message.
 5. Ask: geoqb_layer_stats, geoqb_top_cells, geoqb_describe_location,
    geoqb_score_locations.
 6. To see an area through the eyes of different groups, define profiles with
@@ -38,14 +42,21 @@ Typical workflow:
    layer (people per place), usually from geoqb_upload_layer. Then use
    geoqb_supply_demand (is there enough, where is it short) or
    geoqb_market_shares (who wins the demand, what would a new site capture).
+   A demand layer also counts in scores like any other layer, so give it
+   weight 0 when you upload or add it.
 
-A layer with status "failed" has an error_message; adding it again usually helps
-when the data source was overloaded. Layers that are not completed are left out
-of answers and listed under layers_not_ready.
+When a layer failed because the data source was overloaded, remove it with
+geoqb_remove_layer and add it again. Adding it again without removing it leaves
+the failed layer in the stack. Layers that are not completed are left out of
+answers and listed under layers_not_ready.
 
 Data comes from OpenStreetMap, which is incomplete in places: a missing feature
-is not proof that nothing is there. Mention the source and license from the
-provenance block when you report results.
+is not proof that nothing is there. Every object counts as one point: a road, a
+park or an industrial area counts at the center of its bounding box, so it is
+near only around its middle. Distances are straight lines, and weights, reaches
+and the Huff exponents are assumptions; say which you used. Mention the source,
+the license and the fetch time (fetched_at) from the provenance block when you
+report results.
 """
 
 # One log line per API call would drown the agent host's log
@@ -139,7 +150,8 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
     Returns entries with id, label, tags and suggested polarity, reach_m,
     max_count and value_tag. Pass them to geoqb_add_layer together with a name. The topic
     "demand" holds a proxy for where people live, for geoqb_supply_demand and
-    geoqb_market_shares when no population data is at hand.
+    geoqb_market_shares when no population data is at hand. Add it with weight
+    0, or it counts in scores like any other layer.
     """
     params = {k: v for k, v in {"q": query, "topic": topic}.items() if v}
     return _call("GET", "/catalog/tags", params=params)
@@ -162,7 +174,11 @@ def geoqb_create_stack(
     """Create a stack: an empty set of layers for one area.
 
     All layers added later cover this area on the same H3 grid, which makes
-    them comparable.
+    them comparable. Their data is loaded 2 km beyond the radius, so that
+    places near the edge are scored with what lies just outside. Results near
+    the edge are less complete when a reach, catchment_m or max_distance_m is
+    above 2000 m; geoqb_supply_demand and geoqb_market_shares also leave out
+    demand outside the radius.
 
     Args:
         name: Short name, e.g. "Learning places Erfurt".
@@ -212,11 +228,14 @@ def geoqb_add_layer(
             {"amenity": "library"} or {"tourism": "museum|gallery"}.
         polarity: "positive" if being near these places is good for the
             question at hand, "negative" if it is bad.
-        weight: Importance of the layer in scores, relative to the others.
-        reach_m: Distance at which a place of this kind stops mattering. Short
-            for everyday places (a café: 500), long for rare ones (a university:
-            2500). geoqb_search_tags suggests a value. Without it the reach
-            given in a query applies.
+        weight: Importance of the layer in scores, relative to the others,
+            0 to 100. Use polarity, not the weight, for a repelling layer.
+            0 keeps the layer out of scores unless a profile or the weights of
+            geoqb_score_locations give it one, e.g. for a demand layer.
+        reach_m: Distance at which a place of this kind stops mattering, at
+            most 10000. Short for everyday places (a café: 500), long for rare
+            ones (a university: 2500). geoqb_search_tags suggests a value.
+            Without it the reach given in a query applies.
         max_count: How many of the nearest places count in a score, 1 to 5.
             Use 1 when one is enough (a hospital), more when choice matters.
         value_tag: OpenStreetMap tag whose number is the size of a place, e.g.
@@ -249,7 +268,10 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
         wait_seconds: Wait up to this long (at most 120) for layers that are
             still being built. Use it after adding layers instead of polling.
 
-    Layer status is one of pending, processing, completed, failed.
+    Layer status is one of pending, processing, completed, failed. ready is
+    true when no layer is pending or processing any more. That includes
+    failed layers, so check each layer's status and error_message. ready is
+    false when the time ran out first; call again to wait longer.
     """
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
@@ -318,20 +340,30 @@ def geoqb_top_cells(
 
     How the score works: every layer has a potential between 0 and 1 at a
     spot. Its nearest places count (up to the layer's max_count, each half as
-    much as the one before), faded with distance to zero at the layer's reach.
-    Potentials are combined with signed weights. 1 means all attracting layers
-    are right there and no repelling one is near; 0 means nothing is in reach
-    or attraction and repulsion cancel out. Distances are straight lines.
+    much as the one before; more places do not raise it), faded with distance
+    to zero at the layer's reach. A potential of 1 needs max_count places
+    right at the spot. Each layer's contribution is its signed weight times
+    its potential, and the score is the sum of the contributions divided by
+    the sum of |weight| over the layers with a non-zero weight.
+
+    The score reaches 1 only when every such layer attracts and has a
+    potential of 1. Each repelling layer lowers the best possible score to
+    the sum of the attracting weights divided by the sum of all |weight|:
+    0.5 for +1 and -1, 0.33 for +1 and -2, even where no repelling place is
+    near. 0 means nothing is in reach, or attraction and repulsion cancel
+    out. So compare scores only within one weighting (the layers' own
+    weights or one profile). Distances are straight lines.
 
     Args:
         stack_id: The stack to search.
         limit: Number of cells to return, at most 50.
         order: "best" or "worst".
-        reach_m: Reach for layers that have none of their own. About 800 m is
-            a ten-minute walk.
+        reach_m: Reach for layers that have none of their own, at most 10000.
+            About 800 m is a ten-minute walk.
         profile: Name of a profile (see geoqb_set_profile) whose weights to use
             instead of the layers' own.
-        layer_id: Rank by this layer only.
+        layer_id: Rank by this layer only, with its own or the profile's
+            weight. A layer with weight 0 then scores 0 everywhere.
     """
     params: Dict[str, Any] = {"limit": limit, "order": order, "reach_m": reach_m}
     if profile:
@@ -349,6 +381,9 @@ def geoqb_describe_location(
 
     For every layer: how many places lie within radius_m, the distance to the
     nearest one, and the three nearest places with name and OpenStreetMap link.
+    A way or an area (a road, a park, a campus) is one point at the center of
+    its bounding box, so its distance is measured to that center and is often
+    longer than the distance to its nearest part.
 
     Args:
         stack_id: The stack to use.
@@ -376,13 +411,15 @@ def geoqb_score_locations(
     Args:
         stack_id: The stack to use.
         locations: Up to 50 points, each {"lat": ..., "lon": ..., "label": ...}.
-        reach_m: Reach for layers that have none of their own.
+        reach_m: Reach for layers that have none of their own, at most 10000.
         profile: Name of a profile whose weights to use.
         weights: Signed weights for single layers, for this call only:
             {layer_id: weight}. Negative repels.
 
     Returns the points ordered from best to worst, each with a score between
-    -1 and 1 and the contribution of every layer.
+    -1 and 1 and the contribution of every layer. The score works as described
+    for geoqb_top_cells: with a repelling layer the best possible score is
+    below 1, so compare scores only within one weighting.
     """
     body: Dict[str, Any] = {"locations": locations, "reach_m": reach_m}
     if weights:
@@ -478,7 +515,7 @@ def geoqb_supply_demand(
         catchment_m: How far people travel to a facility, at most 10000.
         decay: "gaussian" lets nearer facilities count more, "step" counts
             everything inside the catchment equally.
-        limit: Number of cells and facilities to return per list.
+        limit: Number of cells and facilities to return per list, 1 to 50.
 
     Returns a summary (overall capacity per person, share of demand with no
     facility in reach), the most underserved and best served cells, and the
@@ -523,15 +560,16 @@ def geoqb_market_shares(
         demand_layer_id: Layer of demand. The value of a point is the number
             of people there.
         candidate: A site that does not exist yet:
-            {"lat": ..., "lon": ..., "attractiveness": 1, "label": ...}. The
-            answer then shows its expected share and whom it takes demand from.
-        locations: Points for which to list the most likely choices, each
-            {"lat": ..., "lon": ..., "label": ...}.
-        alpha: How much attractiveness matters. 0 ignores it.
-        beta: How strongly distance deters. 2 is a common assumption; higher
-            values make people stick to the nearest place.
+            {"lat": ..., "lon": ..., "attractiveness": 1, "label": ...}, with an
+            attractiveness above 0. The answer then shows its expected share
+            and whom it takes demand from.
+        locations: Up to 20 points for which to list the most likely choices,
+            each {"lat": ..., "lon": ..., "label": ...}.
+        alpha: How much attractiveness matters, 0 to 5. 0 ignores it.
+        beta: How strongly distance deters, 0 to 5. 2 is a common assumption;
+            higher values make people stick to the nearest place.
         max_distance_m: Places farther away are not considered, at most 10000.
-        limit: Number of places to return.
+        limit: Number of places to return, 1 to 50.
 
     alpha and beta are assumptions unless calibrated on observed behavior, so
     present shares as estimates and say which values were used.
@@ -603,12 +641,17 @@ def geoqb_compare_profiles(
     (correlation, mean difference) and the cells that each profile rates much
     higher than the other.
 
+    The differences are raw score differences. A profile with repelling
+    weights cannot reach a score of 1 (see geoqb_top_cells), so its scores run
+    lower and the differences lean towards the other profile; the correlation
+    does not depend on that.
+
     Args:
         stack_id: The stack to use.
         profile_a: Name of the first profile.
         profile_b: Name of the second profile.
         limit: Number of cells to return per direction, at most 25.
-        reach_m: Reach for layers that have none of their own.
+        reach_m: Reach for layers that have none of their own, at most 10000.
     """
     return _call(
         "GET",
