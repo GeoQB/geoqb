@@ -223,7 +223,7 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 | Query | Parameters |
 |---|---|
 | `POST …/query/describe` | `lat`, `lon`, `radius_m` (1000, ≤ 10 000) |
-| `POST …/query/score` | `locations` (1 to 50 of `{lat, lon, label}`), `reach_m` (1000, ≤ 10 000), `profile`, `weights` (`{layer_id: weight}`) |
+| `POST …/query/score` | `locations` (1 to 50 of `{lat, lon, label}`), `reach_m` (1000, ≤ 10 000), `profile`, `weights` (`{layer_id: weight}`, each from −1 000 000 000 to 1 000 000 000) |
 | `GET …/query/top-cells` | `limit` (10, ≤ 50), `order` (`best` or `worst`), `reach_m` (1000, ≤ 10 000), `profile`, `layer_id` |
 | `GET …/query/compare-profiles` | `profile_a`, `profile_b` (both required), `limit` (5, ≤ 25), `reach_m` (1000) |
 | `GET …/query/stats` | none |

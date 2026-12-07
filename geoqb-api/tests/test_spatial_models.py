@@ -438,3 +438,29 @@ def test_non_finite_numbers_are_refused(client, auth_headers, base):
         },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_score_weights_are_bounded(client, auth_headers, base):
+    # Two weights of 1e308 add up to infinity, and the score is lost
+    layers, center = stores_around_demand(client, auth_headers, base, 1)
+    ids = [layers["store_layer_id"], layers["demand_layer_id"]]
+    location = [{"lat": center[0], "lon": center[1]}]
+    for weight in (1e308, -1.1e9):
+        response = client.post(
+            f"{base}/query/score",
+            headers=auth_headers,
+            json={"locations": location, "weights": {i: weight for i in ids}},
+        )
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    # Up to the limit only the ratio of the weights counts
+    scores = []
+    for weight in (1, 1e9):
+        response = client.post(
+            f"{base}/query/score",
+            headers=auth_headers,
+            json={"locations": location, "weights": {i: weight for i in ids}},
+        )
+        assert response.status_code == status.HTTP_200_OK, response.text
+        scores.append(response.json()["locations"][0]["score"])
+    assert scores[0] == scores[1] > 0

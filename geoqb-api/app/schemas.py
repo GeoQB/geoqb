@@ -1,7 +1,7 @@
 """Pydantic schemas for request/response validation."""
 
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Annotated, Optional, List, Dict, Any
 from pydantic import (
     BaseModel,
     EmailStr,
@@ -415,7 +415,8 @@ class APIKeyCreated(APIKeyResponse):
 # ============================================================================
 
 
-# Largest value of an uploaded point and largest attractiveness of a Huff candidate
+# Largest value of an uploaded point, largest attractiveness of a Huff candidate and
+# largest absolute weight in a score request, so that sums and powers stay finite
 MAX_VALUE = 1e9
 
 
@@ -443,9 +444,12 @@ class ScoreRequest(BaseModel):
     reach_m: float = Field(default=1000, gt=0, le=10000)
     # Name of a profile of this workspace whose weights to use
     profile: Optional[str] = None
-    # Signed weights for this request only: {layer_id: weight}. Not limited, but
-    # finite: Python's JSON reader accepts NaN and Infinity.
-    weights: Optional[Dict[str, FiniteFloat]] = None
+    # Signed weights for this request only: {layer_id: weight}. Finite and bounded, so
+    # that the sum of their absolute values stays finite: with two weights of 1e308
+    # every score was 0.
+    weights: Optional[
+        Dict[str, Annotated[FiniteFloat, Field(ge=-MAX_VALUE, le=MAX_VALUE)]]
+    ] = None
 
 
 class UploadFeature(BaseModel):

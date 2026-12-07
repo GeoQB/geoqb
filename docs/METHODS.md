@@ -185,7 +185,7 @@ Where the weights come from:
 |---|---|
 | no profile | The layer's `weight` (0 to 100), negative if the layer's `polarity` is `negative`. |
 | with `profile` | The profile's weights (−10 to 10). **Layers the profile does not list get 0** and drop out, whatever their own weight and polarity. |
-| score with `weights` | Replaces, for this request only, the weight from either of the above for each layer named. The value is used as it is: the layer's polarity is not applied, so a repelling layer needs a negative value (for example −2), and values are not limited. Ids of layers that are not built are ignored. |
+| score with `weights` | Replaces, for this request only, the weight from either of the above for each layer named. The value is used as it is: the layer's polarity is not applied, so a repelling layer needs a negative value (for example −2). Values run from −1 000 000 000 to 1 000 000 000, so that their sum stays a finite number (422 otherwise). Ids of layers that are not built are ignored. |
 | top-cells with `layer_id` | Only that layer. The score is its potential, negative if its weight is negative; the size of the weight does not matter. With a profile that does not list the layer, every cell scores 0. |
 
 Only layers with status `completed` take part. Layers that are still building or failed are
