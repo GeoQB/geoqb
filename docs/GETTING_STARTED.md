@@ -400,10 +400,10 @@ with recorded runs, are in [`demo/mcp/`](../demo/mcp/README.md) (both in German)
 ## 6. Run the dashboard
 
 The dashboard is a preview: you can sign up, log in, create stacks on a map, build layers
-from the layer library with an editor and a live preview, and rebuild or delete them. It shows
-a stack's statistics on request and a built layer's statistics in the editor, each load one
-`stats` query against the quota, but runs no other query and has no profiles yet. In a second
-terminal:
+from the layer library with an editor and a live preview, and rebuild or delete them. On
+request it shows the statistics of a stack, and in the editor those of a built layer; each
+load is one `stats` query against the quota. It runs no other query and has no profiles yet.
+In a second terminal:
 
 ```bash
 cd geoqb-web

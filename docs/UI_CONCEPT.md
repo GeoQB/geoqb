@@ -147,25 +147,27 @@ Schreibweise an. Solange etwas falsch ist, sind Vorschau und Speichern gesperrt.
 
 ![Prüfung beim Tippen](images/ui/editor-validation.png)
 
-**Vorschau.** Zählt, was die Tags um den gewählten Stapel finden: Anzahl der Objekte,
-belegte H3-Zellen, Abdeckung (Anteil der Zellen mit mindestens einem Objekt), häufigste
-Tag-Werte, Beispiele mit Link zu OpenStreetMap und eine Karte mit Gebiet (Kreis), geladenem
-Ausschnitt (gestrichelt) und den Objekten als Punkte. Objekte, Zellen und Abdeckung zählen im
-ganzen geladenen Ausschnitt mit 2-km-Rand; das steht bei der Abdeckung und unter der Karte.
-Bei einem kleinen Stapel in einer Innenstadt liegt die Abdeckung darum deutlich unter der im
-Kreis allein. Dazu eine Lesehilfe, die Vorschau und Zählweise verbindet: "An average spot has
-about 0.6 of these within 1 km; the nearest 3 count", mit Warnung, wenn die Schicht so dicht
-ist, dass sie überall fast voll zählt, wenn ein Tag nichts findet oder wenn kaum ein Objekt den
-Größen-Tag trägt. Die Vorschau kostet kein Schicht-Kontingent und nutzt dieselbe
-Overpass-Anfrage und denselben Cache wie der Bau: Vorschau und anschließender Bau sind eine
-Anfrage. Ändert man danach die Tags, wird die alte Vorschau als veraltet markiert.
+**Vorschau.** Zählt, was die Tags um den gewählten Stapel finden: Anzahl der Objekte, belegte
+H3-Zellen, Abdeckung (Anteil der Zellen mit mindestens einem Objekt), häufigste Tag-Werte,
+Beispiele mit Link zu OpenStreetMap und eine Karte mit Gebiet (Kreis), geladenem Ausschnitt
+(gestrichelt) und den Objekten als Punkte. Objekte, Zellen und Abdeckung zählen im ganzen
+geladenen Ausschnitt, mindestens 2 km über den Kreis hinaus; das steht im ersten Satz der
+Vorschau, bei der Abdeckung und unter der Karte. Bei einem kleinen Stapel in einer Innenstadt
+liegt die Abdeckung darum deutlich unter der im Kreis allein. Dazu eine Lesehilfe, die Vorschau
+und Zählweise verbindet: "An average spot has about 0.6 of these within 1 km; the nearest 3
+count", mit Warnung, wenn die Schicht so dicht ist, dass sie überall fast voll zählt, wenn ein
+Tag nichts findet oder wenn kaum ein Objekt den Größen-Tag trägt. Die Vorschau kostet kein
+Kontingent, weder Schichten noch Abfragen, und nutzt dieselbe Overpass-Anfrage und denselben
+Cache wie der Bau: Vorschau und anschließender Bau sind eine Anfrage. Ändert man danach die
+Tags, wird die alte Vorschau als veraltet markiert.
 
-**Speichern und bauen.** "Save to library" lädt nichts. "Save and build in …" baut die
-Schicht im Stapel; der Editor verfolgt den Bau und zeigt danach die Statistik aus
-`/query/stats` (Objekte, Zellen, Abdeckung, häufigste Werte) mit Quelle, Lizenz und
-Abrufdatum. Diese Statistik lädt der Editor von selbst, nach einem Bau und beim Öffnen einer
-gebauten Schicht im Stapel (4.3); jedes Laden zählt als eine Abfrage, und der Editor sagt das
-unter den Zahlen. Unter "Used in" stehen alle Schichten aus dieser Definition mit Status.
+**Speichern und bauen.** "Save to library" lädt nichts. "Save and build in …" baut die Schicht
+im Stapel ("Build in …", wenn die gespeicherte Definition unverändert ist); der Editor verfolgt
+den Bau und zeigt danach die Zahl der Objekte. Die Statistik aus `/query/stats` (Objekte,
+Zellen, Abdeckung, häufigste Werte) mit Quelle, Lizenz und Abrufdatum lädt er nur auf
+Anforderung ("Show statistics"), wie die Stapelseite (4.4); jedes Laden zählt als eine Abfrage,
+und der Editor sagt das unter den Zahlen. Unter "Used in" stehen alle Schichten aus dieser
+Definition mit Status.
 
 ### 4.3 Eine Schicht im Stapel bearbeiten
 
@@ -191,7 +193,7 @@ die alten, ohne Hinweis. Die Entscheidung dazu:
 
 Die Stapel-Ansicht zeigt Gebiet und Raster, je Schicht Tags, Zählweise, Status, Objektzahl,
 die Verbindung zur Bibliothek und auf Wunsch die Statistik (sie zählt als eine Abfrage und
-wird deshalb hier nicht automatisch geladen; anders im Editor, siehe 4.2). Laufende Aufbauten
+wird deshalb nicht automatisch geladen, auch nicht im Editor, siehe 4.2). Laufende Aufbauten
 aktualisieren sich von selbst.
 
 ![Stapel anlegen](images/ui/new-stack.png)
@@ -256,7 +258,7 @@ Neu, in eigenen Dateien (`api/v1/layer_assets.py`, `services/layer_preview.py`):
 | `GET/POST /layer-assets`, `GET/PATCH/DELETE /layer-assets/{id}` | Definitionen der Bibliothek. Felder: `name`, `description`, `topic`, `tags`, `polarity`, `weight`, `reach_m`, `max_count`, `value_tag`, beim Anlegen auch `catalog_id`. `PATCH` ändert nur die gesendeten Felder; `description`, `topic`, `reach_m` und `value_tag` lassen sich mit `null` leeren. Eine Änderung an Tags, Größen-Tag oder Zählweise erhöht `version`. Die Antwort listet unter `uses` die daraus gebauten Schichten, je mit `asset_version` (Version, aus der sie stammt) und `is_current` (stimmt in allen Feldern der Definition überein) |
 | `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen; Felder `workspace_id`, `layer_id`, optional `name`, `description`, `topic` |
 | `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht); Felder `workspace_id`, optional `name` |
-| `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen (alle Felder der Definition); baut neu, wenn Tags oder Größen-Tag abweichen. Mit `?rebuild=false` behält die Schicht ihre Daten und bekommt `metadata.needs_rebuild` |
+| `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen (alle Felder der Definition); baut neu, wenn Tags oder Größen-Tag abweichen oder die Schicht noch `metadata.needs_rebuild` trägt. Mit `?rebuild=false` behält die Schicht ihre Daten und bekommt `metadata.needs_rebuild`; ein späteres `apply` ohne den Parameter baut sie neu |
 
 Geändert an `PATCH /workspaces/{id}/layers/{layer_id}`: Tags werden jetzt geprüft wie beim
 Anlegen, `value_tag` ist änderbar, `reach_m` und `value_tag` lassen sich mit `null` leeren,
