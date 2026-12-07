@@ -51,7 +51,19 @@ Open `http://localhost:3000` and log in. With the demo the account is
 compiles the app and takes a while.
 
 The API must list the dashboard's origin in `CORS_ORIGINS` (default `http://localhost:3000`),
-so open the dashboard at `localhost`, not `127.0.0.1`.
+so open the dashboard at `localhost`, not `127.0.0.1`. With `npm run dev`, a page opened at
+`127.0.0.1` does not even become interactive: Next.js blocks its development connection for
+other hosts, and "Sign In" only reloads the page.
+
+If the login page says "The GeoQB API cannot be reached" while the API is running, the browser
+blocked the request because the page's address is not in `CORS_ORIGINS`. Check that the
+address bar shows exactly `http://localhost:3000`: when port 3000 is taken, `next dev` moves to
+3001 and only prints a warning. Free port 3000, or allow the other address too. For the demo:
+
+```bash
+demo/start.sh stop
+CORS_ORIGINS='["http://localhost:3000","http://localhost:3001"]' demo/start.sh
+```
 
 ## Configuration
 

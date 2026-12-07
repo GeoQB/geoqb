@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Globe, Mail, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react'
-import { authApi } from '@/lib/api'
+import { authApi, loginErrorMessage } from '@/lib/api'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -50,8 +50,9 @@ export default function SignupPage() {
       })
 
       router.push('/dashboard')
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Signup failed. Please try again.')
+    } catch (err) {
+      // FastAPI sends "detail" as text or, for invalid input, as a list
+      setError(loginErrorMessage(err))
     } finally {
       setLoading(false)
     }

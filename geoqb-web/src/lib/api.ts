@@ -222,6 +222,20 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
+/**
+ * True when a request got no answer at all: the API is not running, or the browser blocked
+ * the request because the API does not allow this page's origin (CORS_ORIGINS).
+ */
+export function noAnswer(error: unknown): boolean {
+  return axios.isAxiosError(error) && !error.response && error.code !== 'ERR_CANCELED'
+}
+
+/** errorMessage(), with a hint on what to check when the API did not answer at all. */
+export function loginErrorMessage(error: unknown): string {
+  if (!noAnswer(error) || typeof window === 'undefined') return errorMessage(error)
+  return `${errorMessage(error)} Check that it is running and that its CORS_ORIGINS setting lists ${window.location.origin}.`
+}
+
 function getToken(): string | null {
   if (typeof window === 'undefined') return null
   return window.localStorage.getItem(TOKEN_KEY)
