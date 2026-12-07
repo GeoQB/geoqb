@@ -30,13 +30,14 @@ if [ "${1:-}" = "stop" ]; then
   exit 0
 fi
 
-# The API's pinned dependencies need Python 3.9 to 3.12.
+# The API's pinned dependencies need Python 3.9 to 3.12 and the MCP server
+# needs 3.10 or newer, so the demo needs 3.10 to 3.12.
 PYTHON=""
-for candidate in python3.12 python3.11 python3.10 python3.9; do
+for candidate in python3.12 python3.11 python3.10; do
   if command -v "$candidate" >/dev/null 2>&1; then PYTHON="$candidate"; break; fi
 done
 if [ -z "$PYTHON" ]; then
-  echo "Python 3.9 to 3.12 is required, but none was found." >&2
+  echo "Python 3.10 to 3.12 is required, but none was found." >&2
   exit 1
 fi
 
