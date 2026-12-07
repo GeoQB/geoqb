@@ -83,8 +83,10 @@ layer added to such a workspace without its own bounding box loads the square ar
 center with half-side **radius + `AREA_BUFFER_KM`** (2 km by default). The part of the square
 outside the circle is **the margin**: 2 km wide at the sides and (radius + 2 km) · √2 −
 radius in the corners, 3.7 km for a 2 km radius and 5.3 km for 6 km. For small areas most of
-the loaded data lies in the margin: 80 % of the square for a 2 km radius, 56 % for 6 km and
-33 % for 25 km. The margin exists so that places near the edge of the area see the features
+the loaded square is margin: 80 % of it for a 2 km radius, 56 % for 6 km and 33 % for 25 km.
+How much of the data lies there depends on where the places are: in the 2 km stack of
+[Getting started](GETTING_STARTED.md#4-supply-demand-and-competition), 29 of the 67
+supermarkets do. The margin exists so that places near the edge of the area see the features
 just outside it; without it their scores would be too low (the edge effect; see Van Meter et
 al. 2010 in the references).
 
