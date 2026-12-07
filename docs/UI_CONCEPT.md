@@ -79,7 +79,7 @@ Bewusst **nicht** in dieser Fassung:
 | Versionsverlauf mit Vergleich und Zurücksetzen | heute nur ein Zähler; ein Verlauf lohnt erst, wenn geteilt wird |
 | Statistik einer Definition über alle Stapel, Aktualitätsregeln ("monatlich neu bauen") | braucht Hintergrundjobs |
 | Hochgeladene Daten als Asset | sie haben keine Definition, die man woanders anwenden könnte |
-| Agenten lesen und schreiben die Bibliothek über MCP | der MCP-Server wird parallel überarbeitet; die Endpunkte dafür stehen bereit |
+| Agenten lesen und schreiben die Bibliothek über MCP | der MCP-Server hat dafür noch keine Werkzeuge (siehe [`AGENTS.md`](AGENTS.md#the-17-tools)); die API-Endpunkte stehen bereit |
 
 ## 3. Objekte und Wege
 
@@ -197,12 +197,18 @@ abgelehnt, bevor etwas gesendet wird. Gebiet und Raster sind danach fest, weil j
 dafür gebaut ist.
 
 Karten: Leaflet mit OpenStreetMap-Kacheln, ohne Konto und ohne Token. Ein anderer
-Kachel-Server lässt sich mit `NEXT_PUBLIC_TILE_URL` setzen. Gebiet und Punkte zeichnet die
-Karte selbst; sie bleiben sichtbar, wenn der Kachel-Server nicht antwortet.
+Kachel-Server lässt sich mit `NEXT_PUBLIC_TILE_URL` setzen; dann gehört die Namensnennung,
+die dieser Anbieter verlangt, in `NEXT_PUBLIC_TILE_ATTRIBUTION`. Der voreingestellte Server
+der OpenStreetMap Foundation ist nur für geringe Nutzung gedacht
+([Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/)): für Demos
+reicht er, für regelmäßige Arbeit im Team braucht es einen anderen Anbieter. Gebiet und
+Punkte zeichnet die Karte selbst; sie bleiben sichtbar, wenn der Kachel-Server nicht
+antwortet.
 
 ## 5. Entwurf: was als Nächstes kommt
 
-Diese Bildschirme sind nicht gebaut. Die API dafür gibt es bereits, außer für die Aktivität.
+Diese Bildschirme sind nicht gebaut. Die API dafür gibt es bereits, außer für die Aktivität
+und das Speichern von Berichten.
 
 **Profile** (Reiter im Stapel). Eine Tabelle, Schichten in Zeilen, Profile in Spalten, in
 jeder Zelle ein Regler von −10 bis +10. Muss zeigen: was ein Profil ignoriert (Gewicht 0),
@@ -240,10 +246,10 @@ Neu, in eigenen Dateien (`api/v1/layer_assets.py`, `services/layer_preview.py`):
 
 | Endpunkt | Zweck |
 |---|---|
-| `POST /layer-preview` | Vorschau für Tags in einem Stapel oder einer Bounding Box; baut und speichert nichts außer dem Overpass-Cache; Antwort bleibt klein (höchstens 5000 Kartenpunkte, 100 Beispiele) |
-| `GET/POST /layer-assets`, `GET/PATCH/DELETE /layer-assets/{id}` | Definitionen der Bibliothek, mit Liste der daraus gebauten Schichten |
-| `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen |
-| `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht) |
+| `POST /layer-preview` | Vorschau für Tags in einem Stapel oder einer Bounding Box; baut nichts und speichert nur die Overpass-Antwort im Cache und ein Nutzungsereignis (`layer_previewed` mit Nutzer, Stapel und Tags), das nicht aufs Kontingent zählt; Antwort bleibt klein (höchstens 5000 Kartenpunkte, 100 Beispiele) |
+| `GET/POST /layer-assets`, `GET/PATCH/DELETE /layer-assets/{id}` | Definitionen der Bibliothek. Felder: `name`, `description`, `topic`, `tags`, `polarity`, `weight`, `reach_m`, `max_count`, `value_tag`, beim Anlegen auch `catalog_id`. `PATCH` ändert nur die gesendeten Felder; `description`, `topic`, `reach_m` und `value_tag` lassen sich mit `null` leeren. Eine Änderung an Tags, Größen-Tag oder Zählweise erhöht `version`. Die Antwort listet unter `uses` die daraus gebauten Schichten, je mit `asset_version` (Version, aus der sie stammt) und `is_current` (stimmt in allen Feldern der Definition überein) |
+| `POST /layer-assets/from-layer` | bestehende Schicht als Definition übernehmen; Felder `workspace_id`, `layer_id`, optional `name`, `description`, `topic` |
+| `POST /layer-assets/{id}/layers` | Definition in einem Stapel bauen (zählt wie eine neue Schicht); Felder `workspace_id`, optional `name` |
 | `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` | Schicht auf den Stand der Definition bringen (alle Felder der Definition); baut neu, wenn Tags oder Größen-Tag abweichen. Mit `?rebuild=false` behält die Schicht ihre Daten und bekommt `metadata.needs_rebuild` |
 
 Geändert an `PATCH /workspaces/{id}/layers/{layer_id}`: Tags werden jetzt geprüft wie beim
