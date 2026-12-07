@@ -31,7 +31,8 @@ api_pid() {
 still_building() {
   echo "The GeoQB API (process $1) stopped answering but is still finishing layer" >&2
   echo "builds that were running or queued; it ends when they are done. Start it again" >&2
-  echo "only after that: 'demo/start.sh stop' tells. To end it now: kill -9 $1" >&2
+  echo "only after that; run 'demo/start.sh stop' again to see whether it has ended." >&2
+  echo "To end it now: kill -9 $1" >&2
   echo "Layers it then leaves unfinished stay pending or processing; rebuild them." >&2
 }
 
@@ -68,7 +69,8 @@ fi
 
 # Packages are installed on the first run, and again when requirements.txt or
 # pyproject.toml is newer than the last install, for example after a git pull. The
-# API's packages are not changed under a running API; that waits for the next start.
+# API's packages are not changed under a running API, nor under a stopped one that is
+# still finishing layer builds; that waits for the next start.
 API_ENV="$ROOT/geoqb-api/.venv"
 if [ ! -x "$API_ENV/bin/uvicorn" ]; then
   echo "Installing the API (first run only) ..."
@@ -76,7 +78,7 @@ if [ ! -x "$API_ENV/bin/uvicorn" ]; then
   "$API_ENV/bin/pip" install -q -r "$ROOT/geoqb-api/requirements.txt"
   touch "$API_ENV/.installed"
 elif [ "$ROOT/geoqb-api/requirements.txt" -nt "$API_ENV/.installed" ] \
-  && ! curl -fs "$API_URL/health" >/dev/null 2>&1; then
+  && [ -z "$(api_pid)" ] && ! curl -fs "$API_URL/health" >/dev/null 2>&1; then
   echo "Updating the API's packages to geoqb-api/requirements.txt ..."
   "$API_ENV/bin/pip" install -q -r "$ROOT/geoqb-api/requirements.txt"
   touch "$API_ENV/.installed"
