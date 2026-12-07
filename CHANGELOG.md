@@ -90,6 +90,10 @@ Changes since the last state of `main` (merge of pull request #6).
   proposed by Dependabot in 2023).
 - `hiredis` raised from 2.2.3 to 2.3.2: 2.2.3 has no prebuilt wheel for Python 3.12 and
   needed a compiler.
+- `python-multipart` raised from 0.0.6 to 0.0.31 and `python-dotenv` from 1.0.0 to 1.2.2
+  (proposed by Dependabot). Both need Python 3.10 or later, so the API now needs Python 3.10
+  to 3.12, and `geoqb-api/Dockerfile` and `geoqb-api/Dockerfile.dev` use Python 3.12
+  instead of 3.9.
 - `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
   tiles.
 

@@ -35,7 +35,7 @@ docker-compose*.yml, nginx.conf, Makefile, start.sh, start.bat, k8s/, terraform/
 
 ### Set up
 
-Python 3.9 to 3.12. The pinned requirements do not build on 3.13.
+Python 3.10 to 3.12. The pinned requirements do not build on 3.13.
 
 ```bash
 cd geoqb-api
@@ -59,14 +59,15 @@ cd geoqb-api
 ```
 
 ```
-89 passed, 1382 warnings in 41.24s
+89 passed, 1383 warnings in 39.00s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
 replaced with fixed features. `pytest.ini` adds coverage reports (`htmlcov/`, `coverage.xml`,
 both ignored by git). The warnings are deprecation warnings from the pinned libraries
-(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`) and a passlib warning
-about the bcrypt version.
+(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`, Starlette importing
+python-multipart under its old name `multipart`) and a passlib warning about the bcrypt
+version.
 
 ### Lint and format
 

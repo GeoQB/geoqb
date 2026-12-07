@@ -39,7 +39,6 @@ Known problems *(not run)*:
 - The API container mounts `./pyGeoQB`, which the API does not use.
 - The `version: '3.8'` line is obsolete for current Docker Compose.
 - `DEBUG: "True"` is set, so `/docs` works here, unlike in the demo.
-- The API image uses Python 3.9, which is past its end of life; the dashboard image uses Node.js 20.
 
 Of all the drafts, this one is the most likely to work, because the API and the dashboard
 need nothing beyond a database and environment variables.
@@ -63,9 +62,9 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 
 ## Dockerfiles
 
-- `geoqb-api/Dockerfile` *(not run)*: two-stage build on `python:3.9-slim`, non-root user,
+- `geoqb-api/Dockerfile` *(not run)*: two-stage build on `python:3.12-slim`, non-root user,
   health check on `/health`. It installs everything in `requirements.txt`, including test and
-  lint tools. Python 3.9 reached end of life in October 2025.
+  lint tools.
 - `geoqb-web/Dockerfile` *(built and run for the Docker demo)*: two stages on
   `node:20-alpine` using Next.js standalone output. `NEXT_PUBLIC_API_URL`,
   `NEXT_PUBLIC_TILE_URL` and `NEXT_PUBLIC_TILE_ATTRIBUTION` are build arguments, because
