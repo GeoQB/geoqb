@@ -322,7 +322,8 @@ function Editor() {
 
   const saveAndBuild = () =>
     run('build', async () => {
-      const result = await saveAsset()
+      // A saved definition without changes is built as it is, without an empty PATCH
+      const result = assetId && asset && !dirty ? asset : await saveAsset()
       const created = await assetApi.addToStack(result.id, stackId)
       setWatched({ workspaceId: stackId, layerId: created.id })
       queryClient.invalidateQueries({ queryKey: ['asset', result.id] })
@@ -739,7 +740,9 @@ function Editor() {
                       className={`${buttonPrimary} max-w-full`}
                     >
                       {busy === 'build' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Hammer className="w-4 h-4" />}
-                      <span className="truncate">Save and build in {stack.name}</span>
+                      <span className="truncate">
+                        {assetId && !dirty ? 'Build' : 'Save and build'} in {stack.name}
+                      </span>
                     </button>
                   )}
                 </div>
