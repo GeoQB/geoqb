@@ -241,6 +241,11 @@ function getToken(): string | null {
   return window.localStorage.getItem(TOKEN_KEY)
 }
 
+/** True when a login token is stored. Without one, every dashboard request is refused. */
+export function hasToken(): boolean {
+  return getToken() !== null
+}
+
 function setToken(token: string | null) {
   if (typeof window === 'undefined') return
   if (token) {

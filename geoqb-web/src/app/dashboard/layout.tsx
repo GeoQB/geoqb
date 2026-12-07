@@ -17,7 +17,7 @@ import {
   Library,
 } from 'lucide-react'
 import { useAuthStore } from '@/lib/store'
-import { authApi } from '@/lib/api'
+import { authApi, hasToken } from '@/lib/api'
 
 // The user whose data the query cache holds. The cache lives as long as the browser tab
 // (see providers.tsx), so after a logout or a login as someone else it still holds the
@@ -39,6 +39,11 @@ export default function DashboardLayout({
   useEffect(() => {
     // Check authentication
     const checkAuth = async () => {
+      if (!hasToken()) {
+        // Without a token /auth/me can only fail; go to the login page straight away.
+        router.push('/auth/login')
+        return
+      }
       try {
         const currentUser = await authApi.getCurrentUser()
         if (cacheOwnerId !== currentUser.id) {
@@ -58,6 +63,9 @@ export default function DashboardLayout({
   }, [router, setUser, queryClient])
 
   const handleLogout = () => {
+    // The spinner replaces the pages in the same render, so they unmount before the cache
+    // is emptied; a page still on screen would fetch its data again, without a token.
+    setLoading(true)
     authApi.logout()
     logout()
     queryClient.clear()
