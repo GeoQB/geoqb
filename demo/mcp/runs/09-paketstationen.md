@@ -2,7 +2,7 @@
 
 **Zielgruppe:** Netzplanung in der Logistik. **Frage:** Wie viel Nachfrage hat keine Paketstation in Laufweite, und welcher neue Standort schließt die größte Lücke?
 
-Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
+Lauf vom 2026-12-07 17:00 UTC gegen http://127.0.0.1:8071, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
 
 ## 1. Katalog ansehen, Stapel zusammenstellen
 
@@ -10,23 +10,23 @@ Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km 
 
 → `geoqb_search_tags` `{}`
 
-17 fertige Schichtdefinitionen in den Themen environment, learning, leisure, meeting, services, transport.
+22 fertige Schichtdefinitionen in den Themen demand, environment, learning, leisure, meeting, services, transport.
 
 → `geoqb_create_stack` `{"name": "Paketstationen Erfurt", "center_lat": 50.9787, "center_lon": 11.0328, "radius_km": 6, "resolution": 9, "description": "Wo fehlt eine Paketstation in Laufweite, und welcher neue Standort bringt am meisten?"}`
 
-Stapel `136e6e9a-9e11-4d86-873a-88e78d93b07b` angelegt: „Paketstationen Erfurt“.
+Stapel `857eea4a-b4b5-4774-b630-d7b5a9e3c653` angelegt: „Paketstationen Erfurt“.
 
 **Agent:** Paketstationen stehen nicht im Katalog, in OpenStreetMap aber schon (`amenity=parcel_locker`). Nachfrage sind näherungsweise die Wohngebäude.
 
 | Schicht | Herkunft | Tags | Gewicht | Warum |
 |---|---|---|---|---|
 | Paketstationen | eigene Tags | `{"amenity": "parcel_locker"}` | 1 | bestehendes Netz, alle Betreiber |
-| Wohngebäude | eigene Tags | `{"building": "apartments\|residential\|house\|detached\|semidetached_house\|terrace\|dormitory"}` | 0 | Näherung für Nachfrage: Wohngebäude, gewichtet mit der Geschosszahl |
+| Wohngebäude | Katalog `residential_buildings` | `{"building": "apartments\|residential\|house\|detached\|semidetached_house\|terrace\|dormitory"}` | 0 | Näherung für Nachfrage: Wohngebäude, gewichtet mit der Geschosszahl |
 | ÖPNV-Haltestellen | Katalog `public_transport` | `{"public_transport": "station\|stop_position\|platform", "railway": "station\|halt\|tram_stop"}` | 0 | nur um Orte zu benennen, zählt nicht im Score |
 
 → `geoqb_add_layer` „Paketstationen“ `{"name": "Paketstationen", "polarity": "positive", "weight": 1, "reach_m": 500, "max_count": 1}`
 
-→ `geoqb_add_layer` „Wohngebäude“ `{"name": "Wohngebäude", "polarity": "positive", "weight": 0, "reach_m": 300, "max_count": 1, "value_tag": "building:levels"}`
+→ `geoqb_add_layer` „Wohngebäude“ `{"name": "Wohngebäude", "polarity": "positive", "weight": 0, "reach_m": 500, "max_count": 3, "value_tag": "building:levels"}`
 
 → `geoqb_add_layer` „ÖPNV-Haltestellen“ `{"name": "ÖPNV-Haltestellen", "polarity": "positive", "weight": 0, "reach_m": 600, "max_count": 2}`
 
@@ -46,7 +46,7 @@ Wartezeit: 0 s.
 
 ## 3. Sind die Schichten plausibel gefüllt?
 
-→ `geoqb_layer_stats` `{"stack_id": "136e6e9a-9e11-4d86-873a-88e78d93b07b"}`
+→ `geoqb_layer_stats` `{"stack_id": "857eea4a-b4b5-4774-b630-d7b5a9e3c653"}`
 
 | Schicht | Objekte | Zellen mit Objekten | häufigste Werte |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Wartezeit: 0 s.
 | Wohngebäude | 14378 | 568 | building=apartments (6907), building=house (2898), building=detached (1878) |
 | ÖPNV-Haltestellen | 1384 | 334 | public_transport=platform (778), public_transport=stop_position (593), railway=platform (192) |
 
-> Die Objektzahlen umfassen einen Rand um das Gebiet, der für korrekte Werte am Rand mitgeladen wird.
+> Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb sehen.
 
 
 ## 4. Wie viel Nachfrage hat keine Station in Laufweite?
@@ -101,6 +101,7 @@ Wartezeit: 0 s.
 ## 7. Was diese Analyse nicht beurteilen kann
 
 - Die Nachfrage ist eine Näherung: als Wohngebäude getaggte Gebäude in OpenStreetMap, gewichtet mit der Geschosszahl, wo sie eingetragen ist (sonst 1). Das sind keine Einwohner, Haushalte oder Kunden. Für eine belastbare Aussage lädt man eigene Zahlen mit `geoqb_upload_layer` hoch.
+- Rand des Gebiets: Angebot wird bis 2 km über das Gebiet hinaus geladen, Nachfrage zählt nur innerhalb der 6 km um das Zentrum. Einrichtungen und Kandidaten am Rand bekommen deshalb zu wenig Nachfrage zugerechnet, und Zellen am Rand wirken besser versorgt, als sie sind.
 - Alle Betreiber liegen in einer Schicht. Für ein einzelnes Netz müsste man nach Betreiber trennen oder die eigenen Standorte hochladen.
 - Fachzahl, Auslastung und Sendungsmengen sind nicht bekannt; jede Station zählt als 1.
 - OpenStreetMap ist stellenweise lückenhaft und uneinheitlich getaggt. Eine fehlende Einrichtung heißt nicht, dass es sie nicht gibt.
@@ -109,8 +110,8 @@ Wartezeit: 0 s.
 
 **Quelle:** OpenStreetMap via Overpass API. **Lizenz:** Open Database License (ODbL), © OpenStreetMap contributors.
 
-→ `geoqb_delete_stack` `{"stack_id": "136e6e9a-9e11-4d86-873a-88e78d93b07b"}`
+→ `geoqb_delete_stack` `{"stack_id": "857eea4a-b4b5-4774-b630-d7b5a9e3c653"}`
 
 ---
 
-15 Werkzeugaufrufe in 8 s.
+15 Werkzeugaufrufe in 5 s.

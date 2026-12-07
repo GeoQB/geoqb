@@ -21,10 +21,12 @@ from pathlib import Path
 from typing import Dict, List
 
 from geoqb_demo import (
+    RADIUS_KM,
     Demo,
     agent,
     contributions,
     distinct_areas,
+    km_from_center,
     note,
     out,
     run,
@@ -47,15 +49,13 @@ STOPS_FOR_NAMES = dict(
     why="nur um Orte zu benennen, zählt nicht im Score",
 )
 
-# OpenStreetMap has no residents. Residential buildings, weighted by their
-# number of levels where that is tagged, are a rough stand-in for demand.
+# OpenStreetMap has no residents. The catalog's residential buildings, weighted
+# by their number of levels where that is tagged (the entry's value_tag), are a
+# rough stand-in for demand.
 HOUSING = dict(
     key="wohnen",
     name="Wohngebäude",
-    tags={"building": "apartments|residential|house|detached|semidetached_house|terrace|dormitory"},
-    value_tag="building:levels",
-    reach_m=300,
-    max_count=1,
+    catalog="residential_buildings",
     weight=0,
     why="Näherung für Nachfrage: Wohngebäude, gewichtet mit der Geschosszahl",
 )
@@ -65,25 +65,26 @@ HOUSING_LIMIT = (
     "(sonst 1). Das sind keine Einwohner, Haushalte oder Kunden. Für eine "
     "belastbare Aussage lädt man eigene Zahlen mit `geoqb_upload_layer` hoch."
 )
-
-# The catalog entry for parks also matches leisure=garden, which in practice is
-# mostly private gardens. The demos that mean public green space use this.
-PARKS = dict(
-    key="parks",
-    name="Parks",
-    tags={"leisure": "park"},
-    reach_m=800,
-    max_count=2,
-    why="nur öffentliche Parks; der Katalogeintrag zählt auch Gärten mit",
+# The API loads layers 2 km beyond the area, but supply-demand and market
+# shares count demand only inside it (see docs/METHODS.md, "Edge of the data").
+EDGE_LIMIT = (
+    "Rand des Gebiets: Angebot wird bis 2 km über das Gebiet hinaus geladen, "
+    f"Nachfrage zählt nur innerhalb der {RADIUS_KM} km um das Zentrum. "
+    "Einrichtungen und Kandidaten am Rand bekommen deshalb zu wenig Nachfrage "
+    "zugerechnet, und Zellen am Rand wirken besser versorgt, als sie sind."
 )
+
+PARKS = dict(key="parks", name="Parks und Naturschutzgebiete", catalog="parks", why="Erholung")
 
 ON_STOP_NOTE = (
     "Weil die Orte auf Haltestellen liegen, ist das ÖPNV-Potenzial überall "
     "nahe 1 und unterscheidet sie nicht."
 )
 
-# Candidate points are named after a public transport stop next to them. The
-# coordinates are those of the stop in OpenStreetMap.
+# Candidate points are named after a public transport stop next to them and
+# carry the coordinates of that stop in OpenStreetMap. The one exception is the
+# Zughafen Kulturbahnhof, a venue with its own coordinates; the nearest stop,
+# Rudolstädter Straße, is about 300 m away.
 STOP = {
     "Brühler Garten": (50.9730, 11.0214),
     "Rieth": (51.0050, 11.0161),
@@ -182,13 +183,14 @@ async def vertrieb(demo: Demo) -> None:
         demo,
         "Vertriebsgebiet Praxen Erfurt",
         "Wo häufen sich Arztpraxen, Zahnärzte und Apotheken für Vertriebsbesuche?",
-        "Der Katalog fasst Gesundheit in einer Schicht zusammen. Der Vertrieb will "
-        "Praxen, Zahnärzte und Apotheken getrennt zählen, also definiere ich drei "
-        "Schichten mit eigenen Tags.",
+        "Der Vertrieb will Praxen, Zahnärzte und Apotheken getrennt zählen. Der "
+        "Katalog hat Ärzte (`doctors`) und Apotheken (`pharmacies`), aber keine "
+        "Zahnärzte; die definiere ich selbst. Damit alle drei gleich zählen, "
+        "setze ich für alle 800 m Reichweite und max_count 3.",
         [
-            dict(key="praxen", name="Arztpraxen", tags={"amenity": "doctors|clinic"}, reach_m=800, max_count=3, weight=1, why="Hauptzielgruppe"),
+            dict(key="praxen", name="Arztpraxen", catalog="doctors", reach_m=800, max_count=3, weight=1, why="Hauptzielgruppe"),
             dict(key="zahn", name="Zahnarztpraxen", tags={"amenity": "dentist"}, reach_m=800, max_count=3, weight=1, why="zweite Zielgruppe"),
-            dict(key="apo", name="Apotheken", tags={"amenity": "pharmacy"}, reach_m=800, max_count=3, weight=0.5, why="liegen oft neben Praxen, kleineres Potenzial"),
+            dict(key="apo", name="Apotheken", catalog="pharmacies", reach_m=800, max_count=3, weight=0.5, why="liegen oft neben Praxen, kleineres Potenzial"),
             STOPS_FOR_NAMES,
         ],
     )
@@ -252,7 +254,7 @@ EVERYDAY = [
     dict(key="oepnv", name="ÖPNV-Haltestellen", catalog="public_transport", why="Anbindung"),
     dict(key="schulen", name="Schulen", catalog="schools", why="für Familien"),
     dict(key="kitas", name="Kitas", catalog="childcare", why="für Familien"),
-    {**PARKS, "why": PARKS["why"] + "; Erholung"},
+    PARKS,
     dict(key="gesundheit", name="Ärzte und Apotheken", catalog="healthcare", why="Versorgung"),
     dict(key="spiel", name="Spiel- und Sportplätze", catalog="playgrounds_and_sports", why="Freizeit"),
     dict(key="strassen", name="Autobahnen und Schnellstraßen", catalog="major_roads", polarity="negative", why="Lärm, zählt negativ"),
@@ -264,9 +266,7 @@ async def inserate(demo: Demo) -> None:
         demo,
         "Lagebeschreibung Inserate Erfurt",
         "Umgebungstexte und Lage-Score für Wohnungsinserate.",
-        "Für eine Lagebeschreibung reichen fast überall Schichten aus dem "
-        "Katalog. Nur Parks definiere ich selbst, weil der Katalogeintrag auch "
-        "Gärten mitzählt.",
+        "Für eine Lagebeschreibung reichen Schichten aus dem Katalog.",
         EVERYDAY,
     )
 
@@ -341,14 +341,14 @@ async def kaeuferprofile(demo: Demo) -> None:
         demo,
         "Käuferprofile Erfurt",
         "Dieselbe Wohnung aus Sicht verschiedener Zielgruppen.",
-        "Zu den Alltags-Schichten nehme ich Cafés und Hochschulen aus dem Katalog "
-        "und definiere Bars und Kneipen selbst: Sie ziehen die einen an und "
-        "stören die anderen.",
+        "Zu den Alltags-Schichten nehme ich Cafés, Hochschulen sowie Bars und "
+        "Kneipen aus dem Katalog. Bars ziehen die einen an und stören die "
+        "anderen; das legen die Profile fest.",
         EVERYDAY
         + [
             dict(key="cafes", name="Cafés", catalog="cafes", why="Treffpunkte"),
             dict(key="hochschulen", name="Hochschulen", catalog="higher_education", why="für Studierende"),
-            dict(key="bars", name="Bars und Kneipen", tags={"amenity": "bar|pub|nightclub"}, reach_m=600, max_count=3, why="Ausgehen oder Lärm, je nach Profil"),
+            dict(key="bars", name="Bars und Kneipen", catalog="nightlife", why="Ausgehen oder Lärm, je nach Profil"),
         ],
     )
 
@@ -402,7 +402,12 @@ async def kaeuferprofile(demo: Demo) -> None:
 # -- 05 event and offsite planning ----------------------------------------------
 
 VENUES = [at("Messe"), at("egapark"), at("Stadtmuseum/Kaisersaal"), at("Zughafen Kulturbahnhof"), at("Thüringenhalle")]
-VENUE_NOTE = "Die Orte sind nach der Haltestelle benannt, deren Koordinaten sie tragen. " + ON_STOP_NOTE
+VENUE_NOTE = (
+    "Vier Orte sind nach der Haltestelle benannt, deren Koordinaten sie tragen; "
+    "bei ihnen ist das ÖPNV-Potenzial nahe 1 und unterscheidet sie nicht. Der "
+    "Zughafen Kulturbahnhof trägt seine eigenen Koordinaten und liegt nicht an "
+    "einer Haltestelle."
+)
 
 
 async def veranstaltung(demo: Demo) -> None:
@@ -412,14 +417,14 @@ async def veranstaltung(demo: Demo) -> None:
         dict(key="cafes", name="Cafés", catalog="cafes", weight=0.5, why="Pausen"),
         dict(key="oepnv", name="ÖPNV-Haltestellen", catalog="public_transport", weight=1, why="Anreise in der Stadt"),
         dict(key="bahnhof", name="Bahnhöfe", tags={"railway": "station"}, reach_m=3000, max_count=1, weight=1, why="Anreise von außerhalb; einer reicht, darf weiter weg sein"),
-        {**PARKS, "weight": 0.5},
+        {**PARKS, "weight": 0.5, "why": "Pausen im Freien"},
     ]
     await compose(
         demo,
         "Tagungsorte Erfurt",
         "Welcher Veranstaltungsort hat Unterkunft, Essen und Anreise in Laufweite?",
         "Restaurants und Bahnhöfe stehen nicht im Katalog, ich definiere sie "
-        "selbst; bei Parks lasse ich die Gärten des Katalogeintrags weg. Für Bahnhöfe setze ich eine große Reichweite und max_count 1: "
+        "selbst. Für Bahnhöfe setze ich eine große Reichweite und max_count 1: "
         "Einer genügt.",
         specs,
     )
@@ -482,14 +487,14 @@ async def buero(demo: Demo) -> None:
         dict(key="kitas", name="Kitas", catalog="childcare", why="Eltern im Team"),
         dict(key="lebensmittel", name="Lebensmittel", catalog="groceries", weight=0.5, why="Einkauf auf dem Heimweg"),
         dict(key="fitness", name="Fitnessstudios", tags={"leisure": "fitness_centre"}, reach_m=1000, max_count=2, weight=0.5, why="Ausgleich"),
-        {**PARKS, "weight": 0.5},
+        {**PARKS, "weight": 0.5, "why": "Mittagspause im Freien"},
     ]
     await compose(
         demo,
         "Bürostandort Erfurt",
         "Welche von vier Adressen passt zu unserem Team?",
-        "Vier Schichten definiere ich selbst (Bahnhöfe, Restaurants, "
-        "Fitnessstudios, Parks ohne Gärten), der Rest kommt aus dem Katalog.",
+        "Drei Schichten definiere ich selbst (Bahnhöfe, Restaurants, "
+        "Fitnessstudios), der Rest kommt aus dem Katalog.",
         specs,
     )
 
@@ -574,11 +579,11 @@ async def einzelhandel(demo: Demo) -> None:
         demo,
         "Standortwahl Supermarkt Erfurt",
         "Welchen Anteil der Nachfrage würde ein neuer Markt gewinnen, und wem nähme er ihn?",
-        "Ich brauche zwei Schichten: die Wettbewerber und die Nachfrage. "
-        "Einwohner hat OpenStreetMap nicht; als Näherung nehme ich Wohngebäude, "
-        "gewichtet mit der Geschosszahl.",
+        "Ich brauche zwei Schichten: die Wettbewerber und die Nachfrage. Beide "
+        "hat der Katalog. Einwohner hat OpenStreetMap nicht; als Näherung nehme "
+        "ich Wohngebäude, gewichtet mit der Geschosszahl.",
         [
-            dict(key="angebot", name="Supermärkte", tags={"shop": "supermarket"}, reach_m=1000, max_count=2, weight=1, why="Wettbewerber"),
+            dict(key="angebot", name="Supermärkte", catalog="supermarkets", weight=1, why="Wettbewerber"),
             HOUSING,
             STOPS_FOR_NAMES,
         ],
@@ -608,7 +613,10 @@ async def einzelhandel(demo: Demo) -> None:
         candidates.append({"label": f"Lücke {place}", "lat": cell["lat"], "lon": cell["lon"], "attractiveness": 1})
     lat, lon = at("Anger")["lat"], at("Anger")["lon"]
     candidates.append({"label": "Innenstadt (Hst. Anger), zum Vergleich", "lat": lat, "lon": lon, "attractiveness": 1})
-    table(["Kandidat", "Lage"], [[c["label"], f"{c['lat']:.4f}, {c['lon']:.4f}"] for c in candidates])
+    table(
+        ["Kandidat", "Lage", "vom Zentrum"],
+        [[c["label"], f"{c['lat']:.4f}, {c['lon']:.4f}", f"{km_from_center(c['lat'], c['lon']):.1f} km"] for c in candidates],
+    )
 
     step(6, "Was würde ein neuer Markt gewinnen?")
     rows, results = [], {}
@@ -627,6 +635,14 @@ async def einzelhandel(demo: Demo) -> None:
             ]
         )
     table(["Kandidat", "erwartete Nachfrage", "Marktanteil", "Rang", "verliert am meisten"], rows)
+    at_edge = [c["label"] for c in candidates if km_from_center(c["lat"], c["lon"]) > RADIUS_KM - 2]
+    if at_edge:
+        note(
+            f"Weniger als 2 km vom Rand des Gebiets (Radius {RADIUS_KM} km) liegen: "
+            + "; ".join(at_edge)
+            + ". Nachfrage jenseits des Rands zählt nicht mit; ihre erwartete "
+            "Nachfrage ist deshalb zu niedrig, Anteil und Rang sind unsicher."
+        )
 
     step(7, "Wie stark hängt das an den Annahmen?")
     best = max(candidates, key=lambda c: results[c["label"]]["expected_demand"])
@@ -644,6 +660,7 @@ async def einzelhandel(demo: Demo) -> None:
         8,
         [
             HOUSING_LIMIT,
+            EDGE_LIMIT,
             "Alle Märkte haben dieselbe Attraktivität. Ein Discounter und ein "
             "Vollsortimenter zählen gleich, Verkaufsfläche und Parkplätze fehlen.",
             "alpha und beta sind nicht an beobachtetem Verhalten kalibriert. Die "
@@ -689,11 +706,22 @@ async def kita(demo: Demo) -> None:
         )
 
     step(5, "Wo ist es knapp, wo gut?")
-    rows = []
+    rows, at_edge = [], []
     for kind, key in (("unterversorgt", "underserved_cells"), ("gut versorgt", "best_served_cells")):
         for cell in distinct_areas(data[key], 3, 1000):
-            rows.append([kind, await demo.near(cell["lat"], cell["lon"]), cell["demand"], cell["accessibility"]])
-    table(["", "Lage", "Nachfrage in der Zelle", "Erreichbarkeit (Kapazität je Nachfrage)"], rows)
+            place = await demo.near(cell["lat"], cell["lon"])
+            km = km_from_center(cell["lat"], cell["lon"])
+            if cell["accessibility"] and km > RADIUS_KM - 2:
+                at_edge.append(place)
+            rows.append([kind, place, f"{km:.1f} km", cell["demand"], cell["accessibility"]])
+    table(["", "Lage", "vom Zentrum", "Nachfrage in der Zelle", "Erreichbarkeit (Kapazität je Nachfrage)"], rows)
+    if at_edge:
+        note(
+            f"Weniger als 2 km vom Rand des Gebiets (Radius {RADIUS_KM} km) liegen: "
+            + "; ".join(at_edge)
+            + ". Die Kitas dort bekommen keine Nachfrage von jenseits des Rands "
+            "zugerechnet; die Erreichbarkeit kann dort zu hoch sein."
+        )
 
     step(6, "Welche Kitas stehen unter dem größten Druck?")
     table(
@@ -714,6 +742,7 @@ async def kita(demo: Demo) -> None:
             HOUSING_LIMIT + " Hier besonders: Wohngebäude sind keine Kinder im Kita-Alter.",
             "Die Erreichbarkeit ist deshalb kein Wert „Plätze je Kind“, sondern "
             "ein Vergleichsmaß zwischen Lagen derselben Stadt.",
+            EDGE_LIMIT,
             "Freie Plätze, Träger, Öffnungszeiten und Wartelisten sind nicht bekannt.",
         ],
     )
@@ -771,6 +800,7 @@ async def paketstationen(demo: Demo) -> None:
         7,
         [
             HOUSING_LIMIT,
+            EDGE_LIMIT,
             "Alle Betreiber liegen in einer Schicht. Für ein einzelnes Netz "
             "müsste man nach Betreiber trennen oder die eigenen Standorte hochladen.",
             "Fachzahl, Auslastung und Sendungsmengen sind nicht bekannt; jede "
@@ -798,7 +828,7 @@ async def marketing(demo: Demo) -> None:
             dict(key="hochschulen", name="Hochschulen", catalog="higher_education"),
             dict(key="bibliotheken", name="Bibliotheken", catalog="libraries"),
             dict(key="cafes", name="Cafés", catalog="cafes"),
-            dict(key="bars", name="Bars und Kneipen", tags={"amenity": "bar|pub|nightclub"}, reach_m=600, max_count=3),
+            dict(key="bars", name="Bars und Kneipen", catalog="nightlife"),
             dict(key="fitness", name="Fitnessstudios", tags={"leisure": "fitness_centre"}, reach_m=1000, max_count=2),
             dict(key="kitas", name="Kitas", catalog="childcare"),
             dict(key="schulen", name="Schulen", catalog="schools"),

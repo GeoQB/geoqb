@@ -80,6 +80,11 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * 6371000 * math.asin(math.sqrt(a))
 
 
+def km_from_center(lat: float, lon: float) -> float:
+    """Distance of a point from the center of the demo area, in km."""
+    return haversine_m(CENTER_LAT, CENTER_LON, lat, lon) / 1000
+
+
 def distinct_areas(cells: List[dict], count: int, min_distance_m: float) -> List[dict]:
     """The first cells of a ranked list that lie apart from each other."""
     areas: List[dict] = []
@@ -219,8 +224,9 @@ class Demo:
             "reach_m": spec.get("reach_m") or entry.get("reach_m"),
             "max_count": spec.get("max_count") or entry.get("max_count", 3),
         }
-        if spec.get("value_tag"):
-            arguments["value_tag"] = spec["value_tag"]
+        value_tag = spec.get("value_tag") or entry.get("value_tag")
+        if value_tag:
+            arguments["value_tag"] = value_tag
         return arguments
 
     async def add_layers(self, specs: List[dict]) -> None:
@@ -342,8 +348,9 @@ class Demo:
             ],
         )
         note(
-            "Die Objektzahlen umfassen einen Rand um das Gebiet, der für korrekte "
-            "Werte am Rand mitgeladen wird."
+            "Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird "
+            "mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb "
+            "sehen."
         )
         return {layer["layer_id"]: layer for layer in data["layers"]}
 
