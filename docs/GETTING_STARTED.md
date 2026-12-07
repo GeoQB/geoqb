@@ -1,7 +1,8 @@
 # Getting started
 
-Run GeoQB on your machine, build a first stack and query it with curl, with an agent and in the
-dashboard. Everything here was run as written; outputs are real and shortened with `…`.
+Run GeoQB on your machine, build a first stack, query it with curl and with an agent, and look
+at it in the dashboard. Everything here was run as written; outputs are real and shortened with
+`…`.
 
 You need Linux or macOS, Python 3.10 to 3.12 (the API's pinned dependencies do not build on
 3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to an Overpass
@@ -74,8 +75,10 @@ curl -s http://127.0.0.1:8000/health
 ```
 
 The schema of every endpoint is at `http://127.0.0.1:8000/openapi.json`. The interactive
-docs at `/docs` are off in the demo; start it with `DEBUG=true demo/start.sh` to get them
-([Configuration](CONFIGURATION.md#demo-demostartsh)).
+docs at `/docs` are off in the demo. To get them, restart the API in debug mode with
+`demo/start.sh stop && DEBUG=true demo/start.sh`; `DEBUG=true demo/start.sh` alone does not
+restart a running API. In debug mode the API also writes every SQL statement to
+`demo/.data/api.log` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
 
 ## 2. Build a stack with curl
 
@@ -158,7 +161,7 @@ curl -s -X POST $B/workspaces/$WS/layers -H "$H" -H "$J" \
 The first answer, shortened. The bounding box is the area plus a 2 km margin:
 
 ```json
-{"id":"a42da397-…","name":"Libraries","tags":{"amenity":"library"},
+{"id":"9427fe03-…","name":"Libraries","tags":{"amenity":"library"},
  "bbox":[50.942768,10.975729,51.014632,11.089871],"resolution":9,"polarity":"positive",
  "weight":1.0,"reach_m":1500.0,"max_count":2,"status":"pending","feature_count":0,…}
 ```
@@ -169,15 +172,18 @@ a half minutes. Repeat until every layer is `completed` or `failed`:
 ```bash
 curl -s $B/workspaces/$WS/layers -H "$H" | python3 -c '
 import json, sys
-for l in json.load(sys.stdin): print(l["status"], l["feature_count"], l["name"], l["error_message"] or "")'
+for l in json.load(sys.stdin): print(l["id"], l["status"], l["feature_count"], l["name"], l["error_message"] or "")'
 ```
 
 ```
-completed 16 Libraries
-completed 89 Cafés
-completed 89 Major roads
-completed 67 Supermarkets
+9427fe03-0757-481f-86d2-49b97049179b completed 16 Libraries
+8188997f-bddb-4ac0-ad05-ea55d3fea1d4 completed 89 Cafés
+c07fbf2a-f6f2-4b8f-b7be-920a1670b3df completed 89 Major roads
+35e55c14-97fc-4818-bcb2-04b547d90732 completed 67 Supermarkets
 ```
+
+The first column is the layer id. Keep the ids: the profiles and models below ask for
+`<libraries id>`, `<supermarkets id>` and so on.
 
 A `failed` layer names every Overpass server and what went wrong. See
 [When layers fail](#when-layers-fail-overpass).
@@ -203,6 +209,10 @@ curl -s $B/workspaces/$WS/query/stats -H "$H"
  "layers_not_ready":[],"provenance":{…}}
 ```
 
+Counts and coverage refer to the layer's bounding box, the area plus the margin: here 8 × 8 km
+or 608 cells. The 2 km area itself holds about 120 to 130 cells and, for example, 11 of the 16
+libraries.
+
 **What is around a point?** Here the cathedral square:
 
 ```bash
@@ -227,7 +237,7 @@ curl -s -X POST $B/workspaces/$WS/query/score -H "$H" -H "$J" \
 
 ```json
 {"method":"Potential score between -1 and 1. …",
- "weights":{"a42da397-…":1.0,"c0e5396a-…":1.0,"d76cabd5-…":-1.0,"8c62aa78-…":1.0},
+ "weights":{"9427fe03-…":1.0,"8188997f-…":1.0,"c07fbf2a-…":-1.0,"35e55c14-…":1.0},
  "locations":[{"label":"Domplatz","score":0.593,
                "breakdown":[{"name":"Libraries","weight":1.0,"reach_m":1500.0,"nearest_distance_m":235,"count_within_reach":9,"potential":0.895,"contribution":0.895},
                             {"name":"Cafés","weight":1.0,"reach_m":500.0,"nearest_distance_m":49,"count_within_reach":42,"potential":0.951,"contribution":0.951},
@@ -249,7 +259,13 @@ curl -s "$B/workspaces/$WS/query/top-cells?limit=3" -H "$H"
  "cells":[{"h3_index":"891fad313cbffff","lat":50.978966,"lon":11.032285,"score":0.663,"breakdown":[…]},…],…}
 ```
 
-Use `order=worst` for the opposite and `layer_id=…` to rank by one layer.
+Use `order=worst` for the opposite and `layer_id=…` to rank by one layer. `top-cells` ranks
+only the cells that hold a feature of the ranked layers and their six neighbors; with
+`layer_id`, the features of that layer alone. Places farther from every feature are never
+listed, also not with `order=worst`, although they are often the real gaps: in this stack
+`order=worst&layer_id=<libraries id>` reports 0.468 as the worst cell, while three cells in the
+area have no library within reach and score 0. Check such places with `score`, or use
+`supply-demand` ([Methods](METHODS.md#3-ranking-cells-top-cells-and-compare-profiles)).
 
 **Profiles** describe what matters to one group. A profile replaces all layer weights; layers
 it leaves out count 0. Use your own layer ids:
@@ -288,7 +304,7 @@ population, so upload your own. The values below are made up for the example:
 
 ```bash
 curl -s -X POST $B/workspaces/$WS/layers/upload -H "$H" -H "$J" -d '{
-  "name": "Residents (example)", "value_unit": "residents", "source": "Made-up example values",
+  "name": "Residents (example)", "value_unit": "residents", "source": "Made-up example values", "weight": 0,
   "features": [
     {"lat": 50.9850, "lon": 11.0200, "value": 1200, "name": "Block A"},
     {"lat": 50.9700, "lon": 11.0450, "value": 800,  "name": "Block B"},
@@ -297,12 +313,16 @@ curl -s -X POST $B/workspaces/$WS/layers/upload -H "$H" -H "$J" -d '{
 ```
 
 ```json
-{"id":"006655b0-…","status":"completed","feature_count":4,
+{"id":"885599f5-…","polarity":"positive","weight":0.0,"status":"completed","feature_count":4,
  "metadata":{"source":"Made-up example values","license":null,"cell_count":4,"h3_resolution":9,"value_unit":"residents","value_total":4100.0,…},…}
 ```
 
-Uploaded layers are ready at once. Without population data, the catalog entry
-`residential_buildings` gives a rough proxy (buildings weighted by their number of floors).
+The `id` of this answer is the `<residents id>` below. Uploaded layers are ready at once.
+Without a profile, an uploaded layer counts in `score` and `top-cells` like any other layer,
+by default as attracting with weight 1. `"weight": 0` keeps the residents out of the score:
+with weight 1 the best cell of `top-cells` above would drop from 0.663 to 0.53. Without
+population data, the catalog entry `residential_buildings` gives a rough proxy (buildings
+weighted by their number of floors); give it weight 0 as well when it only serves as demand.
 
 **Is there enough supply, and where is it short?** (two-step floating catchment area)
 
@@ -352,6 +372,9 @@ demo account:
 claude
 ```
 
+On its first start there, Claude Code asks whether to use the `geoqb` server from `.mcp.json`;
+confirm it. `/mcp` shows whether the server is connected.
+
 Questions to try:
 
 - "Which GeoQB stacks are there? Show the layers of Erfurt Altstadt."
@@ -367,8 +390,9 @@ with recorded runs, are in [`demo/mcp/`](../demo/mcp/README.md) (both in German)
 ## 6. Run the dashboard
 
 The dashboard is a preview: you can sign up, log in, create stacks on a map, build layers
-from the layer library with an editor and a live preview, and rebuild or delete them. It
-cannot run queries or manage profiles yet. In a second terminal:
+from the layer library with an editor and a live preview, and rebuild or delete them. It shows
+a stack's statistics on request (one `stats` query against the quota), but runs no other query
+and has no profiles yet. In a second terminal:
 
 ```bash
 cd geoqb-web
@@ -410,22 +434,26 @@ three rounds over all four servers and built on the next try.
 The API already tries every server in `OVERPASS_URLS` in turn, three rounds with a pause
 between them, and caches every answer for 24 hours. If layers fail or building is slow:
 
-1. **Add the layer again**, or call `POST $B/workspaces/$WS/layers/{layer_id}/reingest`. Often
-   that is enough.
-2. **Find a server that answers.** This sends a tiny query to each:
+1. **Rebuild the failed layer** with `POST $B/workspaces/$WS/layers/{layer_id}/reingest`, or
+   delete it with `DELETE $B/workspaces/$WS/layers/{layer_id}` and add it again. Often that is
+   enough. A failed layer you leave in the stack is listed under `layers_not_ready` in every
+   answer and counts against the layer quota.
+2. **Find a server that answers.** This sends a tiny query to each and, like the API, counts
+   only a JSON answer without a `remark` (a timeout or overload inside Overpass) as a success:
 
    ```bash
    for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter \
             https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter; do
      printf '%s ' "$u"
      curl -s -m 30 --data-urlencode 'data=[out:json][timeout:25];node["amenity"="library"](50.97,11.02,50.99,11.04);out 1;' "$u" \
-       | grep -q '"elements"' && echo OK || echo FAIL
+       | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if "elements" in d and not d.get("remark") else 1)' 2>/dev/null \
+       && echo OK || echo FAIL
    done
    ```
 
    ```
    https://overpass-api.de/api/interpreter FAIL
-   https://overpass.kumi.systems/api/interpreter OK
+   https://overpass.kumi.systems/api/interpreter FAIL
    https://overpass.private.coffee/api/interpreter FAIL
    https://maps.mail.ru/osm/tools/overpass/api/interpreter OK
    ```
