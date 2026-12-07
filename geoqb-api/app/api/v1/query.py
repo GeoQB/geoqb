@@ -517,8 +517,9 @@ async def stats(
     How much data is there, and how is it spread?
 
     For every layer: number of features, number of cells that hold a feature and
-    the share of the area they cover. Low coverage can mean the topic is rare
-    there or that OpenStreetMap is incomplete.
+    the share of the loaded box (the area and its margin) they cover. Low
+    coverage can mean the topic is rare there or that OpenStreetMap is
+    incomplete.
     """
     workspace, indexes, notes = _prepare(db, current_user, workspace_id, "stats")
     return _envelope(
