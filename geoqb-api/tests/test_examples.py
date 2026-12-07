@@ -1,5 +1,7 @@
 """Tests for the example stacks that any account can set up on request."""
 
+import asyncio
+import threading
 import uuid
 
 from fastapi import status
@@ -177,15 +179,60 @@ def test_example_answers_its_questions(client, auth_headers):
         assert response.json()["layers_not_ready"] == []
 
 
-def test_connection_is_closed_while_layers_build(client, auth_headers):
-    """A request sent next over the same connection would wait for the builds."""
-    response = client.post(URL, headers=auth_headers)
-    assert response.headers.get("connection") == "close"
+def test_answer_is_complete_before_the_builds_run(client, auth_headers, monkeypatch):
+    """
+    The builds run after the answer, on the request's connection. The answer
+    must be complete before they start: a browser that sends its next request
+    over the same connection would otherwise wait for all of them, and the
+    stack page would stop following the build (as with Starlette's
+    BaseHTTPMiddleware, which holds the answer until background tasks end).
+    """
+    from app.api.v1 import layers as layers_api
+    from app.main import app
 
-    # Asking again builds nothing here, so the connection may stay open
-    again = client.post(URL, headers=auth_headers)
-    assert again.status_code == status.HTTP_200_OK
-    assert again.headers.get("connection") != "close"
+    answered = threading.Event()
+    builds = []
+
+    def build(layer_id, db):
+        builds.append(answered.wait(timeout=5))
+
+    monkeypatch.setattr(layers_api, "ingest_layer_task", build)
+    statuses = []
+    requests = [{"type": "http.request", "body": b"", "more_body": False}]
+
+    async def receive():
+        # As a server does: the request once, then a disconnect after the answer
+        if requests:
+            return requests.pop()
+        while not answered.is_set():
+            await asyncio.sleep(0.01)
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            statuses.append(message["status"])
+            assert any(name == b"x-process-time" for name, _ in message["headers"])
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            answered.set()
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": URL,
+        "raw_path": URL.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in auth_headers.items()],
+        "client": ("127.0.0.1", 50000),
+        "server": ("testserver", 80),
+    }
+    asyncio.run(app(scope, receive, send))
+
+    assert statuses == [status.HTTP_201_CREATED]
+    assert builds == [True] * 4
 
 
 def test_set_up_again_returns_the_copy(client, auth_headers, fake_overpass):
@@ -314,7 +361,6 @@ def test_set_up_again_rebuilds_failed_layers(
     monkeypatch.setattr(overpass, "fetch_osm_features", working_fetch)
     response = client.post(URL, headers=auth_headers)
     assert response.status_code == status.HTTP_200_OK
-    assert response.headers.get("connection") == "close"
     again = response.json()
     assert again["created"] is False
     assert {layer["status"] for layer in again["layers"]} == {"pending"}

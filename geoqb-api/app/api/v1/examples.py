@@ -86,19 +86,6 @@ def _describe(example: dict, workspace_id: Optional[str]) -> dict:
     }
 
 
-def _close_if_building(response: Response, background_tasks: BackgroundTasks) -> None:
-    """
-    Close the connection after the answer when builds were queued.
-
-    The builds run after the answer, but on this request's connection: a client
-    that sends its next request over it waits until all of them are done, which
-    can take minutes. Browsers reuse connections, so the dashboard would stop
-    following the build.
-    """
-    if background_tasks.tasks:
-        response.headers["Connection"] = "close"
-
-
 def _setup(db: Session, example: dict, workspace: Workspace, created: bool) -> dict:
     """The answer to a set-up: the example and the account's stack as it is now."""
     layers = db.query(Layer).filter(Layer.workspace_id == workspace.id).all()
@@ -189,7 +176,6 @@ async def set_up_example(
                 copy.id, layer.id, background_tasks, current_user, db
             )
         response.status_code = status.HTTP_200_OK
-        _close_if_building(response, background_tasks)
         return _setup(db, example, copy, created=False)
 
     # All layers or none: a half-built example would explain nothing.
@@ -267,6 +253,5 @@ async def set_up_example(
         )
     )
     db.commit()
-    _close_if_building(response, background_tasks)
     workspace = db.query(Workspace).filter(Workspace.id == created.id).first()
     return _setup(db, example, workspace, created=True)

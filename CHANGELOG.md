@@ -244,6 +244,13 @@ this work.
   validation errors serializable, SQLite supported for tests.
 - Requests with `NaN` or `Infinity`, which JSON does not have but Python's JSON reader accepts,
   are refused with 422 instead of failing with 500.
+- A request that starts layer builds (adding or rebuilding a layer, building or updating one
+  from the layer library, setting up the example) no longer keeps its connection busy until the
+  builds are done. The middleware that adds the `X-Process-Time` header held every answer open
+  until the request's background tasks had finished, so a browser that sent its next request
+  over the same connection waited for them, and the stack page stopped following a build.
+  Measured with a fake Overpass server that answers after 5 s: the request after adding a layer
+  waited for the whole build (5.1 s) before, 0.01 s after.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
   banner; `script/bootstrap.sh` no longer clears the screen at the end, which hid a failed
   install; `getURL` in `tebiS3Store/uplaodReport.py` no longer appends a fixed query string to

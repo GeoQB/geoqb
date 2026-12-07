@@ -305,6 +305,4 @@ Für den Beispielstapel neu in `api/v1/examples.py` und `app/examples.py`: `GET 
 (Beispiele mit der eigenen Kopie) und `POST /examples/{id}` (anlegen über dieselben Wege wie
 Stapel, Schichten und Profile von Hand; gibt es die Kopie schon, 200 ohne Neues, gescheiterte
 Schichten werden neu gebaut). Er braucht keine neue Tabelle: welcher Stapel die Kopie ist, hält
-ein Nutzungsereignis `example_created` fest. Startet die Antwort Aufbauten, schließt sie die
-Verbindung; sonst wartete die nächste Anfrage des Browsers auf demselben Weg, bis alle
-Schichten gebaut sind, und die Stapel-Seite könnte dem Aufbau nicht folgen.
+ein Nutzungsereignis `example_created` fest.

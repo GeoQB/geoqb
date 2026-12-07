@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.datastructures import MutableHeaders
 import time
 
 from app.config import get_settings
@@ -45,15 +46,35 @@ app.add_middleware(
 )
 
 
-# Request timing middleware
-@app.middleware("http")
-async def add_process_time_header(request: Request, call_next):
-    """Add X-Process-Time header to all responses."""
-    start_time = time.time()
-    response = await call_next(request)
-    process_time = time.time() - start_time
-    response.headers["X-Process-Time"] = str(process_time)
-    return response
+class ProcessTimeMiddleware:
+    """
+    Add the X-Process-Time header: seconds until the answer starts.
+
+    A plain ASGI middleware on purpose. Starlette's BaseHTTPMiddleware, which
+    @app.middleware("http") uses, finishes an answer only after the request's
+    background tasks, such as layer builds: a client that sends its next
+    request over the same connection would wait until they are done.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start_time = time.time()
+
+        async def send_with_time(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.append("X-Process-Time", str(time.time() - start_time))
+            await send(message)
+
+        await self.app(scope, receive, send_with_time)
+
+
+app.add_middleware(ProcessTimeMiddleware)
 
 
 # Exception handlers

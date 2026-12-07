@@ -176,8 +176,6 @@ against the layer quota. The answer, 201, has `created: true`, the `example`, th
 its `layers` (status `pending`) and its `profiles`. If you already have the example, nothing is
 created: the answer is 200 with `created: false` and your copy, and layers of it whose build
 failed are built again. After you delete the stack, the next `POST` sets the example up anew.
-When the answer starts builds, it closes the connection (`Connection: close`): the builds run
-on it after the answer, and a request sent over it next would wait for them.
 
 There is one example, `learning-places-erfurt`. [Getting started](GETTING_STARTED.md#2-start-from-the-example)
 sets it up and asks its questions with curl.
