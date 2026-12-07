@@ -2,7 +2,8 @@
 
 **Status: there is no verified way to deploy GeoQB yet.** The only setup that has been run end
 to end is the local demo ([Getting started](GETTING_STARTED.md)): API on SQLite, MCP server
-over stdio, dashboard in development mode.
+over stdio and the dashboard on one machine, either directly with `demo/start.sh` and the
+dashboard in development mode, or in Docker containers.
 
 The repository contains deployment files for Docker Compose, Kubernetes on Google Cloud and
 Terraform. They were written as drafts for a hosted service and **have never run end to end**.
@@ -22,12 +23,12 @@ Files covered: [`docker-compose.dev.yml`](../docker-compose.dev.yml),
 ## How this review was done
 
 - Every file was read against the code on this branch.
-- `docker compose config` was run on both compose files; both parse (with a warning that the
-  `version` attribute is obsolete).
+- `docker compose config` was run on both draft compose files; both parse (with a warning that
+  the `version` attribute is obsolete).
 - At first no image was built and no container was started: the machine used had a Docker
   client but no Docker daemon. Later, `geoqb-web/Dockerfile` and `demo/docker/Dockerfile`
   were built and run for the Docker demo, and the images of both API Dockerfiles were built
-  and started to check the fixes described below. Neither compose file was started.
+  and started to check the fixes described below. Neither draft compose file was started.
   `terraform` and `kubectl` were not available, so nothing was planned or applied. Findings
   marked *(not run)* are read from the files and may be incomplete.
 
@@ -103,9 +104,11 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 
 Shortcuts around Docker Compose for the development setup.
 
-- The `Makefile` calls `docker-compose`, the old stand-alone binary. Current Docker installs
-  only have `docker compose`; on such a machine every target fails. `start.sh` and `start.bat`
-  fall back to `docker compose`.
+- The `Makefile` calls Compose through its variable `COMPOSE`, by default
+  `docker-compose -f docker-compose.dev.yml`. `docker-compose` is the old stand-alone binary.
+  Current Docker installs only have `docker compose`; on such a machine every target that uses
+  Compose fails unless `COMPOSE` is set to `docker compose -f docker-compose.dev.yml`.
+  `start.sh` and `start.bat` fall back to `docker compose`.
 - `make init` checks for a `.env` file with inverted logic and does not create one.
 - `make create-user` needs `jq`. `make db-reset` deletes the GeoQB volumes, with all data,
   without asking. `make clean` does the same and then runs `docker system prune -f`, which
