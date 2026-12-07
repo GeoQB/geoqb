@@ -416,7 +416,8 @@ async def apply_asset_to_layer(
 
     Polarity, weight, reach_m and max_count take effect at once. If the tags or
     the value tag differ, the layer is built again, unless **rebuild** is false;
-    then it keeps its old data and is marked with "metadata.needs_rebuild".
+    then it keeps its old data and is marked with "metadata.needs_rebuild". A
+    layer that carries this mark from an earlier change is built again too.
     """
     asset = _get_asset(db, current_user, asset_id)
     workspace = _get_workspace(db, current_user, workspace_id)
@@ -435,6 +436,9 @@ async def apply_asset_to_layer(
     data_changed = any(
         getattr(asset, name) != getattr(layer, name) for name in DATA_FIELDS
     )
+    # Its data may already be older than its definition, e.g. after an earlier
+    # apply with rebuild=false or a change of its tags
+    waits_for_rebuild = bool((layer.extra_metadata or {}).get("needs_rebuild"))
     for name in DEFINITION_FIELDS:
         setattr(layer, name, getattr(asset, name))
     if layer.asset_use is None:
@@ -449,7 +453,7 @@ async def apply_asset_to_layer(
         layer.extra_metadata = {**(layer.extra_metadata or {}), "needs_rebuild": True}
     db.commit()
 
-    if data_changed and rebuild is not False:
+    if (data_changed or waits_for_rebuild) and rebuild is not False:
         return await layers_api.reingest_layer(
             workspace_id, layer_id, background_tasks, current_user, db
         )

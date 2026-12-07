@@ -371,6 +371,45 @@ def test_changed_asset_is_applied_to_layer_and_rebuilds(
     assert asset["uses"][0]["asset_version"] == 3
 
 
+def test_apply_without_rebuild_keeps_the_layer_marked_until_built(
+    client, auth_headers, stack, fake_overpass
+):
+    asset = create_asset(client, auth_headers)
+    layer = client.post(
+        f"/api/v1/layer-assets/{asset['id']}/layers",
+        headers=auth_headers,
+        json={"workspace_id": stack["id"]},
+    ).json()
+    client.patch(
+        f"/api/v1/layer-assets/{asset['id']}",
+        headers=auth_headers,
+        json={"tags": {"amenity": "library|public_bookcase"}},
+    )
+    apply_url = f"/api/v1/layer-assets/{asset['id']}/apply/{stack['id']}/{layer['id']}"
+
+    response = client.post(f"{apply_url}?rebuild=false", headers=auth_headers)
+    data = response.json()
+    assert data["status"] == "completed"
+    assert data["tags"] == {"amenity": "library|public_bookcase"}
+    assert data["metadata"]["needs_rebuild"] is True
+    assert len(fake_overpass) == 1
+
+    # The definition is the same now, but the data is not: apply builds it
+    response = client.post(apply_url, headers=auth_headers)
+    assert response.json()["status"] == "pending"
+    assert len(fake_overpass) == 2
+    assert fake_overpass[1]["tags"] == {"amenity": "library|public_bookcase"}
+    layer = client.get(
+        f"/api/v1/workspaces/{stack['id']}/layers/{layer['id']}", headers=auth_headers
+    ).json()
+    assert layer["status"] == "completed"
+    assert not layer["metadata"].get("needs_rebuild")
+
+    # Once built, applying the same definition again builds nothing
+    client.post(apply_url, headers=auth_headers)
+    assert len(fake_overpass) == 2
+
+
 def test_asset_from_existing_layer(client, auth_headers, stack):
     layer = client.post(
         f"/api/v1/workspaces/{stack['id']}/layers",
