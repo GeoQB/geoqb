@@ -15,16 +15,39 @@ PORT="${GEOQB_DEMO_PORT:-8000}"
 API_URL="http://127.0.0.1:$PORT"
 mkdir -p "$DATA"
 
+# The process of the API this script started, if it is still running
+api_pid() {
+  local pid
+  pid="$(cat "$DATA/api.pid" 2>/dev/null)" || return 0
+  if ps -p "$pid" -o args= 2>/dev/null | grep -q "uvicorn app.main:app"; then
+    echo "$pid"
+  fi
+}
+
+# On a stop the API answers no more requests, but it finishes the layer builds that
+# are running or queued first. With slow Overpass servers that can take many minutes.
+still_building() {
+  echo "The GeoQB API (process $1) stopped answering but is still finishing layer" >&2
+  echo "builds that were running or queued; it ends when they are done. Start it again" >&2
+  echo "only after that: 'demo/start.sh stop' tells. To end it now: kill -9 $1" >&2
+  echo "Layers it then leaves unfinished stay pending or processing; rebuild them." >&2
+}
+
 if [ "${1:-}" = "stop" ]; then
-  if [ -f "$DATA/api.pid" ] && kill "$(cat "$DATA/api.pid")" 2>/dev/null; then
-    # Wait until the port is free, so that a start right after a stop works
+  PID="$(api_pid)"
+  if [ -n "$PID" ] && kill "$PID" 2>/dev/null; then
+    # Wait until the process has ended, so that a start right after a stop works
     for _ in $(seq 1 20); do
-      if ! kill -0 "$(cat "$DATA/api.pid")" 2>/dev/null; then break; fi
+      if ! kill -0 "$PID" 2>/dev/null; then break; fi
       sleep 0.5
     done
+    if kill -0 "$PID" 2>/dev/null; then
+      still_building "$PID"
+      exit 1
+    fi
     echo "GeoQB API stopped."
   else
-    echo "GeoQB API was not running."
+    echo "GeoQB API is not running."
   fi
   rm -f "$DATA/api.pid"
   exit 0
@@ -41,21 +64,41 @@ if [ -z "$PYTHON" ]; then
   exit 1
 fi
 
-if [ ! -x "$ROOT/geoqb-api/.venv/bin/uvicorn" ]; then
+# Packages are installed on the first run, and again when requirements.txt or
+# pyproject.toml is newer than the last install, for example after a git pull. The
+# API's packages are not changed under a running API; that waits for the next start.
+API_ENV="$ROOT/geoqb-api/.venv"
+if [ ! -x "$API_ENV/bin/uvicorn" ]; then
   echo "Installing the API (first run only) ..."
-  "$PYTHON" -m venv "$ROOT/geoqb-api/.venv"
-  "$ROOT/geoqb-api/.venv/bin/pip" install -q -r "$ROOT/geoqb-api/requirements.txt"
+  "$PYTHON" -m venv "$API_ENV"
+  "$API_ENV/bin/pip" install -q -r "$ROOT/geoqb-api/requirements.txt"
+  touch "$API_ENV/.installed"
+elif [ "$ROOT/geoqb-api/requirements.txt" -nt "$API_ENV/.installed" ] \
+  && ! curl -fs "$API_URL/health" >/dev/null 2>&1; then
+  echo "Updating the API's packages to geoqb-api/requirements.txt ..."
+  "$API_ENV/bin/pip" install -q -r "$ROOT/geoqb-api/requirements.txt"
+  touch "$API_ENV/.installed"
 fi
 
 # The MCP server needs newer packages than the API, so it gets its own environment.
-if [ ! -x "$ROOT/geoqb-mcp/.venv/bin/geoqb-mcp" ]; then
+MCP_ENV="$ROOT/geoqb-mcp/.venv"
+if [ ! -x "$MCP_ENV/bin/geoqb-mcp" ]; then
   echo "Installing the MCP server (first run only) ..."
-  "$PYTHON" -m venv "$ROOT/geoqb-mcp/.venv"
-  "$ROOT/geoqb-mcp/.venv/bin/pip" install -q -e "$ROOT/geoqb-mcp"
+  "$PYTHON" -m venv "$MCP_ENV"
+  "$MCP_ENV/bin/pip" install -q -e "$ROOT/geoqb-mcp"
+  touch "$MCP_ENV/.installed"
+elif [ "$ROOT/geoqb-mcp/pyproject.toml" -nt "$MCP_ENV/.installed" ]; then
+  echo "Updating the MCP server's packages to geoqb-mcp/pyproject.toml ..."
+  "$MCP_ENV/bin/pip" install -q -e "$ROOT/geoqb-mcp"
+  touch "$MCP_ENV/.installed"
 fi
 
 if curl -fs "$API_URL/health" >/dev/null 2>&1; then
   echo "GeoQB API is already running at $API_URL."
+elif [ -n "$(api_pid)" ]; then
+  # A stopped API that still builds layers would race a new one on the same database
+  still_building "$(api_pid)"
+  exit 1
 else
   echo "Starting the GeoQB API at $API_URL ..."
   (
