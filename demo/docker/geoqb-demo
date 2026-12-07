@@ -29,8 +29,10 @@ GeoQB demo container. Commands, run on your computer:
   docker exec $CONTAINER geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md
   docker exec $CONTAINER geoqb-demo mcp-config > .mcp.json   connect an agent (Claude Code)
 
-The reports go to standard output, progress to standard error. Transcripts written with
-"zielgruppen --save" stay inside the container; redirect the output instead.
+Reports and transcripts go to standard output. analysis also reports its progress on
+standard error; lernort and zielgruppen print only the transcript, so add "| tee file.md"
+to watch it. "zielgruppen --save" does not work in the container; redirect the output
+instead.
 
 Other commands: serve (start the API; the default), mcp (the MCP server on stdio, used
 by the agent configuration), help. Anything else is run as a command in the container.
@@ -179,6 +181,15 @@ case "$command" in
     exec "$MCP_PY" demo/mcp/lernort_walkthrough.py "$@"
     ;;
   zielgruppen)
+    # --save would write into the image's demo/mcp/runs, which the user geoqb cannot
+    # write to and which the host does not see.
+    for arg in "$@"; do
+      if [ "$arg" = "--save" ]; then
+        echo "zielgruppen --save does not work in the container. Redirect the output instead:" >&2
+        echo "  docker exec $CONTAINER geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md" >&2
+        exit 2
+      fi
+    done
     cd "$ROOT"
     export GEOQB_DEMO_PORT="$PORT"
     if [ "${1:-}" != "list" ]; then
