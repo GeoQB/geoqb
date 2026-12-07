@@ -215,7 +215,6 @@ function Editor() {
   }
 
   // Fill the form once per thing being edited
-  /* eslint-disable react-hooks/set-state-in-effect -- runs once per loaded layer, asset or catalog entry */
   useEffect(() => {
     if (layerMode && layer && initialisedFor.current !== `layer:${layer.id}`) {
       initialisedFor.current = `layer:${layer.id}`
@@ -238,6 +237,7 @@ function Editor() {
       initialisedFor.current = `catalog:${catalogId}`
       const entry = catalog.entries.find((e) => e.id === catalogId)
       if (entry) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once per catalog entry
         setForm(formFromDefinition(entry, { name: entry.label, topic: entry.topic, catalogId }))
         setStartedFrom(entry.label)
       } else {
@@ -246,7 +246,6 @@ function Editor() {
       setReady(true)
     }
   }, [layerMode, layer, asset, assetId, catalogId, catalog])
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const definition = useMemo(() => definitionOf(form), [form])
   const rowProblems = useMemo(() => (isUpload ? {} : tagProblems(form.rows)), [form.rows, isUpload])
