@@ -181,14 +181,22 @@ run again for this revision. Known problems:
 
 - `script/bootstrap.sh` installs `curl` with Homebrew. On Linux, remove that line and install
   `curl` with your package manager.
-- `requirements.txt` pins only `tornado`, to 6.6.1, which needs Python 3.11 or later. Two
-  entries break a fresh install today: the `sklearn` package on PyPI refuses to install (use
-  `scikit-learn`), and `h3` now installs version 4, whose API differs from the version 3
-  functions pyGeoQB calls (`h3.geo_to_h3`, `h3.k_ring`, …). Pin `h3<4`.
+- `requirements.txt` needs these changes before `script/bootstrap.sh` installs it:
+  - `sklearn`: the package of that name on PyPI refuses to install, and pip then installs
+    nothing from the file. Use `scikit-learn`.
+  - `h3`: version 4 renamed the version 3 functions that pyGeoQB calls (`h3.geo_to_h3`,
+    `h3.k_ring`, …). Pin `h3<4`.
+  - `pandas`: pyGeoQB calls `DataFrame.drop` with a positional axis, which pandas 2 removed,
+    so `gql calc-impact-score` stops with a `TypeError`. Pin `pandas<2`.
+  - `click` is missing; the three CLI scripts import it.
+- pyGeoQB ran on Python 3.8 in 2022. `requirements.txt` now pins `tornado` to 6.6.1, which
+  needs Python 3.11 or later, and pandas 1.x has no prebuilt packages for Python 3.12 or
+  later. That leaves Python 3.11; pyGeoQB has not been tried with it.
 - The full setup also expects accounts for TigerGraph Cloud and optionally Tebi S3, a SOLID pod
   and Confluent Cloud; see [docs/QUICKSTART.md](docs/QUICKSTART.md).
-- The public endpoints configured in 2022 (`overpass.kumi.systems`, `sophox.org`) may no longer
-  answer.
+- Of the public endpoints configured in 2022, `sophox.org` answered queries in December 2026,
+  and `overpass.kumi.systems` answered with an error instead of data. `geoqb_plots.py` uses
+  that Overpass server directly, whatever `overpass_endpoint` says.
 
 <!-- TOC --><a name="modules"></a>
 ## Modules
@@ -198,6 +206,7 @@ The library lives in `geoanalysis/geoqb/`:
 | Module | Purpose |
 |---|---|
 | `geoqb_layers.py` | Layer definitions and their queries |
+| `sample_data/sample_layers.py` | The 2022 demo layer stack that `gql create` and `gql ingest` use: transport, lifestyle, environment, leisure and services, each as a positive and a negative layer group |
 | `geoqb_workspace.py` | The local workspace folder (`GEOQB_WORKSPACE`) |
 | `geoqb_h3.py` | H3 indexing helpers |
 | `geoqb_osm_pandas.py`, `geoqb_sophox.py`, `osm_sparql_queries.py` | OpenStreetMap data via Overpass and Sophox SPARQL |
@@ -205,15 +214,24 @@ The library lives in `geoanalysis/geoqb/`:
 | `geoqb_profiles.py`, `calc_impact_score.py` | Profiles and the impact score |
 | `graph_analyser.py`, `geoqb_plots.py` | Node2Vec, clustering and plots |
 | `geoqb_kafka.py`, `data4good/`, `geoqb_zipcodes.py`, `tebiS3Store/` | Kafka topics, population data, ZIP codes (the list it reads is not included, see [Third-party files](#third-party-files)), S3 storage |
-| `cli/` | Helpers for the `gqws`, `gql` and `gqblend` commands in `examples/` |
+| `cli/` | Helpers for `gqblend` |
+| `mtf/` | Experimental TensorFlow calculations of potential layers |
+| `reverse_geo_coding.py`, `osm_sparql_experiments.py` | Experiments. `reverse_geo_coding.py` needs `reverse_geocoder`, which `requirements.txt` does not list. |
 
-GSQL queries for TigerGraph are in `geoanalysis/gsql/`. The language is described in
-TigerGraph's [GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/).
+`geoanalysis/utils/` holds a download helper, a clipboard helper and the word clouds.
+
+pyGeoQB expects a TigerGraph graph named `OSMLayers_Demo6a` with the installed queries
+`loadLayer` and `loadAll`. Nothing in pyGeoQB creates them; see
+[step 0](#0-setup-the-graph-database-with-osm-graph-structure). The queries are in
+`geoanalysis/gsql/` and, with the graph schema, in the GraphStudio export
+`graph_studio_solution/export_952978104.tar.gz`. GSQL is described in TigerGraph's
+[GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/).
 
 ---
 <!-- TOC --><a name="preparation"></a>
 ## Preparation
-Before you execute the examples you need a working TigerGraph application.
+Before you run the examples you need a TigerGraph instance with the graph `OSMLayers_Demo6a`
+(see [step 0](#0-setup-the-graph-database-with-osm-graph-structure)).
 
 The credentials for your TigerGraph applications are configured in the file _env/env.sh_ inside the _pyGeoQB_ folder. Git ignores it. It takes the name of the virtual environment as its first argument and activates it.
 
@@ -228,6 +246,8 @@ source $1/bin/activate
 # path must end with /
 #
 export GEOQB_WORKSPACE=/path/to/geoqb-playground/KGC-2022/
+# gqws delete moves the workspace into this folder
+export GEOQB_WORKSPACE_TC=/path/to/geoqb-trash/
 
 ### Overpass-API service - public OSM data service
 export overpass_endpoint="https://overpass.kumi.systems/api/interpreter"
@@ -236,7 +256,9 @@ export overpass_endpoint="https://overpass.kumi.systems/api/interpreter"
 export sophox_endpoint='https://sophox.org:443/sparql'
 
 ### TigerGraph cloud
-export TG_URL=https://geoqb.i.tgcloud.io/
+export TG_URL=https://<your-solution>.i.tgcloud.io/
+# the GSQL queries and the example scripts use this graph name
+export GEOQB_TG_GRAPHNAME=OSMLayers_Demo6a
 export TG_SECRET_ALIAS=...
 export TG_SECRET=...
 export TG_PASSWORD=...
@@ -251,7 +273,7 @@ export s3_endpoint_url='https://s3.tebi.io'
 export SOLID_IDP='https://solidcommunity.net'
 export SOLID_POD_ENDPOINT="https://xxx.solidcommunity.net"
 export SOLID_USERNAME="..."
-export SOLID_PASSWORD="...#"
+export SOLID_PASSWORD="..."
 
 ### Confluent Cloud - Kafka
 export bootstrap_servers="..."
@@ -265,6 +287,17 @@ export schema_registry_url="..."
 export basic_auth_credentials_source="USER_INFO"
 export basic_auth_user_info="...:..."
 ``` 
+
+Population data is needed only by `gqblend asset` and by steps 2 and 3 of
+[How to run the examples?](#how-to-run-the-examples). Nothing in pyGeoQB downloads it;
+`gqws init` only prints a `wget` command. Download the file from the HDX
+dataset
+[Germany: High Resolution Population Density Maps + Demographic Estimates](https://data.humdata.org/dataset/germany-high-resolution-population-density-maps-demographic-estimates)
+(HDX lists it as `population_deu.csv.zip`, about 267 MB) and save it as
+`<GEOQB_WORKSPACE>/stage/data4good/population_deu_2019-07-01.csv.zip`; create the folder
+first. The link in the `data4good` module still worked in December 2026. Do not run `gqws ls`
+afterwards: it empties the file (see [How to use the CLI?](#how-to-use-the-cli)).
+
 <!-- TOC --><a name="how-to-use-the-cli"></a>
 ## How to use the CLI?
 
@@ -461,10 +494,9 @@ which comes from third parties:
 |---|---|---|
 | `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
 
-The population data that the `data4good` module reads is not stored here. It has to be
-downloaded by hand from HDX into `stage/data4good/` in the workspace folder; the module's
-`init()` does not download it but prints a `wget` command for it. It is licensed under
-CC BY 4.0; the credit it needs is in
+The population data that the `data4good` module reads is not stored here; it has to be
+downloaded by hand from HDX into the workspace folder (see [Preparation](#preparation)). It is
+licensed under CC BY 4.0; the credit it needs is in
 [`workspace/README.md`](../workspace/README.md#sources-and-licenses).
 
 These files were removed, because no permission to share them was recorded:

@@ -11,5 +11,3 @@ brew install curl
 pip install --upgrade pip
 pip install --upgrade -q gspread
 pip install -r requirements.txt
-
-source script/set_aliases.sh $1
