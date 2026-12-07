@@ -9,7 +9,7 @@ Terraform. They were written as drafts for a hosted service and **have never run
 This page says what each file is meant to do, what is known to be wrong with it, and what a
 working deployment would need. It is a review of the files, not a guide; they were not changed.
 
-Files covered: [`docker-compose.yml`](../docker-compose.yml),
+Files covered: [`docker-compose.dev.yml`](../docker-compose.dev.yml),
 [`docker-compose.prod.yml`](../docker-compose.prod.yml), [`nginx.conf`](../nginx.conf),
 [`geoqb-api/Dockerfile`](../geoqb-api/Dockerfile),
 [`geoqb-api/Dockerfile.dev`](../geoqb-api/Dockerfile.dev),
@@ -27,7 +27,7 @@ Files covered: [`docker-compose.yml`](../docker-compose.yml),
   no Docker daemon. `terraform` and `kubectl` were not available, so nothing was planned or
   applied. Findings marked *(not run)* are read from the files and may be incomplete.
 
-## Docker Compose for local development (`docker-compose.yml`)
+## Docker Compose for local development (`docker-compose.dev.yml`)
 
 Meant to run PostgreSQL, Redis, the API with auto-reload and the dashboard in development mode.
 Started through `make up`, `make init`, `start.sh` or `start.bat`.
@@ -70,7 +70,8 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
   `NEXT_PUBLIC_TILE_URL` and `NEXT_PUBLIC_TILE_ATTRIBUTION` are build arguments, because
   Next.js puts them into the browser code at build time.
 - `demo/docker/Dockerfile` *(built and run)*: the demo image with API, MCP server and demo
-  scripts on `python:3.12-slim`, used by `demo/docker-compose.yml`. It runs the API on SQLite
+  scripts on `python:3.12-slim`, used by `demo/docker-compose.yml`, which `compose.yaml` in the
+  repository root includes, so that `docker compose up -d --build` starts the demo. It runs the API on SQLite
   with the demo's settings and is meant for local demos, not for a shared deployment.
 - The two `Dockerfile.dev` files are plain single-stage images for the compose setup above.
 

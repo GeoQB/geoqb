@@ -11,11 +11,14 @@ Die englische Anleitung mit allen Abfragen per curl steht in
 ## Mit Docker
 
 Voraussetzung ist Docker mit Compose, zum Beispiel Docker Desktop. Python und Node.js
-werden nicht gebraucht. Im Hauptverzeichnis:
+werden nicht gebraucht. Im Hauptverzeichnis des Repositorys:
 
 ```bash
-docker compose -f demo/docker-compose.yml up -d --build
+docker compose up -d --build
 ```
+
+Die `compose.yaml` dort bindet [`demo/docker-compose.yml`](docker-compose.yml) ein; mit
+`docker compose -f demo/docker-compose.yml …` geht es genauso.
 
 Das baut zwei Images und startet zwei Container:
 
@@ -75,7 +78,7 @@ Die Datei enthält keinen Schlüssel; der Container liest ihn aus seinem Volume.
 ### Beenden, zurücksetzen, aktualisieren
 
 ```bash
-docker compose -f demo/docker-compose.yml down
+docker compose down
 ```
 
 Mit `down -v` wird auch das Volume gelöscht: neues Konto, neuer Key, leere Datenbank. Nach
@@ -85,7 +88,7 @@ Ports und Overpass-Server lassen sich vor `up` über Umgebungsvariablen ändern:
 `GEOQB_API_PORT`, `GEOQB_WEB_PORT` und `OVERPASS_URLS`, zum Beispiel:
 
 ```bash
-GEOQB_API_PORT=8001 docker compose -f demo/docker-compose.yml up -d --build
+GEOQB_API_PORT=8001 docker compose up -d --build
 ```
 
 Läuft schon eine Demo über `demo/start.sh`, vorher `demo/start.sh stop` aufrufen, denn beide

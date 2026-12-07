@@ -1,0 +1,15 @@
+# GeoQB demo: in the repository root,
+#
+#   docker compose up -d --build
+#
+# builds and starts the API with the demo scripts and the MCP server, and the dashboard.
+# The services are defined in demo/docker-compose.yml; demo/README.md ("Mit Docker")
+# describes the demos, the settings and how to connect an agent.
+#
+# The draft development stack with PostgreSQL and Redis is docker-compose.dev.yml:
+#   docker compose -f docker-compose.dev.yml up -d
+
+name: geoqb-demo
+
+include:
+  - demo/docker-compose.yml

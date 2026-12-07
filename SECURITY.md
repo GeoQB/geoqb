@@ -39,6 +39,6 @@ What the API does today, so that you can judge where to run it:
 - The demo (`demo/start.sh`) uses a fixed `SECRET_KEY`, a fixed demo password and stores an API
   key in `demo/.data/api-key` and `.mcp.json`. The API listens only on `127.0.0.1`. Do not reuse
   these values anywhere else. `demo/.data/` and `.mcp.json` are ignored by git.
-- The values in `.env.example`, `docker-compose.yml` and `k8s/secrets.yaml.example` are
+- The values in `.env.example`, `docker-compose.dev.yml` and `k8s/secrets.yaml.example` are
   placeholders for local development; replace them for any shared deployment.
 - pyGeoQB keeps its service credentials in `pyGeoQB/env/env.sh`, which is ignored by git.

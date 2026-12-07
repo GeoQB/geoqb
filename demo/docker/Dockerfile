@@ -1,6 +1,6 @@
 # GeoQB demo image: the API, the MCP server and the demo scripts in one container.
 #
-# Build and start it with demo/docker-compose.yml from the repository root; see the
+# Build and start it with "docker compose up -d --build" in the repository root; see the
 # "Mit Docker" section in demo/README.md. The layout under /opt/geoqb mirrors the
 # repository, so the demo scripts run unchanged. demo/.data points at the volume /data,
 # which holds the SQLite database, the API key and the signing secret.
