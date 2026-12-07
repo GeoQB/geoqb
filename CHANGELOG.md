@@ -83,7 +83,8 @@ this work.
   and rewritten to describe the current code and the real state of the deployment drafts.
 - Example configuration files (`.env.example`, `geoqb-api/.env.example`,
   `geoqb-web/.env.local.example`) now list the settings the code reads.
-- [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
+- [`SECURITY.md`](SECURITY.md) describes the security properties of the API and the
+  dashboard, what `DEBUG` logs and what the demo and the compose files expose.
 - Third-party data is credited: the README's "License and data" limits the ODbL to the
   OpenStreetMap-derived data, [`workspace/README.md`](workspace/README.md#sources-and-licenses)
   gives the source, license (CC BY 4.0), citation and changes of the population values, and
