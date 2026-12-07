@@ -155,6 +155,6 @@ settings only apply when the API starts.
 
 [`.env.example`](../.env.example) in the repository root holds the two values the draft
 `docker-compose.prod.yml` substitutes: `POSTGRES_PASSWORD` and `SECRET_KEY`. Docker Compose
-reads `.env` from the directory of the compose file. `docker-compose.yml` uses fixed local
+reads `.env` from the directory of the compose file. `docker-compose.dev.yml` uses fixed local
 values and reads nothing from it. Neither compose file has been run; see
 [Deployment](DEPLOYMENT.md).

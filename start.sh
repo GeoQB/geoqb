@@ -35,9 +35,9 @@ fi
 echo -e "${BLUE}📦 Checking Docker Compose...${NC}"
 if ! command -v docker-compose &> /dev/null; then
     echo -e "${YELLOW}⚠️  docker-compose not found, using 'docker compose' instead${NC}"
-    COMPOSE_CMD="docker compose"
+    COMPOSE_CMD="docker compose -f docker-compose.dev.yml"
 else
-    COMPOSE_CMD="docker-compose"
+    COMPOSE_CMD="docker-compose -f docker-compose.dev.yml"
 fi
 
 # Stop any existing services

@@ -46,7 +46,7 @@ require_api() {
   if ! api_is_up; then
     {
       echo "The GeoQB API is not running in this container. Start the demo with"
-      echo "  docker compose -f demo/docker-compose.yml up -d"
+      echo "  docker compose up -d   (in the repository root)"
       echo "and run demo commands with: docker exec $CONTAINER geoqb-demo <command>"
     } >&2
     exit 1

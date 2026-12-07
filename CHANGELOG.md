@@ -50,8 +50,9 @@ Changes since the last state of `main` (merge of pull request #6).
   a generated endpoint table, configuration reference, agents, architecture, deployment
   review, development guide, component READMEs, documentation index, this changelog, a
   contribution guide and a release checklist. Concept for agent-based operations (German).
-- **Docker demo.** `demo/docker-compose.yml` builds and starts the API with the demo scripts
-  and the MCP server (`demo/docker/Dockerfile`) and the dashboard; `docker exec geoqb-demo
+- **Docker demo.** `docker compose up -d --build` in the repository root builds and starts the
+  API with the demo scripts and the MCP server (`demo/docker/Dockerfile`) and the dashboard;
+  `compose.yaml` includes `demo/docker-compose.yml`, which defines the services; `docker exec geoqb-demo
   geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
 - **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
   real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
@@ -116,7 +117,7 @@ Changes since the last state of `main` (merge of pull request #6).
   banner.
 - The dashboard builds: missing API client and auth store added, type and lint errors fixed,
   lockfile and lint configuration added.
-- Docker: a `COPY` outside the build context removed; `docker-compose.yml` uses the
+- Docker: a `COPY` outside the build context removed; `docker-compose.dev.yml` uses the
   development image.
 - `demo/start.sh` no longer picks Python 3.9, on which the MCP server cannot be installed;
   the demo needs Python 3.10 to 3.12.
@@ -150,9 +151,13 @@ Changes since the last state of `main` (merge of pull request #6).
   (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
   new tables, which are created at startup, so databases from after those changes keep
   working.
+- The draft development stack with PostgreSQL and Redis moved from `docker-compose.yml` to
+  `docker-compose.dev.yml`, so that `docker compose up` in the repository root starts the
+  demo. The `Makefile`, `start.sh` and `start.bat` use the new name; call Compose yourself
+  with `-f docker-compose.dev.yml`.
 - The dashboard needs Node.js 22.13 or later (ESLint 10 needs 22.13 on Node.js 22; Node.js 20
   is past its end of life). CI, `geoqb-web/Dockerfile` and `geoqb-web/Dockerfile.dev`, used
-  by the `frontend` service of `docker-compose.yml`, now use Node.js 22 instead of 20 and 18.
+  by the `frontend` service of `docker-compose.dev.yml`, now use Node.js 22 instead of 20 and 18.
   Run `npm ci` in `geoqb-web/` again after pulling.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD

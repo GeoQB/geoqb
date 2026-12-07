@@ -22,7 +22,7 @@ server. Node.js 22.13 or later is only needed for the dashboard.
 the API, the MCP server and the dashboard in containers instead:
 
 ```bash
-docker compose -f demo/docker-compose.yml up -d --build
+docker compose up -d --build
 ```
 
 The API is then at `http://localhost:8000` and the dashboard at `http://localhost:3000`, both

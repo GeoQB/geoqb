@@ -1,7 +1,9 @@
 # GeoQB demo in Docker: the API with the demo scripts and the MCP server, and the
-# dashboard. Run from the repository root:
+# dashboard. Run from the repository root, where compose.yaml includes this file:
 #
-#   docker compose -f demo/docker-compose.yml up -d --build
+#   docker compose up -d --build
+#
+# (or: docker compose -f demo/docker-compose.yml up -d --build)
 #
 # The demos and how to connect an agent are described in demo/README.md ("Mit Docker").
 # Both ports are bound to 127.0.0.1 only, because the demo account's password is public.

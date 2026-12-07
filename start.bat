@@ -28,9 +28,9 @@ echo [34m Checking Docker Compose...[0m
 docker-compose version >nul 2>&1
 if errorlevel 1 (
     echo [33m Warning: docker-compose not found, using 'docker compose' instead[0m
-    set COMPOSE_CMD=docker compose
+    set COMPOSE_CMD=docker compose -f docker-compose.dev.yml
 ) else (
-    set COMPOSE_CMD=docker-compose
+    set COMPOSE_CMD=docker-compose -f docker-compose.dev.yml
 )
 
 REM Stop any existing services
