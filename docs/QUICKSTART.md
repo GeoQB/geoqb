@@ -246,9 +246,6 @@ make init
 
 ### Learn More
 - **Full Documentation:** [SAAS_README.md](SAAS_README.md)
-- **Market Research:** [MARKET_RESEARCH.md](MARKET_RESEARCH.md)
-- **Implementation Strategy:** [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)
-- **Marketing Plan:** [MARKETING_PLAN.md](MARKETING_PLAN.md)
 
 ### Try These Examples
 1. **Create Multiple Layers** - Combine different amenity types

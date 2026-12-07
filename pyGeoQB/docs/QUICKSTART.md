@@ -3,7 +3,7 @@
 ## Step 1
 Create your TigerGraph applicatin in the TigerGraph cloud.
 
-![img.png](docs/images/quickstart/img01.png)
+![img.png](images/quickstart/img01.png)
 
 ## Step 2
 Clone the pyGeoQB project.
@@ -34,7 +34,7 @@ source $1/bin/activate
 #
 # path must end with /
 #
-export GEOQB_WORKSPACE=/Users/mkaempf/GITHUB.private/geoqb-playground/KGC-2022/
+export GEOQB_WORKSPACE=/path/to/geoqb-playground/KGC-2022/
 
 ### Overpass-API service - public OSM data service
 export overpass_endpoint="https://overpass.kumi.systems/api/interpreter"

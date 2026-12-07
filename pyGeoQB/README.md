@@ -175,7 +175,7 @@ source $1/bin/activate
 #
 # path must end with /
 #
-export GEOQB_WORKSPACE=/Users/mkaempf/GITHUB.private/geoqb-playground/KGC-2022/
+export GEOQB_WORKSPACE=/path/to/geoqb-playground/KGC-2022/
 
 ### Overpass-API service - public OSM data service
 export overpass_endpoint="https://overpass.kumi.systems/api/interpreter"
@@ -278,7 +278,7 @@ This way we reduce the load on external services and we increase the speed of ou
 You can configure the *GEOQB_WORKSPACE* variable in your _env.sh_ file. Point it to a temporary folder, to a shared drive, or to a locally available cloud storage volume.
 ```
 ### WORKSPACE path
-export GEOQB_WORKSPACE=/Users/mkaempf/GITHUB.private/geoqb-playground/KGC-2022)
+export GEOQB_WORKSPACE=/path/to/geoqb-playground/KGC-2022/
 ```
 
 Support for using _SOLID-Pods_ for sharing your data asset in a well controlled manner is on the way and will be added soon.

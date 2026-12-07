@@ -168,8 +168,8 @@ geoqb-web/             web dashboard (preview)
 
 - [Setup guide](pyGeoQB/docs/QUICKSTART.md)
 - [Concepts and project story](pyGeoQB/README.md)
-- [Architecture](ARCHITECTURE.md)
-- [Module reference](MODULES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Module reference](docs/MODULES.md)
 
 ## Built with
 

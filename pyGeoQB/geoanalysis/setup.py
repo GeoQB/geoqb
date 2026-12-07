@@ -7,7 +7,6 @@ setuptools.setup(
     name="pyGeoQB",
     version="0.0.1",
     author="Mirko Kämpf",
-    author_email="mirko.kaempf@gmail.com",
     description="Package to manage multi-layer property-graph data for contextual analysis.",
     long_description=long_description,
     long_description_content_type="text/markdown",

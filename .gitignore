@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -127,3 +127,13 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# macOS / IDE
+.DS_Store
+*.iml
+
+# local virtualenvs
+pyGeoQB/env1/
+
+# local env files
+.env.local

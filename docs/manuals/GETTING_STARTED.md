@@ -769,7 +769,7 @@ Congratulations! You've completed your first GeoQB project! 🎉
 ### Documentation
 - [Architecture Overview](../ARCHITECTURE.md)
 - [Module Reference](../MODULES.md)
-- [Security Guide](../SECURITY.md)
+- [Security Guide](../../SECURITY.md)
 - [Deployment Guide](../DEPLOYMENT.md)
 
 ### Community

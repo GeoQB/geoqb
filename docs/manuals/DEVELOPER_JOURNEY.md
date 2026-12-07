@@ -1424,7 +1424,7 @@ Build a complete production application:
 - [Architecture Overview](../ARCHITECTURE.md)
 - [Module Reference](../MODULES.md)
 - [Deployment Guide](../DEPLOYMENT.md)
-- [Security Guide](../SECURITY.md)
+- [Security Guide](../../SECURITY.md)
 
 ---
 

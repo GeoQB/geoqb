@@ -113,7 +113,6 @@ Explore upcoming features and contribute ideas:
 
 ---
 
-### 📈 [Marketing Plan](../MARKETING_PLAN.md)
 **For Partners & Investors**
 
 Comprehensive go-to-market strategy:
@@ -137,7 +136,7 @@ Comprehensive go-to-market strategy:
 3. ✅ [Developer Journey - Level 3 & 4](DEVELOPER_JOURNEY.md) (24-32 hours)
 4. 📖 [Architecture Overview](../ARCHITECTURE.md)
 5. 📖 [Deployment Guide](../DEPLOYMENT.md)
-6. 📖 [Security Guide](../SECURITY.md)
+6. 📖 [Security Guide](../../SECURITY.md)
 
 **Total Time:** ~30-45 hours
 
@@ -160,7 +159,6 @@ Comprehensive go-to-market strategy:
 2. 🔜 Business Journey - Basics (3-5 hours)
 3. 🔜 Business Journey - Industry Use Cases (3-5 hours)
 4. 🔜 Business Journey - Dashboard Building (4-6 hours)
-5. 📖 [Monetization Strategy](../MONETIZATION.md)
 
 **Total Time:** ~10-20 hours
 
@@ -171,7 +169,6 @@ Comprehensive go-to-market strategy:
 2. ✅ [Developer Journey - Level 1](DEVELOPER_JOURNEY.md) (2-4 hours)
 3. 📖 [Architecture Overview](../ARCHITECTURE.md)
 4. 📖 [Module Reference](../MODULES.md)
-5. 📖 [CONTRIBUTING.md](../CONTRIBUTING.md) *(if exists)*
 6. 💬 Join the community (Discord/GitHub Discussions)
 
 **Total Time:** ~5-10 hours
@@ -191,16 +188,13 @@ Comprehensive go-to-market strategy:
 - [Architecture Overview](../ARCHITECTURE.md) - System design
 - [Module Reference](../MODULES.md) - Complete API docs
 - [Deployment Guide](../DEPLOYMENT.md) - Production deployment
-- [Security Guide](../SECURITY.md) - OWASP security analysis
+- [Security Guide](../../SECURITY.md) - OWASP security analysis
 
 ### For Business
-- [Marketing Plan](../MARKETING_PLAN.md) - GTM strategy
-- [Monetization Strategy](../MONETIZATION.md) - Business model
-- [Audit Summary](../AUDIT_SUMMARY.md) - Executive summary
 
 ### Quick References
-- [README](../README.md) - Project overview
-- [Quickstart](../pyGeoQB/docs/QUICKSTART.md) - 10-minute setup
+- [README](../../README.md) - Project overview
+- [Quickstart](../../pyGeoQB/docs/QUICKSTART.md) - 10-minute setup
 
 ---
 
@@ -336,9 +330,8 @@ Comprehensive go-to-market strategy:
 | Build an app | [Developer Journey](DEVELOPER_JOURNEY.md) | 30-50 hrs |
 | Understand the code | [Architecture](../ARCHITECTURE.md) | 1-2 hrs |
 | Deploy to production | [Deployment Guide](../DEPLOYMENT.md) | 2-4 hrs |
-| Check security | [Security Guide](../SECURITY.md) | 1-2 hrs |
+| Check security | [Security Guide](../../SECURITY.md) | 1-2 hrs |
 | Explore features | [Proposed Features](PROPOSED_FEATURES.md) | 30 min |
-| Understand business | [Marketing Plan](../MARKETING_PLAN.md) | 1 hr |
 
 ---
 
