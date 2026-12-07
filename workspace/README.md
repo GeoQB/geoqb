@@ -38,9 +38,9 @@ recorded.
   [Open Database License (ODbL)](https://www.openstreetmap.org/copyright). These files are a
   derived database under the ODbL: if you publish them or something made from them, credit
   OpenStreetMap and keep the derived data under the ODbL.
-- **Population.** The `demographics.population` values (25 686 `observed_at` edges in
-  `…_tag_layer_edge_list.csv`, the same in `…_tag_layer_data.json`) come from Meta's Data for
-  Good program: the dataset
+- **Population.** The `demographics.population` values (12 843 `observed_at` edges, each
+  listed twice, in `…_tag_layer_edge_list.csv` and `…_tag_layer_data.json`) come from Meta's
+  Data for Good program: the dataset
   [Germany: High Resolution Population Density Maps + Demographic Estimates](https://data.humdata.org/dataset/germany-high-resolution-population-density-maps-demographic-estimates)
   on the Humanitarian Data Exchange (HDX), file `population_deu_2019-07-01.csv.zip`, loaded by
   pyGeoQB's `data4good` module. HDX has listed the dataset under "Creative Commons Attribution
