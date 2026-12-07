@@ -175,6 +175,13 @@ def test_changed_resolution_keeps_the_old_features_until_rebuilt(client, auth_he
 
     assert describe_and_score() == (1, 0.571)
 
+    def best_cell():
+        top = client.get(f"{base}/query/top-cells?limit=1", headers=auth_headers).json()
+        return top["resolution"], top["cells"][0]["score"]
+
+    assert best_cell()[0] == 9
+    best_before = best_cell()
+
     response = client.patch(url, headers=auth_headers, json={"resolution": 8})
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["resolution"] == 8
@@ -183,6 +190,7 @@ def test_changed_resolution_keeps_the_old_features_until_rebuilt(client, auth_he
     assert describe_and_score() == (1, 0.571)
     stats = client.get(f"{base}/query/stats", headers=auth_headers).json()
     assert stats["layers"][0]["resolution"] == 9
+    assert best_cell() == best_before
 
     client.post(f"{url}/reingest", headers=auth_headers)
     assert describe_and_score() == (1, 0.571)
