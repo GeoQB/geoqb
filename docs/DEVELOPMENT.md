@@ -72,7 +72,8 @@ version.
 ### Lint and format
 
 CI checks the API with `black` and `ruff`. Use the versions pinned in `requirements.txt`
-(black 26.10, ruff 0.1.7); newer releases disagree with the current code:
+(black 26.10, ruff 0.1.7). Newer ruff releases report errors on the current code, and newer
+black releases may format it differently:
 
 ```bash
 cd geoqb-api
