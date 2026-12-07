@@ -86,6 +86,8 @@ Changes since the last state of `main` (merge of pull request #6).
 
 ### Fixed
 
+- `demo/start.sh` no longer picks Python 3.9, which the MCP server does not support; it now
+  looks for Python 3.10 to 3.12 and says so when none is found.
 - The API starts: reserved SQLAlchemy attribute renamed, doubled layer route prefix removed,
   validation errors serializable, SQLite supported for tests.
 - pyGeoQB: the empty-argument test in `script/set_aliases.sh` and a typo in the version
