@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,15 +16,22 @@ import {
   Trash2,
 } from 'lucide-react'
 import {
+  ExampleLayer,
   Layer,
   LayerAsset,
   LayerStats,
   assetApi,
   errorMessage,
+  exampleApi,
   layerApi,
+  profileApi,
   statsApi,
+  topCellsApi,
   workspaceApi,
 } from '@/lib/api'
+import { sameTags } from '@/lib/layerDefinition'
+import ExampleGuide from '@/components/examples/ExampleGuide'
+import { useExamples } from '@/components/examples/SetUpExample'
 import { isBuilding, needsRebuild } from '@/components/layers/BuildStatus'
 import { applyQuestion, libraryState } from '@/lib/layerDefinition'
 import {
@@ -70,6 +77,41 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
     enabled: statsRequested,
     staleTime: Infinity,
   })
+  const showStats = () => (statsRequested ? loadStats() : setStatsRequested(true))
+
+  // The account's copy of an example explains itself
+  const { data: examples } = useExamples()
+  const example = examples?.find((e) => e.workspace_id === params.id) ?? null
+  const { data: profiles, isPending: profilesPending } = useQuery({
+    queryKey: ['profiles', params.id],
+    queryFn: () => profileApi.list(params.id),
+    enabled: example !== null,
+  })
+  // The example's profile as the stack has it now; it may have been changed or deleted
+  const profile = profiles?.find((p) => p.name === example?.profiles[0]?.name) ?? null
+  const profileName = profile?.name
+  // The best places count as a query too, so they load on request. They are dropped
+  // when the page is left, since a layer may be changed in the meantime.
+  const [bestRequested, setBestRequested] = useState(false)
+  const {
+    data: best,
+    isFetching: bestFetching,
+    error: bestError,
+    refetch: loadBest,
+  } = useQuery({
+    queryKey: ['best-places', params.id, profileName],
+    queryFn: () => topCellsApi.get(params.id, { profile: profileName, limit: 5 }),
+    enabled: bestRequested && example !== null && !profilesPending,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const bestLoading = bestFetching || (bestRequested && profilesPending)
+  const bestPoints = useMemo(
+    () => best?.cells.map((cell) => [cell.lat, cell.lon] as [number, number]),
+    [best]
+  )
+  const bestLabels = useMemo(() => best?.cells.map((_, index) => String(index + 1)), [best])
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['layers', params.id] })
@@ -96,6 +138,12 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
   })
   const keep = useMutation({
     mutationFn: (layerId: string) => assetApi.fromLayer(params.id, layerId),
+    onSuccess: refresh,
+    onError,
+  })
+  // Asking for the example again builds its failed layers again
+  const retryExample = useMutation({
+    mutationFn: (exampleId: string) => exampleApi.setUp(exampleId),
     onSuccess: refresh,
     onError,
   })
@@ -167,8 +215,28 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
             </Card>
           </div>
         </div>
-        {area && <MapView area={area} className="h-52" />}
+        {area && (
+          <MapView area={area} points={bestPoints} pointLabels={bestLabels} className="h-52" />
+        )}
       </div>
+
+      {example && (
+        <ExampleGuide
+          example={example}
+          layers={layers}
+          profile={profile}
+          stats={{ loading: statsLoading, shown: stats !== undefined }}
+          best={{
+            loading: bestLoading,
+            data: best,
+            error: bestError ? errorMessage(bestError) : null,
+          }}
+          retrying={retryExample.isPending}
+          onShowStats={showStats}
+          onShowBest={() => (bestRequested ? loadBest() : setBestRequested(true))}
+          onRetry={() => retryExample.mutate(example.id)}
+        />
+      )}
 
       {error && (
         <div className="mb-4">
@@ -176,13 +244,13 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
-      <Card className="p-5">
+      <Card id="layers" className="p-5 scroll-mt-20 md:scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="text-lg font-semibold text-white">Layers</h2>
           {layers && layers.length > 0 && (
             <button
               type="button"
-              onClick={() => (statsRequested ? loadStats() : setStatsRequested(true))}
+              onClick={showStats}
               disabled={statsLoading}
               title="Feature counts, cells and coverage per layer. Counts as one query."
               className={buttonSecondary}
@@ -220,6 +288,9 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
                 }}
                 onUpdate={(asset) => update.mutate({ asset, layerId: layer.id })}
                 onKeep={() => keep.mutate(layer.id)}
+                exampleLayer={example?.layers.find((l) => sameTags(l.tags, layer.tags)) ?? null}
+                profileWeight={profile ? (profile.weights[layer.id] ?? 0) : null}
+                profileName={profile?.name ?? null}
               />
             ))}
           </ul>
@@ -252,6 +323,9 @@ function LayerRow({
   onDelete,
   onUpdate,
   onKeep,
+  exampleLayer = null,
+  profileWeight = null,
+  profileName = null,
 }: {
   layer: Layer
   stackName: string
@@ -263,6 +337,11 @@ function LayerRow({
   onDelete: () => void
   onUpdate: (asset: LayerAsset) => void
   onKeep: () => void
+  /** The example layer this layer was made from, on the stack of an example. */
+  exampleLayer?: ExampleLayer | null
+  /** The layer's weight in the example's profile; 0 when the profile leaves it out. */
+  profileWeight?: number | null
+  profileName?: string | null
 }) {
   const editHref = `/dashboard/layers/edit?workspace=${layer.workspace_id}&layer=${layer.id}`
   const use = asset?.uses.find((u) => u.layer_id === layer.id)
@@ -293,6 +372,19 @@ function LayerRow({
           <div className="mt-2">
             <ScoringSummary definition={layer} />
           </div>
+          {(exampleLayer || profileName) && (
+            <p className="mt-2 text-sm text-gray-300 leading-snug">
+              {exampleLayer?.role}
+              {profileName && profileWeight !== null && (
+                <span className="text-gray-400">
+                  {exampleLayer ? ' ' : ''}
+                  {profileWeight === 0
+                    ? `Not in the profile ${profileName}, so the best places leave it out.`
+                    : `Weight ${profileWeight} in the profile ${profileName}.`}
+                </span>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">

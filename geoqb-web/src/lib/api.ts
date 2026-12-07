@@ -436,3 +436,139 @@ export const statsApi = {
     return response.data
   },
 }
+
+// --- Examples -----------------------------------------------------------------
+
+export interface ExampleLayer {
+  catalog_id: string
+  name: string
+  /** Why the layer is part of the example. */
+  role: string
+  tags: Record<string, string>
+  polarity: Polarity
+  reach_m: number | null
+  max_count: number
+}
+
+export interface ExampleProfile {
+  name: string
+  description: string
+  /** By catalog id. */
+  weights: Record<string, number>
+}
+
+export interface ExampleQuestion {
+  question: string
+  /** The query that answers it: stats, top-cells, describe or score. */
+  query: string
+  arguments: Record<string, unknown>
+}
+
+export interface Example {
+  id: string
+  name: string
+  summary: string
+  description: string
+  center_lat: number
+  center_lon: number
+  radius_km: number
+  resolution: number
+  layers: ExampleLayer[]
+  profiles: ExampleProfile[]
+  questions: ExampleQuestion[]
+  /** The account's copy of the example, or null. */
+  workspace_id: string | null
+}
+
+export interface Profile {
+  name: string
+  description: string | null
+  /** By layer id. */
+  weights: Record<string, number>
+  updated_at: string
+}
+
+export interface ExampleSetup {
+  /** False when the account already had the example; nothing was created then. */
+  created: boolean
+  example: Example
+  workspace: Workspace
+  layers: Layer[]
+  profiles: Profile[]
+}
+
+export const exampleApi = {
+  async list(): Promise<Example[]> {
+    const response = await api.get<Example[]>('/examples')
+    return response.data
+  },
+
+  /** Creates the example's stack, or returns the account's copy if it has one. */
+  async setUp(id: string): Promise<ExampleSetup> {
+    const response = await api.post<ExampleSetup>(`/examples/${id}`)
+    return response.data
+  },
+}
+
+export const profileApi = {
+  async list(workspaceId: string): Promise<Profile[]> {
+    const response = await api.get<Profile[]>(`/workspaces/${workspaceId}/profiles`)
+    return response.data
+  },
+}
+
+// --- Best places ----------------------------------------------------------------
+
+export interface ScoreContribution {
+  layer_id: string
+  name: string
+  weight: number
+  reach_m: number
+  nearest_distance_m: number | null
+  count_within_reach: number
+  potential: number
+  contribution: number
+}
+
+export interface TopCell {
+  h3_index: string
+  lat: number
+  lon: number
+  score: number
+  breakdown: ScoreContribution[]
+}
+
+/** Where the data behind an answer comes from. */
+export interface Provenance {
+  source: string | null
+  license: string | null
+  layers: {
+    layer_id: string
+    name: string
+    source: string
+    license: string | null
+    /** UTC, without a time zone. */
+    fetched_at: string | null
+  }[]
+}
+
+export interface TopCells {
+  profile: string | null
+  /** The signed weight each layer was ranked with, by layer id. */
+  weights: Record<string, number>
+  resolution: number
+  cells_evaluated: number
+  cells: TopCell[]
+  layers_not_ready: { layer_id: string; name: string; status: string }[]
+  provenance: Provenance
+}
+
+export const topCellsApi = {
+  /** Counts as one query against the quota, so call it on demand, not in a loop. */
+  async get(workspaceId: string, params: { profile?: string; limit?: number }): Promise<TopCells> {
+    const response = await api.get<TopCells>(`/workspaces/${workspaceId}/query/top-cells`, {
+      params,
+    })
+    return response.data
+  },
+}

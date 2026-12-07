@@ -23,6 +23,8 @@ interface MapViewProps {
   /** The box data is loaded for: [lat_min, lon_min, lat_max, lon_max]. */
   bbox?: number[] | null
   points?: [number, number][]
+  /** A short label per point, e.g. a rank, drawn on the point. */
+  pointLabels?: string[]
   pointColor?: string
   /** Called with the clicked position; makes the map a position picker. */
   onPick?: (lat: number, lon: number) => void
@@ -37,6 +39,7 @@ export default function MapView({
   area,
   bbox,
   points,
+  pointLabels,
   pointColor = '#fbbf24',
   onPick,
   className = 'h-72',
@@ -95,7 +98,21 @@ export default function MapView({
       }
     }
     const renderer = L.canvas({ padding: 0.5 })
-    for (const [lat, lon] of points ?? []) {
+    for (const [index, [lat, lon]] of (points ?? []).entries()) {
+      const label = pointLabels?.[index]
+      if (label) {
+        // Labelled points are few (ranked places), so a marker each is cheap
+        L.marker([lat, lon], {
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            className: '',
+            iconSize: [20, 20],
+            html: `<span style="display:flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:9999px;background:${pointColor};color:#111827;font:700 11px/1 sans-serif;box-shadow:0 0 0 1.5px #78350f">${label}</span>`,
+          }),
+        }).addTo(overlays.current)
+        continue
+      }
       L.circleMarker([lat, lon], {
         renderer,
         radius: 3,
@@ -107,10 +124,25 @@ export default function MapView({
       }).addTo(overlays.current)
     }
 
+    // Labelled points are an answer, such as the best places of a stack; show them
+    // up close rather than the whole area, where they would overlap.
+    const ranked = (points?.length ?? 0) > 0 && (pointLabels?.length ?? 0) > 0
+    if (points && ranked) {
+      const lats = points.map((p) => p[0])
+      const lons = points.map((p) => p[1])
+      bounds = [
+        [Math.min(...lats), Math.min(...lons)],
+        [Math.max(...lats), Math.max(...lons)],
+      ]
+    }
+
     // Fit when the area changes, not on every redraw: the user may have zoomed in.
     const key = JSON.stringify(onPick ? 'pick' : bounds)
     if (bounds && key !== fitted.current) {
-      map.current.fitBounds(bounds, { padding: [16, 16] })
+      map.current.fitBounds(
+        bounds,
+        ranked ? { padding: [24, 24], maxZoom: 16 } : { padding: [16, 16] }
+      )
       fitted.current = key
     }
   }
@@ -148,7 +180,7 @@ export default function MapView({
 
   useEffect(() => {
     drawRef.current()
-  }, [area?.lat, area?.lon, area?.radiusKm, bbox, points, pointColor])
+  }, [area?.lat, area?.lon, area?.radiusKm, bbox, points, pointLabels, pointColor])
 
   return (
     <div

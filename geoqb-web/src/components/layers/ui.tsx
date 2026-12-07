@@ -19,12 +19,17 @@ export const buttonQuiet =
 export function Card({
   children,
   className = '',
+  id,
 }: {
   children: React.ReactNode
   className?: string
+  /** An anchor to link to. */
+  id?: string
 }) {
   return (
-    <div className={`bg-gray-800 border border-gray-700 rounded-xl ${className}`}>{children}</div>
+    <div id={id} className={`bg-gray-800 border border-gray-700 rounded-xl ${className}`}>
+      {children}
+    </div>
   )
 }
 

@@ -5,6 +5,11 @@ import { Layers, MapPin, Activity, TrendingUp, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { workspaceApi, layerApi } from '@/lib/api'
 import { useAuthStore } from '@/lib/store'
+import {
+  ExampleQuickAction,
+  SetUpExampleButton,
+  useExamples,
+} from '@/components/examples/SetUpExample'
 
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user)
@@ -13,6 +18,11 @@ export default function DashboardPage() {
     queryKey: ['workspaces'],
     queryFn: workspaceApi.list,
   })
+
+  // The account's copy of an example is marked; without one, the example is offered
+  const { data: examples } = useExamples()
+  const exampleIds = new Set((examples ?? []).map((e) => e.workspace_id).filter(Boolean))
+  const offerExample = examples !== undefined && examples.length > 0 && !examples[0].workspace_id
 
   // Get total layer count across all workspaces
   const totalLayers = workspaces?.reduce((sum, ws) => sum + ws.layer_count, 0) || 0
@@ -78,7 +88,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <Link
           href="/dashboard/workspaces"
           className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
@@ -93,6 +103,8 @@ export default function DashboardPage() {
             <Plus className="w-8 h-8 shrink-0 text-white group-hover:scale-110 transition-transform" />
           </div>
         </Link>
+
+        <ExampleQuickAction />
 
         <a
           href="https://github.com/GeoQB/geoqb/tree/main/docs"
@@ -139,8 +151,13 @@ export default function DashboardPage() {
                 <div className="flex items-start justify-between mb-2">
                   <h3 className="text-white font-semibold group-hover:text-blue-400 transition">
                     {workspace.name}
+                    {exampleIds.has(workspace.id) && (
+                      <span className="ml-2 align-middle px-2 py-0.5 rounded-full text-xs font-medium text-sky-200 bg-sky-500/15">
+                        Example
+                      </span>
+                    )}
                   </h3>
-                  <span className="text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
+                  <span className="flex-shrink-0 whitespace-nowrap text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
                     {workspace.layer_count} layers
                   </span>
                 </div>
@@ -162,15 +179,19 @@ export default function DashboardPage() {
               No stacks yet
             </h3>
             <p className="text-gray-500 mb-6">
-              Create your first stack: an area plus the layers that give a question its context
+              Create your first stack: an area plus the layers that give a question its context.
+              {offerExample && ' Or set up the example to start from a ready-made one.'}
             </p>
-            <Link
-              href="/dashboard/workspaces"
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              Create a stack
-            </Link>
+            <div className="flex flex-wrap items-start justify-center gap-3">
+              <Link
+                href="/dashboard/workspaces"
+                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
+              >
+                <Plus className="w-4 h-4" />
+                Create a stack
+              </Link>
+              <SetUpExampleButton className="inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition font-medium disabled:opacity-50" />
+            </div>
           </div>
         )}
       </div>
