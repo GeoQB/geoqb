@@ -54,6 +54,8 @@ export interface Layer {
   metadata: Record<string, unknown> | null
   created_at: string
   updated_at: string
+  /** Pending or processing, but the API process that was to build it has stopped. */
+  build_stopped: boolean
 }
 
 export interface LoginData {

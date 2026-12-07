@@ -149,15 +149,33 @@ export default function BuildStatus({
           <p className="text-sm font-medium text-white truncate">{layer.name}</p>
           {stackName && <p className="text-xs text-gray-400 truncate">in {stackName}</p>}
         </div>
-        <StatusBadge status={layer.status} />
+        <StatusBadge status={layer.status} stopped={layer.build_stopped} />
       </div>
 
-      {building && (
+      {building && !layer.build_stopped && (
         <p className="text-sm text-gray-300">
           Loading features from OpenStreetMap and sorting them into H3 cells … {seconds} s. This
           takes seconds when the data was previewed, otherwise up to a few minutes. You can leave
           this page; the build continues.
         </p>
+      )}
+
+      {layer.build_stopped && (
+        <>
+          <Notice tone="warning">
+            The build stopped because the API was stopped or restarted during it. Nothing builds
+            this layer any more until you start the build again.
+          </Notice>
+          <button
+            type="button"
+            onClick={() => rebuild.mutate()}
+            disabled={rebuild.isPending}
+            className={buttonSecondary}
+          >
+            <RefreshCw className="w-4 h-4" />
+            Build again
+          </button>
+        </>
       )}
 
       {layer.status === 'failed' && (

@@ -364,7 +364,9 @@ function Editor() {
         delete changes.value_tag
       }
       let updated = await layerApi.update(current.workspace_id, current.id, changes)
-      if (dataChanged) {
+      // After a change the API can no longer tell that the layer's build had stopped (it
+      // compares the time of the last change with its start), so start the build now.
+      if (dataChanged || current.build_stopped) {
         updated = await layerApi.reingest(current.workspace_id, current.id)
       }
       queryClient.setQueryData(['layer', current.workspace_id, current.id], updated)
@@ -374,7 +376,9 @@ function Editor() {
       setMessage(
         dataChanged
           ? 'Saved. The layer is being built again with the new definition.'
-          : 'Saved. The new settings apply to the next score.'
+          : current.build_stopped
+            ? 'Saved. Its build had stopped, so the layer is being built again.'
+            : 'Saved. The new settings apply to the next score.'
       )
     })
 

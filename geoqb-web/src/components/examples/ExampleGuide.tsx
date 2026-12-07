@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { BarChart3, ExternalLink, Loader2, MapPin, RefreshCw } from 'lucide-react'
 import type { Example, Layer, Profile, TopCells } from '@/lib/api'
@@ -16,8 +17,8 @@ import {
 const GETTING_STARTED =
   'https://github.com/GeoQB/geoqb/blob/main/docs/GETTING_STARTED.md#2-start-from-the-example'
 
-/** When no layer has changed for this long during a build, the panel says why that may be. */
-const QUIET_MINUTES = 5
+/** When no layer has changed for this long during a build, the panel says that it is slow. */
+const SLOW_MINUTES = 5
 
 /** A time the API gives in UTC without a time zone, in milliseconds. */
 function utc(time: string): number {
@@ -59,10 +60,16 @@ export default function ExampleGuide({
   const built = layers?.filter((l) => l.status === 'completed').length ?? 0
   const building = layers?.some(isBuilding) ?? false
   const failed = layers?.filter((l) => l.status === 'failed').length ?? 0
-  // Each start, end or failure of a build changes a layer. Builds stop when the API
-  // process stops, and then nothing changes any more.
+  // Builds stop when the API process stops; the API says which layers wait for one
+  const stopped = layers?.filter((l) => l.build_stopped).length ?? 0
+  const running = layers?.some((l) => isBuilding(l) && !l.build_stopped) ?? false
+  // Each start, end or failure of a build changes a layer. The time without a change is
+  // measured in the browser, from when this page first saw the latest one: the API's
+  // times are not compared with the browser's clock, which may be off.
   const lastChange = Math.max(0, ...(layers ?? []).map((l) => utc(l.updated_at)))
-  const quiet = building && layersCheckedAt - lastChange > QUIET_MINUTES * 60_000
+  const [seen, setSeen] = useState({ change: lastChange, at: layersCheckedAt })
+  if (seen.change !== lastChange) setSeen({ change: lastChange, at: layersCheckedAt })
+  const slow = running && layersCheckedAt - seen.at > SLOW_MINUTES * 60_000
 
   // The profile's weights by layer name, highest first
   const weights = profile
@@ -87,31 +94,31 @@ export default function ExampleGuide({
       Try again
     </button>
   )
-  const progress = `Building: ${built} of ${total} layers are ready.`
+  const ready = `${built} of ${total} layers are ready.`
+  const progress = `Building: ${ready}`
+  const layerCount = (count: number) => (count === 1 ? 'one layer' : `${count} layers`)
 
-  // During the first minutes the build is the only thing that changes, so it comes first
+  // During the first minutes the build is the only thing that changes, so it comes first.
+  // Try again is offered only where it starts something: for failed and stopped builds.
   const buildState =
-    failed > 0 ? (
+    failed > 0 || stopped > 0 ? (
       <Notice tone="warning">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span>
-            {building && `${progress} `}
-            {failed === 1 ? 'One layer' : `${failed} layers`} could not be built. This is
-            usually the public OpenStreetMap service being busy, not the example.
+            {running ? progress : ready}
+            {failed > 0 &&
+              ` ${failed === 1 ? 'One layer' : `${failed} layers`} could not be built. This is usually the public OpenStreetMap service being busy, not the example.`}
+            {stopped > 0 &&
+              ` The build of ${layerCount(stopped)} stopped because the API was stopped or restarted during it.`}
           </span>
           {retryButton}
         </div>
       </Notice>
-    ) : quiet ? (
-      <Notice tone="warning">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            {progress} No layer has changed for {QUIET_MINUTES} minutes. The OpenStreetMap
-            servers may be slow. If the API was restarted during the build, the build
-            stopped; Try again starts it again.
-          </span>
-          {retryButton}
-        </div>
+    ) : slow ? (
+      <Notice tone="info">
+        {progress} No layer has changed for {SLOW_MINUTES} minutes, so the OpenStreetMap
+        servers are probably slow. The build continues; a layer that gets no answer fails
+        after a while and can then be built again.
       </Notice>
     ) : building ? (
       <Notice tone="info">

@@ -163,7 +163,9 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
   const area = hasArea
     ? { lat: stack.center_lat as number, lon: stack.center_lon as number, radiusKm: stack.radius_km as number }
     : null
-  const building = layers?.filter(isBuilding).length ?? 0
+  // Builds that run, and builds that stopped with the API process
+  const building = layers?.filter((l) => isBuilding(l) && !l.build_stopped).length ?? 0
+  const stopped = layers?.filter((l) => l.build_stopped).length ?? 0
   const failed = layers?.filter((l) => l.status === 'failed').length ?? 0
   // Statistics leave out layers that are not built; with none built they would be empty
   const anyBuilt = layers?.some((l) => l.status === 'completed') ?? false
@@ -211,9 +213,11 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
             </Card>
             <Card className="px-4 py-3">
               <p className="text-2xl font-bold text-white tabular-nums">
-                {building > 0 ? building : failed}
+                {building > 0 ? building : stopped > 0 ? stopped : failed}
               </p>
-              <p className="text-xs text-gray-400">{building > 0 ? 'building' : 'failed builds'}</p>
+              <p className="text-xs text-gray-400">
+                {building > 0 ? 'building' : stopped > 0 ? 'builds stopped' : 'failed builds'}
+              </p>
             </Card>
           </div>
         </div>
@@ -366,7 +370,7 @@ function LayerRow({
             >
               {layer.name}
             </Link>
-            <StatusBadge status={layer.status} />
+            <StatusBadge status={layer.status} stopped={layer.build_stopped} />
             {needsRebuild(layer) && (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium text-amber-200 bg-amber-500/15">
                 definition changed, data is old
@@ -399,7 +403,8 @@ function LayerRow({
             <Pencil className="w-4 h-4" />
             Edit
           </Link>
-          {!upload && !isBuilding(layer) && (
+          {/* Not while a build runs; a stopped build can be started again */}
+          {!upload && (!isBuilding(layer) || layer.build_stopped) && (
             <button
               type="button"
               onClick={onRebuild}
