@@ -137,3 +137,8 @@ pyGeoQB/env1/
 
 # local env files
 .env.local
+
+# Local demo: database, API key and generated agent config
+demo/.data/
+.mcp.json
+.venv/
