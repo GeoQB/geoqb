@@ -140,6 +140,12 @@ dashboard, a GCE ingress with a managed certificate, and an example secret. Know
 - Both probes of the API use `/health`, which returns a fixed answer without touching the
   database, so a pod stays ready while PostgreSQL is unreachable. A readiness check would need
   an endpoint that runs a trivial query (`SELECT 1`); the API has none.
+- Both probes use the default timeout of 1 s. A query blocks the API process
+  ([Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design)), so a probe that arrives
+  during a query and waits more than 1 s fails. Three failed liveness probes in a row (one
+  every 10 s) restart the pod, which loses its running builds; failed readiness probes take
+  it out of the service. A steady stream of long queries does both. A longer
+  `timeoutSeconds` avoids this.
 - The ingress routes `geoqb.io` to the dashboard and `api.geoqb.io` to the API. The managed
   certificate also lists `www.geoqb.io`, which has no rule, so its requests would go to the
   load balancer's default backend. The ingress uses the deprecated `kubernetes.io/ingress.class`
@@ -164,7 +170,7 @@ Redis instance, a global IP address and a backup bucket on Google Cloud. Known p
 
 | Workflow | Meant to | State |
 |---|---|---|
-| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (89 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (26.10 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
+| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (115 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (26.10 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
 | `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | Uses Node.js 22 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
 | `docs.yml` | Check the documentation on pushes and pull requests to `main`: relative links and anchors in every Markdown file (`docs/scripts/check_links.py`) and the endpoint table in `docs/API.md` (`docs/scripts/api_endpoints.py --check`) | Added in December 2026. It replaces `ci.yml`, which tested and released pyGeoQB with Poetry and could not run: Python 3.8 is no longer available, `poetry.lock` was empty and the release job waited for a `master` branch. |
 | `mcp-ci.yml` | Test the MCP server on pushes and pull requests that touch `geoqb-mcp/` | Installs the server with its `test` extra on Python 3.12 and runs `pytest` in `geoqb-mcp/`; the tests replace the API with a fake. Added in December 2026. |
@@ -172,7 +178,7 @@ Redis instance, a global IP address and a backup bucket on Google Cloud. Known p
 
 Whether these workflows ran on GitHub and with what result was not checked.
 
-There is no CI for `geoqb-mcp/` or for the demo.
+There is no CI for the demo.
 
 The build and deploy jobs are switched off: they run only when the repository variable
 `GEOQB_DEPLOY` is set to `true` (Settings → Secrets and variables → Actions → Variables).
@@ -182,7 +188,9 @@ Set it only after the GCP project, the secrets the jobs read and the cluster exi
 
 For an internal service used by a few teams, the smallest step from the demo is:
 
-1. One API process (uvicorn) on a server, behind a reverse proxy with TLS.
+1. One API process (uvicorn) on a server, behind a reverse proxy with TLS. That process
+   computes one query at a time and answers nothing else meanwhile
+   ([Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design)).
 2. PostgreSQL instead of SQLite, created fresh (there are no migrations).
 3. A strong `SECRET_KEY`, `CORS_ORIGINS` for the dashboard's origin, dummy values for the
    unused required settings, and quotas set as wanted.
@@ -193,7 +201,9 @@ For an internal service used by a few teams, the smallest step from the demo is:
 6. Backups of the database. Cached Overpass answers can be rebuilt; uploaded layers and
    profiles cannot. The cache itself needs a periodic cleanup, because `overpass_cache` only
    grows ([Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design)).
-7. Account creation restricted or monitored: signup is open, without e-mail verification.
+7. Account creation restricted or monitored. Signup is open, without e-mail verification, and
+   the API has no setting to close it: block `POST /api/v1/auth/signup` at the reverse proxy
+   (create the accounts you need first, from inside), or watch new rows in the `users` table.
 
 Agents keep using the MCP server over stdio on the user's machine, configured with the
 hosted API's URL and a personal API key.

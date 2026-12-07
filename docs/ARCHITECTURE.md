@@ -46,7 +46,8 @@ sequenceDiagram
     Note over A: background task
     A->>D: cached answer for these tags and bbox?
     alt not cached or older than 24 h
-        A->>O: Overpass QL (one request at a time, servers in turn)
+        A->>D: wait for the request lock, look in the cache again
+        A->>O: Overpass QL if still missing (servers in turn)
         O-->>A: elements
         A->>D: cache answer
     end
@@ -99,13 +100,26 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
 
 - **One process.** Layer building runs as a background task inside the API process, and the
   lock that serializes Overpass requests is per process. Several API processes or replicas
-  would query Overpass in parallel and could get banned. Building is lost if the process
-  stops mid-way; the layer then stays `processing` and needs a `reingest`.
+  would query Overpass in parallel and could get banned. A normal stop (`SIGTERM`, as
+  `demo/start.sh stop` sends it) lets all running and queued builds finish first, which takes
+  many minutes when the Overpass servers do not answer; the port is closed meanwhile, so a new
+  API can start on the same database while the old one still writes to it. A crash or a kill
+  leaves the layers `processing`, and they need a `reingest`.
 - **In-memory queries.** A query loads the features of all layers of the stack. A stack with
   the 14 000 residential buildings of Erfurt answers in seconds on a laptop; very large stacks
   will be slow. `top-cells` refuses more than 50 000 candidate cells.
+- **A query blocks the API process.** The query endpoints and layer uploads are `async`
+  functions that do their database and CPU work on the server's event loop. While one runs,
+  the process answers no other request, `/health` included: on the 6 km Erfurt demo stack, a
+  `/health` call sent during a 1.6 s `top-cells` query (`reach_m=10000`) waited 1.3 s, and two
+  such queries sent together both answered after 3.0 s; during an upload of 14 378 points
+  `/health` waited 0.7 s. With one process, a long query stalls every user, agent and the
+  dashboard ([API](API.md#queries-run-one-at-a-time)). Only `POST /layer-preview` is a plain
+  function, which FastAPI runs in a worker thread.
 - **Previews block a request.** `POST /layer-preview` asks Overpass inside the HTTP request
-  and waits for the same lock as building, so a preview of uncached tags can take minutes.
+  and waits for the same lock as building, so a preview of uncached tags can take minutes. A
+  build or preview that waited for another request for the same tags and area answers from
+  the cache that request filled, without asking Overpass again.
 - **Shared public data source.** Build times and failures depend on public Overpass servers.
 - **The Overpass cache only grows.** An answer older than `OVERPASS_CACHE_TTL_HOURS` (24 h) is
   fetched again when it is next used, but no row of `overpass_cache` is ever deleted. Every new
@@ -119,7 +133,9 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
 [Graph for All hackathon](https://devpost.com/software/geoqb). It defines layers as SPARQL
 (Sophox) or Overpass queries, indexes them on H3, loads them into TigerGraph Cloud and runs
 graph analyses (Node2Vec embeddings, clustering) and an impact score on them. It can also
-blend in Kafka topics and Data for Good population data and publish to SOLID pods.
+blend in data from Kafka topics and Data for Good population data. Publishing to SOLID pods
+was planned but not built; only functions that store an impact profile in a SOLID pod exist,
+and no script calls them.
 
 The API is a new implementation of the core idea, layers on a shared H3 grid, without the
 heavy dependencies:
