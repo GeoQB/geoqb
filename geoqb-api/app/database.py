@@ -9,8 +9,10 @@ from app.config import get_settings
 
 settings = get_settings()
 
-# Create SQLAlchemy engine
-engine_kwargs = {"pool_pre_ping": True, "echo": settings.DEBUG}
+# Create SQLAlchemy engine. Parameter values (e-mail addresses, password hashes,
+# uploaded points) stay out of the SQL log that DEBUG turns on, and out of error
+# messages, which can end up in a layer's error_message.
+engine_kwargs = {"pool_pre_ping": True, "echo": settings.DEBUG, "hide_parameters": True}
 if settings.DATABASE_URL.startswith("sqlite"):
     # SQLite (used in tests) has no connection pool to size.
     engine_kwargs["connect_args"] = {"check_same_thread": False}
