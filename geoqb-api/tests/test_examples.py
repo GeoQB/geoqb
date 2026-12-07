@@ -177,6 +177,17 @@ def test_example_answers_its_questions(client, auth_headers):
         assert response.json()["layers_not_ready"] == []
 
 
+def test_connection_is_closed_while_layers_build(client, auth_headers):
+    """A request sent next over the same connection would wait for the builds."""
+    response = client.post(URL, headers=auth_headers)
+    assert response.headers.get("connection") == "close"
+
+    # Asking again builds nothing here, so the connection may stay open
+    again = client.post(URL, headers=auth_headers)
+    assert again.status_code == status.HTTP_200_OK
+    assert again.headers.get("connection") != "close"
+
+
 def test_set_up_again_returns_the_copy(client, auth_headers, fake_overpass):
     first = _set_up(client, auth_headers)
     client.patch(
@@ -301,7 +312,10 @@ def test_set_up_again_rebuilds_failed_layers(
 
     # Overpass answers again: asking again builds the failed layers and adds none
     monkeypatch.setattr(overpass, "fetch_osm_features", working_fetch)
-    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    response = client.post(URL, headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert response.headers.get("connection") == "close"
+    again = response.json()
     assert again["created"] is False
     assert {layer["status"] for layer in again["layers"]} == {"pending"}
     assert len(fake_overpass) == 4
