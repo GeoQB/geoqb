@@ -165,7 +165,7 @@ export default function ExampleGuide({
                       <button
                         type="button"
                         onClick={onShowStats}
-                        disabled={stats.loading}
+                        disabled={stats.loading || built === 0}
                         className={`${buttonSecondary} mt-1.5 px-3 py-1.5`}
                       >
                         {stats.loading ? (
@@ -190,7 +190,7 @@ export default function ExampleGuide({
                     <button
                       type="button"
                       onClick={onShowBest}
-                      disabled={best.loading}
+                      disabled={best.loading || built === 0}
                       className={`${buttonPrimary} mt-1.5 px-3 py-1.5`}
                     >
                       {best.loading ? (
@@ -220,8 +220,10 @@ export default function ExampleGuide({
             ))}
           </ol>
           <p className="text-xs text-gray-400 mt-3">
-            Statistics and the best places count as one query each.
-            {building && ' Layers that are not built yet are left out.'}
+            {built === 0
+              ? 'Statistics and the best places can be shown once a layer is built. Each counts as one query.'
+              : 'Statistics and the best places count as one query each.'}
+            {built > 0 && building && ' Layers that are not built yet are left out.'}
           </p>
         </div>
       </div>
@@ -272,15 +274,19 @@ function BestPlaces({ result }: { result: TopCells }) {
   )
   const asOf =
     days.length === 0 ? '' : days.length === 1 ? days[0] : `${days[0]} to ${days[days.length - 1]}`
+  // The provenance lists the layers that were ranked: those that were built
+  const ranked = result.provenance.layers.length > 0
+  const rows = result.cells.length > 0
 
   return (
     <div className="mt-4 pt-4 border-t border-gray-700" data-testid="best-places">
       <h3 className="text-sm font-semibold text-white mb-2">
         {result.profile
-          ? `Best places for the profile ${result.profile}, numbered on the map`
-          : 'Best places by the layers’ own weights, numbered on the map'}
+          ? `Best places for the profile ${result.profile}`
+          : 'Best places by the layers’ own weights'}
+        {rows && ', numbered on the map'}
       </h3>
-      {result.layers_not_ready.length > 0 && (
+      {ranked && result.layers_not_ready.length > 0 && (
         <div className="mb-2">
           <Notice tone="warning">
             Left out because they are not built:{' '}
@@ -289,8 +295,12 @@ function BestPlaces({ result }: { result: TopCells }) {
           </Notice>
         </div>
       )}
-      {result.cells.length === 0 ? (
-        <p className="text-sm text-gray-400">No cell has a place of any layer in reach.</p>
+      {!rows ? (
+        <p className="text-sm text-gray-400">
+          {ranked
+            ? 'No cell has a place of any layer in reach.'
+            : 'No layer is built yet, so there is nothing to rank. Show the best places again when one is.'}
+        </p>
       ) : (
         <ol className="space-y-2">
           {result.cells.map((cell, index) => (
@@ -327,16 +337,18 @@ function BestPlaces({ result }: { result: TopCells }) {
           ))}
         </ol>
       )}
-      <p className="text-xs text-gray-400 mt-2 leading-snug">
-        Each row is one hexagon cell with its score and the distance from its center to the
-        nearest place of each layer.{' '}
-        {signed
-          ? 'Scores run from -1 to 1: layers with a negative weight lower them.'
-          : '0 means no place of any layer in reach; 1 would mean several places of every layer right at the center.'}{' '}
-        Distances are straight lines, and the {result.profile ? "profile's " : ''}weights are
-        assumptions. {formatCount(result.cells_evaluated)} cells in the area ranked. Data ©
-        OpenStreetMap contributors, ODbL{asOf && `, as of ${asOf}`}.
-      </p>
+      {rows && (
+        <p className="text-xs text-gray-400 mt-2 leading-snug">
+          Each row is one hexagon cell with its score and the distance from its center to the
+          nearest place of each layer.{' '}
+          {signed
+            ? 'Scores run from -1 to 1: layers with a negative weight lower them.'
+            : '0 means no place of any layer in reach; 1 would mean several places of every layer right at the center.'}{' '}
+          Distances are straight lines, and the {result.profile ? "profile's " : ''}weights are
+          assumptions. {formatCount(result.cells_evaluated)} cells in the area ranked. Data ©
+          OpenStreetMap contributors, ODbL{asOf && `, as of ${asOf}`}.
+        </p>
+      )}
     </div>
   )
 }

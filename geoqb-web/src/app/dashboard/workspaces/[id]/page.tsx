@@ -165,6 +165,8 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
     : null
   const building = layers?.filter(isBuilding).length ?? 0
   const failed = layers?.filter((l) => l.status === 'failed').length ?? 0
+  // Statistics leave out layers that are not built; with none built they would be empty
+  const anyBuilt = layers?.some((l) => l.status === 'completed') ?? false
   const assetOf = (layerId: string) =>
     assets?.find((a) => a.uses.some((use) => use.layer_id === layerId)) ?? null
   const addHref = `/dashboard/layers?stack=${stack.id}`
@@ -252,8 +254,12 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
             <button
               type="button"
               onClick={showStats}
-              disabled={statsLoading}
-              title="Feature counts, cells and coverage per layer. Counts as one query."
+              disabled={statsLoading || !anyBuilt}
+              title={
+                anyBuilt
+                  ? 'Feature counts, cells and coverage per layer. Counts as one query.'
+                  : 'Available once a layer is built. Counts as one query.'
+              }
               className={buttonSecondary}
             >
               {statsLoading ? (
