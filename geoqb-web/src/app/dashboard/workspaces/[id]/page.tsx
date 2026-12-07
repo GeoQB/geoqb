@@ -330,7 +330,7 @@ function LayerRow({
         {stats && (
           <span
             className="tabular-nums"
-            title="Counted over the box the layer was loaded for: the stack's area plus a 2 km margin."
+            title="Counted over the box the layer was loaded for; for a stack with an area, that is the area plus a 2 km margin."
           >
             in {formatCount(stats.cells_with_features)} of {formatCount(stats.cells_in_area)} cells ·
             coverage {formatPercent(stats.coverage)} of the loaded box
