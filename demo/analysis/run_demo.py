@@ -8,11 +8,17 @@ Builds one stack for a city and runs the three models on it:
 3. Huff model: who wins which share, what would a new site capture?
 
 The stack stays in the demo account, so an agent connected through .mcp.json
-can keep asking questions about it. Running the script again reuses the stack.
+can keep asking questions about it. Running the script again reuses the stack
+and its layers, with the data of their first build.
 
 Usage (after demo/start.sh):
-    geoqb-api/.venv/bin/python demo/analysis/run_demo.py > demo/analysis/sample-report.md
+    geoqb-api/.venv/bin/python demo/analysis/run_demo.py > demo/analysis/report.md
+
+The API is http://127.0.0.1 on the port in GEOQB_DEMO_PORT (default 8000), as
+in demo/start.sh. Another address can be given as the first argument.
 """
+import math
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -21,7 +27,11 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-API_URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+API_URL = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else f"http://127.0.0.1:{os.environ.get('GEOQB_DEMO_PORT', '8000')}"
+)
 BASE = f"{API_URL}/api/v1"
 
 STACK = {
@@ -86,9 +96,45 @@ PROFILES = {
 }
 
 
+# The API loads layers this far beyond the area (AREA_BUFFER_KM, 2 km by
+# default). Supply-demand and huff count demand only inside the area.
+MARGIN_KM = 2
+
+# The new supermarket site is picked among this many of the worst supplied cells
+CANDIDATE_POOL = 25
+
+
 def log(message: str) -> None:
     """Progress goes to stderr, the report to stdout."""
     print(message, file=sys.stderr, flush=True)
+
+
+def km_from_center(lat: float, lon: float) -> float:
+    """Straight-line distance from the center of the area, in km."""
+    p1, p2 = math.radians(STACK["center_lat"]), math.radians(lat)
+    a = (
+        math.sin((p2 - p1) / 2) ** 2
+        + math.cos(p1)
+        * math.cos(p2)
+        * math.sin(math.radians(lon - STACK["center_lon"]) / 2) ** 2
+    )
+    return 2 * 6371 * math.asin(math.sqrt(a))
+
+
+def fetch_times(layers: dict) -> str:
+    """When the OpenStreetMap data of the built layers was fetched, in UTC."""
+    times = sorted(
+        datetime.fromisoformat(layer["metadata"]["fetched_at"])
+        for layer in layers.values()
+        if layer["status"] == "completed"
+        and (layer.get("metadata") or {}).get("fetched_at")
+    )
+    if not times:
+        return ""
+    first, last = times[0], times[-1]
+    if f"{first:%d.%m.%Y %H:%M}" == f"{last:%d.%m.%Y %H:%M}":
+        return f"am {first:%d.%m.%Y %H:%M} UTC"
+    return f"zwischen {first:%d.%m.%Y %H:%M} und {last:%d.%m.%Y %H:%M} UTC"
 
 
 def client() -> httpx.Client:
@@ -201,9 +247,14 @@ def osm_link(lat: float, lon: float) -> str:
     return f"[Karte](https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon})"
 
 
-def names(items, key="name", limit=3) -> str:
-    found = [item[key] for item in items if item.get(key)]
-    return ", ".join(found[:limit]) if found else "–"
+def nearest_names(features) -> str:
+    """Names of the nearest features; unnamed ones are counted, not dropped."""
+    parts = [feature["name"] for feature in features if feature.get("name")]
+    unnamed = len(features) - len(parts)
+    if unnamed:
+        parts.append(f"{unnamed} ohne Namen")
+    # A pipe would split a Markdown table cell
+    return ", ".join(parts).replace("|", "\\|") if parts else "–"
 
 
 def report_layers(out, layers: dict) -> None:
@@ -231,7 +282,10 @@ def report_potential(out, c: httpx.Client, stack_id: str) -> None:
     out.append(
         "Jede Schicht wirkt mit Vorzeichen und Gewicht des Profils. Die Wirkung "
         "einer Einrichtung klingt mit der Entfernung ab (Gauß) und endet an der "
-        "Reichweite der Schicht. Der Wert liegt zwischen −1 und 1.\n"
+        "Reichweite der Schicht; daraus ergibt sich je Schicht ein Potenzial "
+        "zwischen 0 und 1. Ein Beitrag ist Gewicht × Potenzial. Der Wert ist die "
+        "Summe der Beiträge geteilt durch die Summe der Gewichtsbeträge und liegt "
+        "zwischen −1 und 1.\n"
     )
     for name, profile in PROFILES.items():
         data = call(
@@ -241,7 +295,18 @@ def report_potential(out, c: httpx.Client, stack_id: str) -> None:
             params={"profile": name, "limit": 3},
         )
         out.append(f"### Profil „{name}“ ({profile['description']})\n")
-        out.append("| Rang | Wert | Ort | stärkste Beiträge |")
+        if data["cells"]:
+            # A breakdown lists every layer with a weight in the profile
+            weighted = sorted(
+                data["cells"][0]["breakdown"],
+                key=lambda b: (-abs(b["weight"]), b["name"]),
+            )
+            out.append(
+                "Gewichte: "
+                + "; ".join(f"{b['name']} {b['weight']:+g}" for b in weighted)
+                + f". Summe der Beträge: {sum(abs(b['weight']) for b in weighted):g}.\n"
+            )
+        out.append("| Rang | Wert | Ort | stärkste Beiträge (Gewicht × Potenzial) |")
         out.append("|---:|---:|---|---|")
         for rank, cell in enumerate(data["cells"], start=1):
             top = sorted(cell["breakdown"], key=lambda b: -abs(b["contribution"]))[:3]
@@ -257,14 +322,25 @@ def report_potential(out, c: httpx.Client, stack_id: str) -> None:
                 f"/workspaces/{stack_id}/query/describe",
                 json={"lat": best["lat"], "lon": best["lon"], "radius_m": 400},
             )
-            nearby = [
-                f"{layer['name']}: {names(layer['nearest'])}"
-                for layer in around["layers"]
-                if layer["count"] and names(layer["nearest"]) != "–"
-                and layer["name"] != "Residential buildings (proxy for where people live)"
-            ]
+            by_id = {layer["layer_id"]: layer for layer in around["layers"]}
+            ranked = sorted(
+                best["breakdown"],
+                key=lambda b: (-abs(b["contribution"]), -abs(b["weight"])),
+            )
             out.append("")
-            out.append("Im Umkreis von 400 m um Rang 1: " + "; ".join(nearby[:5]) + ".")
+            out.append(
+                "**Rang 1 aus der Nähe:** alle Schichten mit Gewicht im Profil, "
+                "nach dem Betrag ihres Beitrags; dazu, was im Umkreis von 400 m "
+                "liegt. Ein negatives Gewicht stößt ab.\n"
+            )
+            out.append("| Schicht | Gewicht | Beitrag | Anzahl in 400 m | die nächsten, bis zu drei |")
+            out.append("|---|---:|---:|---:|---|")
+            for b in ranked:
+                layer = by_id.get(b["layer_id"], {"count": 0, "nearest": []})
+                out.append(
+                    f"| {b['name']} | {b['weight']:+g} | {b['contribution']:+.1f} "
+                    f"| {layer['count']} | {nearest_names(layer['nearest'])} |"
+                )
         out.append("")
 
     data = call(
@@ -308,8 +384,9 @@ def report_supply_demand(out, c: httpx.Client, stack_id: str, layers: dict) -> N
     )
     summary = data["summary"]
     out.append(
-        "Angebot: Apotheken, jede mit Kapazität 1. Nachfrage: Wohngeschosse als "
-        "Näherung für Bevölkerung. Einzugsbereich 1.000 m, Gauß-Abklingen.\n"
+        f"Angebot: Apotheken im Gebiet und im {MARGIN_KM} km breiten Rand darum, "
+        "jede mit Kapazität 1. Nachfrage: Wohngeschosse im Gebiet als Näherung "
+        "für Bevölkerung. Einzugsbereich 1.000 m, Gauß-Abklingen.\n"
     )
     out.append(
         f"- {summary['facilities']} Apotheken für {summary['total_demand']:.0f} "
@@ -348,10 +425,13 @@ def report_huff(out, c: httpx.Client, stack_id: str, layers: dict) -> None:
             "supply_layer_id": stores,
             "demand_layer_id": demand,
             "catchment_m": 1000,
+            "decay": "gaussian",
             "limit": 50,
         },
     )
-    candidate_cell = max(gaps["underserved_cells"][:25], key=lambda cell: cell["demand"])
+    candidate_cell = max(
+        gaps["underserved_cells"][:CANDIDATE_POOL], key=lambda cell: cell["demand"]
+    )
     candidate = {
         "lat": candidate_cell["lat"],
         "lon": candidate_cell["lon"],
@@ -377,7 +457,9 @@ def report_huff(out, c: httpx.Client, stack_id: str, layers: dict) -> None:
     out.append(
         "Alle Supermärkte gelten als gleich attraktiv (Attraktivität 1), weil "
         "OpenStreetMap keine Verkaufsflächen liefert. Entfernungsexponent 2, "
-        "betrachtet werden Märkte bis 3.000 m. Die Exponenten sind Annahmen.\n"
+        "betrachtet werden Märkte bis 3.000 m. Die Exponenten sind Annahmen. "
+        f"Supermärkte zählen im Gebiet und im {MARGIN_KM} km breiten Rand, "
+        "Nachfrage nur im Gebiet.\n"
     )
     out.append(
         f"{summary['stores']} Supermärkte, {summary['total_demand']:.0f} Wohngeschosse. "
@@ -393,15 +475,31 @@ def report_huff(out, c: httpx.Client, stack_id: str, layers: dict) -> None:
     out.append("")
 
     result = data["candidate"]
+    empty = (
+        "; dort liegt kein Supermarkt im Einzugsbereich"
+        if candidate_cell["accessibility"] == 0
+        else ""
+    )
     out.append(
         f"**Neuer Standort** ({osm_link(result['lat'], result['lon'])}), gewählt als "
-        "die nachfragestärkste unter den am schlechtesten versorgten Zellen:\n"
+        f"die nachfragestärkste unter den {CANDIDATE_POOL} Zellen, die am "
+        "schlechtesten mit Supermärkten versorgt sind (2SFCA, Einzugsbereich "
+        f"1.000 m, Gauß-Abklingen{empty}):\n"
+    )
+    km = km_from_center(result["lat"], result["lon"])
+    edge = (
+        f", weniger als {MARGIN_KM} km vom Rand des Gebiets: Nachfrage jenseits "
+        "des Rands zählt nicht mit, die erwartete Nachfrage ist deshalb zu "
+        "niedrig, Anteil und Rang sind unsicher"
+        if km > STACK["radius_km"] - MARGIN_KM
+        else ""
     )
     out.append(
         f"- erwarteter Marktanteil {result['market_share'] * 100:.1f} %, "
         f"Rang {result['rank_among_stores']} von {summary['stores'] + 1}\n"
         f"- erwartete Nachfrage {result['expected_demand']:.0f} Wohngeschosse, davon "
         f"{result['newly_served_demand']:.0f} bisher ohne Markt in Reichweite\n"
+        f"- {km:.1f} km vom Zentrum{edge}\n"
     )
     if result["takes_most_from"]:
         out.append("| Verliert am meisten | Nachfrage vorher | Verlust |")
@@ -422,9 +520,16 @@ def main() -> None:
 
     out = []
     out.append("# GeoQB-Demo: Standortmodelle für Erfurt\n")
+    fetched = fetch_times(layers)
     out.append(
         f"Erzeugt am {datetime.now(timezone.utc):%d.%m.%Y %H:%M} UTC mit "
-        "`demo/analysis/run_demo.py`. Alle Zahlen stammen aus diesem Lauf.\n"
+        "`demo/analysis/run_demo.py`. Alle Zahlen stammen aus diesem Lauf."
+        + (
+            f" Die OpenStreetMap-Daten der Schichten wurden {fetched} abgerufen."
+            if fetched
+            else ""
+        )
+        + "\n"
     )
     out.append(
         f"Gebiet: {STACK['radius_km']} km um das Zentrum von Erfurt, H3-Auflösung "
@@ -450,6 +555,11 @@ def main() -> None:
         "- Nachfrage ist eine Näherung: Wohngebäude, gewichtet mit ihrer Geschosszahl, "
         "wo OpenStreetMap sie kennt, sonst mit 1. Das sind keine Einwohnerzahlen.\n"
         "- Entfernungen sind Luftlinien, keine Wege.\n"
+        f"- Rand des Gebiets: Angebot zählt bis {MARGIN_KM} km über das Gebiet "
+        f"hinaus, Nachfrage nur innerhalb der {STACK['radius_km']} km um das "
+        "Zentrum. Einrichtungen und Standorte am Rand bekommen deshalb zu wenig "
+        "Nachfrage zugerechnet, und Zellen am Rand wirken besser versorgt, als "
+        "sie sind.\n"
         "- Die Profilgewichte und die Huff-Exponenten sind Annahmen und nicht an "
         "beobachtetem Verhalten kalibriert.\n"
     )
