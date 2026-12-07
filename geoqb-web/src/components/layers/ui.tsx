@@ -174,8 +174,9 @@ export function ScoringSummary({
         {negative ? 'lowers score' : 'raises score'}
       </span>
       <span>
-        reach {formatMeters(definition.reach_m ?? LIMITS.defaultReach)}
-        {definition.reach_m == null && ' (default)'}
+        {definition.reach_m == null
+          ? `reach from the query (default ${formatMeters(LIMITS.defaultReach)})`
+          : `reach ${formatMeters(definition.reach_m)}`}
       </span>
       <span>
         nearest {definition.max_count} {definition.max_count === 1 ? 'counts' : 'count'}

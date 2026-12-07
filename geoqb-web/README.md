@@ -28,8 +28,12 @@ The design, the idea of a layer definition as a reusable asset and the screens a
 Not there yet: profiles, any query or analysis screen, uploads, an agent activity view and
 hexagon maps. `docs/UI_CONCEPT.md` section 5 sketches them.
 
-When you save a stack layer in the editor that had no reach of its own, the editor writes the
-default reach of 1000 m into it. The layer then no longer follows the reach given in a query.
+A stack layer or a library definition may have no reach of its own, for example one an agent
+built without `reach_m`. A score then uses the reach given in the query, 1000 m unless the
+query sets another. The editor keeps it that way and says so at the reach; it saves a reach
+only when you set one, and "Use the reach given in the query again" takes that back before you
+save. Saving sends only the fields you changed, so editing a description does not raise the
+version of a definition.
 
 ## Run it
 

@@ -58,6 +58,8 @@ interface FormState {
   polarity: 'positive' | 'negative'
   weight: string
   reach: string
+  /** The definition has no reach of its own; a score uses the reach given in the query. */
+  reachFromQuery: boolean
   maxCount: number
   catalogId: string | null
 }
@@ -71,6 +73,7 @@ const EMPTY: FormState = {
   polarity: 'positive',
   weight: '1',
   reach: String(LIMITS.defaultReach),
+  reachFromQuery: false,
   maxCount: 3,
   catalogId: null,
 }
@@ -85,7 +88,9 @@ function formFromDefinition(
     valueTag: definition.value_tag ?? '',
     polarity: definition.polarity,
     weight: String(definition.weight ?? 1),
+    // A missing reach stays missing until the user sets one
     reach: String(definition.reach_m ?? LIMITS.defaultReach),
+    reachFromQuery: definition.reach_m == null,
     maxCount: definition.max_count,
     ...rest,
   }
@@ -96,20 +101,33 @@ function definitionOf(form: FormState): LayerDefinition {
     tags: tagsFromRows(form.rows),
     polarity: form.polarity,
     weight: Number(form.weight),
-    reach_m: Number(form.reach),
+    reach_m: form.reachFromQuery ? null : Number(form.reach),
     max_count: form.maxCount,
     value_tag: form.valueTag.trim() || null,
   }
 }
 
-/** What "saved" means: everything the form holds, without the row ids. */
-function snapshot(form: FormState): string {
-  return JSON.stringify({
+/** What the form would save: everything it holds, without the row ids. */
+function payloadOf(form: FormState) {
+  return {
     name: form.name.trim(),
-    description: form.description.trim(),
-    topic: form.topic.trim(),
+    description: form.description.trim() || null,
+    topic: form.topic.trim() || null,
     ...definitionOf(form),
-  })
+  }
+}
+
+type Payload = ReturnType<typeof payloadOf>
+
+/** The fields that differ from the last saved state, so that a save sends only those. */
+function changedFields(before: Payload | null, after: Payload): Partial<Payload> {
+  const changes: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(after)) {
+    if (!before || JSON.stringify(before[key as keyof Payload]) !== JSON.stringify(value)) {
+      changes[key] = value
+    }
+  }
+  return changes as Partial<Payload>
 }
 
 function stackArea(stack: Workspace): string {
@@ -131,7 +149,8 @@ function Editor() {
   const layerMode = Boolean(layerId && layerWorkspaceId)
 
   const [form, setForm] = useState<FormState>(() => ({ ...EMPTY, rows: [newRow()] }))
-  const [saved, setSaved] = useState<string | null>(null)
+  // The form as last loaded or saved; null for something new
+  const [saved, setSaved] = useState<Payload | null>(null)
   const [ready, setReady] = useState(!assetId && !catalogId && !layerMode)
   const initialisedFor = useRef('')
   const [showCatalog, setShowCatalog] = useState(!assetId && !catalogId && !layerMode)
@@ -197,7 +216,7 @@ function Editor() {
       initialisedFor.current = `layer:${layer.id}`
       const next = formFromDefinition(layer, { name: layer.name })
       setForm(next)
-      setSaved(snapshot(next))
+      setSaved(payloadOf(next))
       setReady(true)
     } else if (!layerMode && asset && initialisedFor.current !== `asset:${asset.id}`) {
       initialisedFor.current = `asset:${asset.id}`
@@ -208,7 +227,7 @@ function Editor() {
         catalogId: asset.catalog_id,
       })
       setForm(next)
-      setSaved(snapshot(next))
+      setSaved(payloadOf(next))
       setReady(true)
     } else if (!layerMode && !assetId && catalogId && catalog && !initialisedFor.current) {
       initialisedFor.current = `catalog:${catalogId}`
@@ -235,7 +254,7 @@ function Editor() {
       : null
   const tagsValid = Object.keys(rowProblems).length === 0 && !valueTagError
   const valid = tagsValid && Object.keys(scoringErrors).length === 0 && !nameError
-  const dirty = saved === null || snapshot(form) !== saved
+  const dirty = saved === null || JSON.stringify(payloadOf(form)) !== JSON.stringify(saved)
 
   // A message about the form is out of date as soon as the form changes
   const [messagesFor, setMessagesFor] = useState(form)
@@ -273,18 +292,14 @@ function Editor() {
   // --- Library layer -------------------------------------------------------
 
   const saveAsset = async (): Promise<LayerAsset> => {
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
-      topic: form.topic.trim() || null,
-      ...definition,
-    }
+    const payload = payloadOf(form)
+    // Only what changed, so that an edited description does not touch the definition
     const result = assetId
-      ? await assetApi.update(assetId, payload)
+      ? await assetApi.update(assetId, changedFields(saved, payload))
       : await assetApi.create({ ...payload, catalog_id: form.catalogId })
     queryClient.setQueryData(['asset', result.id], result)
     queryClient.invalidateQueries({ queryKey: ['assets'] })
-    setSaved(snapshot(form))
+    setSaved(payload)
     if (!assetId) {
       initialisedFor.current = `asset:${result.id}`
       router.replace(
@@ -325,19 +340,23 @@ function Editor() {
   const saveLayer = () =>
     run('layer', async () => {
       const current = layer as Layer
-      const { tags, value_tag, ...scoring } = definition
-      let updated = await layerApi.update(current.workspace_id, current.id, {
-        name: form.name.trim(),
-        ...scoring,
-        ...(isUpload ? {} : { tags, value_tag }),
-      })
+      const payload = payloadOf(form)
+      // Only what changed. A layer has no description or topic, an uploaded one no tags.
+      const changes = changedFields(saved, payload)
+      delete changes.description
+      delete changes.topic
+      if (isUpload) {
+        delete changes.tags
+        delete changes.value_tag
+      }
+      let updated = await layerApi.update(current.workspace_id, current.id, changes)
       if (dataChanged) {
         updated = await layerApi.reingest(current.workspace_id, current.id)
       }
       queryClient.setQueryData(['layer', current.workspace_id, current.id], updated)
       queryClient.invalidateQueries({ queryKey: ['layers', current.workspace_id] })
       queryClient.invalidateQueries({ queryKey: ['assets'] })
-      setSaved(snapshot(form))
+      setSaved(payload)
       setMessage(
         dataChanged
           ? 'Saved. The layer is being built again with the new definition.'
@@ -571,6 +590,7 @@ function Editor() {
             <ScoringFields
               values={form}
               onChange={(values) => setForm({ ...form, ...values })}
+              canUseQueryReach={layerMode ? layer?.reach_m === null : asset?.reach_m === null}
             />
           </Section>
         </div>

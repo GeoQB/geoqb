@@ -10,19 +10,23 @@ import {
   rankShares,
   walkingMinutes,
 } from '@/lib/layerDefinition'
-import { Field, inputClass } from './ui'
+import { Field, Notice, inputClass } from './ui'
 
 export interface ScoringValues {
   polarity: Polarity
   weight: string
   reach: string
+  /** No reach of its own: a score uses the reach given in the query. */
+  reachFromQuery: boolean
   maxCount: number
 }
 
 export function scoringProblems(values: ScoringValues): Partial<Record<keyof ScoringValues, string>> {
   const problems: Partial<Record<keyof ScoringValues, string>> = {}
   const reach = Number(values.reach)
-  if (!values.reach.trim() || !Number.isFinite(reach) || reach <= 0) {
+  if (values.reachFromQuery) {
+    // Nothing to check: the definition keeps reach_m empty
+  } else if (!values.reach.trim() || !Number.isFinite(reach) || reach <= 0) {
     problems.reach = 'Give the reach in meters, a number above 0.'
   } else if (reach > LIMITS.reachMax) {
     problems.reach = `The largest reach is ${formatMeters(LIMITS.reachMax)}.`
@@ -92,14 +96,19 @@ function ReachCurve({ reach }: { reach: number }) {
 export default function ScoringFields({
   values,
   onChange,
+  canUseQueryReach = false,
 }: {
   values: ScoringValues
   onChange: (values: ScoringValues) => void
+  /** The saved definition has no reach of its own; offer to go back to that. */
+  canUseQueryReach?: boolean
 }) {
   const problems = scoringProblems(values)
   const reach = Number(values.reach)
   const reachOk = !problems.reach
   const shares = rankShares(values.maxCount)
+  // Any change of the reach gives the layer a reach of its own
+  const setReach = (text: string) => onChange({ ...values, reach: text, reachFromQuery: false })
 
   return (
     <div className="space-y-6">
@@ -151,6 +160,15 @@ export default function ScoringFields({
         help="The distance at which one of these places stops mattering. Nearer places count more; beyond the reach they count nothing. Choose it by how far people would go for it: short for everyday things, long for rare ones. Distances are straight lines, so real routes are longer."
         error={problems.reach}
       >
+        {values.reachFromQuery && (
+          <div className="mb-3" data-testid="reach-from-query">
+            <Notice>
+              Not set: this layer has no reach of its own, so a score uses the reach given in the
+              query, {formatMeters(LIMITS.defaultReach)} unless the query asks for another. It
+              stays that way unless you set a reach here.
+            </Notice>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="range"
@@ -158,7 +176,7 @@ export default function ScoringFields({
             max={5000}
             step={50}
             value={reachOk ? Math.min(reach, 5000) : 1000}
-            onChange={(e) => onChange({ ...values, reach: e.target.value })}
+            onChange={(e) => setReach(e.target.value)}
             aria-label="Reach in meters"
             className="flex-1 min-w-[10rem] max-w-xs accent-blue-500"
           />
@@ -168,8 +186,9 @@ export default function ScoringFields({
               min={LIMITS.reachMin}
               max={LIMITS.reachMax}
               step={50}
-              value={values.reach}
-              onChange={(e) => onChange({ ...values, reach: e.target.value })}
+              value={values.reachFromQuery ? '' : values.reach}
+              placeholder="query"
+              onChange={(e) => setReach(e.target.value)}
               aria-label="Reach in meters, exact"
               className={`${inputClass} w-24`}
             />
@@ -181,9 +200,9 @@ export default function ScoringFields({
             <button
               key={preset.meters}
               type="button"
-              onClick={() => onChange({ ...values, reach: String(preset.meters) })}
+              onClick={() => setReach(String(preset.meters))}
               className={`px-2 py-0.5 rounded-full border text-xs transition ${
-                reach === preset.meters
+                !values.reachFromQuery && reach === preset.meters
                   ? 'border-blue-400 text-white bg-blue-500/20'
                   : 'border-gray-600 text-gray-300 hover:border-gray-400'
               }`}
@@ -192,11 +211,25 @@ export default function ScoringFields({
             </button>
           ))}
         </div>
+        {canUseQueryReach && !values.reachFromQuery && (
+          <button
+            type="button"
+            onClick={() =>
+              onChange({ ...values, reach: String(LIMITS.defaultReach), reachFromQuery: true })
+            }
+            className="mt-2 text-sm text-blue-300 underline hover:text-white"
+          >
+            Use the reach given in the query again
+          </button>
+        )}
         {reachOk && (
           <div className="mt-3">
             <ReachCurve reach={reach} />
             <p className="text-sm text-gray-300 mt-1">
-              A place {formatMeters(halfDistance(reach))} away counts half, one{' '}
+              {values.reachFromQuery
+                ? `With the query's default reach of ${formatMeters(reach)}, a`
+                : 'A'}{' '}
+              place {formatMeters(halfDistance(reach))} away counts half, one{' '}
               {formatMeters(reach)} away (about {walkingMinutes(reach)} minutes on foot) or
               farther counts nothing.
             </p>

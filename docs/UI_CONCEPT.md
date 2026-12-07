@@ -127,6 +127,12 @@ zeigt der Editor die tatsächliche Abklingkurve des Scores mit den Punkten "zäh
 viel Prozent des Schichtwerts der nächste, zweitnächste usw. beiträgt. Die Formeln dafür
 spiegeln `services/potential.py` und dienen nur der Erklärung; gerechnet wird in der API.
 
+Hat eine Schicht oder Definition keine eigene Reichweite (etwa von einem Agenten ohne
+`reach_m` gebaut), gilt im Score die Reichweite der Abfrage, ohne Angabe 1000 m. Der Editor
+sagt das am Feld und lässt die Reichweite leer, bis man eine setzt; "Use the reach given in
+the query again" nimmt das vor dem Speichern zurück. Gespeichert werden nur die geänderten
+Felder, eine geänderte Beschreibung erhöht also nicht die Version.
+
 **Prüfung beim Tippen.** Der Editor wendet dieselben Regeln an wie die API
 (`validate_tags`: nur Buchstaben, Ziffern, `_`, `:`, `-`) und die Grenzen für Reichweite,
 Gewicht und Anzahl. Für einen Wert wie "Gemeindezentrum für alle" bietet er die bereinigte
