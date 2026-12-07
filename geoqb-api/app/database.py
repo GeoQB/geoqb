@@ -45,4 +45,5 @@ def get_db() -> Generator[Session, None, None]:
 def init_db():
     """Initialize database by creating all tables."""
     import app.models  # noqa: F401
+
     Base.metadata.create_all(bind=engine)

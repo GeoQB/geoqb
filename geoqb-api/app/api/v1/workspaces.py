@@ -16,7 +16,7 @@ router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 async def create_workspace(
     workspace_data: WorkspaceCreate,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Create a new workspace.
@@ -32,7 +32,7 @@ async def create_workspace(
         user_id=current_user.id,
         name=workspace_data.name,
         description=workspace_data.description,
-        tigergraph_graphname=tigergraph_graphname
+        tigergraph_graphname=tigergraph_graphname,
     )
 
     db.add(workspace)
@@ -48,23 +48,20 @@ async def create_workspace(
 
 @router.get("", response_model=List[WorkspaceResponse])
 async def list_workspaces(
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)
 ):
     """
     List all workspaces for the current user.
     """
-    workspaces = db.query(Workspace).filter(
-        Workspace.user_id == current_user.id
-    ).all()
+    workspaces = db.query(Workspace).filter(Workspace.user_id == current_user.id).all()
 
     # Add layer counts
     response_data = []
     for workspace in workspaces:
         ws_dict = WorkspaceResponse.model_validate(workspace)
-        ws_dict.layer_count = db.query(Layer).filter(
-            Layer.workspace_id == workspace.id
-        ).count()
+        ws_dict.layer_count = (
+            db.query(Layer).filter(Layer.workspace_id == workspace.id).count()
+        )
         response_data.append(ws_dict)
 
     return response_data
@@ -74,26 +71,26 @@ async def list_workspaces(
 async def get_workspace(
     workspace_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Get workspace by ID.
     """
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
     response_data = WorkspaceResponse.model_validate(workspace)
-    response_data.layer_count = db.query(Layer).filter(
-        Layer.workspace_id == workspace.id
-    ).count()
+    response_data.layer_count = (
+        db.query(Layer).filter(Layer.workspace_id == workspace.id).count()
+    )
 
     return response_data
 
@@ -103,20 +100,20 @@ async def update_workspace(
     workspace_id: str,
     workspace_data: WorkspaceUpdate,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Update workspace details.
     """
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
     # Update fields
@@ -129,9 +126,9 @@ async def update_workspace(
     db.refresh(workspace)
 
     response_data = WorkspaceResponse.model_validate(workspace)
-    response_data.layer_count = db.query(Layer).filter(
-        Layer.workspace_id == workspace.id
-    ).count()
+    response_data.layer_count = (
+        db.query(Layer).filter(Layer.workspace_id == workspace.id).count()
+    )
 
     return response_data
 
@@ -140,20 +137,20 @@ async def update_workspace(
 async def delete_workspace(
     workspace_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Delete a workspace and all its layers.
     """
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
     db.delete(workspace)

@@ -1,6 +1,16 @@
 """SQLAlchemy database models."""
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, Integer, Boolean, ForeignKey, JSON, Text, Enum as SQLEnum, Float
+from sqlalchemy import (
+    Column,
+    String,
+    DateTime,
+    Integer,
+    Boolean,
+    ForeignKey,
+    JSON,
+    Text,
+    Enum as SQLEnum,
+)
 from sqlalchemy.orm import relationship
 import enum
 
@@ -9,6 +19,7 @@ from app.database import Base
 
 class UserPlan(str, enum.Enum):
     """User subscription plans."""
+
     FREE = "free"
     PROFESSIONAL = "professional"
     BUSINESS = "business"
@@ -17,6 +28,7 @@ class UserPlan(str, enum.Enum):
 
 class UserStatus(str, enum.Enum):
     """User account status."""
+
     ACTIVE = "active"
     INACTIVE = "inactive"
     SUSPENDED = "suspended"
@@ -24,6 +36,7 @@ class UserStatus(str, enum.Enum):
 
 class LayerStatus(str, enum.Enum):
     """Layer processing status."""
+
     PENDING = "pending"
     PROCESSING = "processing"
     COMPLETED = "completed"
@@ -32,6 +45,7 @@ class LayerStatus(str, enum.Enum):
 
 class User(Base):
     """User account model."""
+
     __tablename__ = "users"
 
     id = Column(String(36), primary_key=True, index=True)
@@ -49,16 +63,23 @@ class User(Base):
     stripe_subscription_id = Column(String(255), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
     last_login = Column(DateTime, nullable=True)
 
     # Relationships
-    workspaces = relationship("Workspace", back_populates="owner", cascade="all, delete-orphan")
-    usage_events = relationship("UsageEvent", back_populates="user", cascade="all, delete-orphan")
+    workspaces = relationship(
+        "Workspace", back_populates="owner", cascade="all, delete-orphan"
+    )
+    usage_events = relationship(
+        "UsageEvent", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Workspace(Base):
     """Workspace model for organizing layers."""
+
     __tablename__ = "workspaces"
 
     id = Column(String(36), primary_key=True, index=True)
@@ -70,19 +91,26 @@ class Workspace(Base):
     tigergraph_graphname = Column(String(255), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     # Relationships
     owner = relationship("User", back_populates="workspaces")
-    layers = relationship("Layer", back_populates="workspace", cascade="all, delete-orphan")
+    layers = relationship(
+        "Layer", back_populates="workspace", cascade="all, delete-orphan"
+    )
 
 
 class Layer(Base):
     """Layer definition model."""
+
     __tablename__ = "layers"
 
     id = Column(String(36), primary_key=True, index=True)
-    workspace_id = Column(String(36), ForeignKey("workspaces.id"), nullable=False, index=True)
+    workspace_id = Column(
+        String(36), ForeignKey("workspaces.id"), nullable=False, index=True
+    )
 
     name = Column(String(255), nullable=False)
     layer_type = Column(String(100), nullable=False)  # amenity, building, highway, etc.
@@ -101,7 +129,9 @@ class Layer(Base):
     extra_metadata = Column("metadata", JSON, nullable=True)  # Additional metadata
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     # Relationships
     workspace = relationship("Workspace", back_populates="layers")
@@ -109,12 +139,15 @@ class Layer(Base):
 
 class UsageEvent(Base):
     """Usage tracking for billing and quotas."""
+
     __tablename__ = "usage_events"
 
     id = Column(String(36), primary_key=True, index=True)
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
 
-    event_type = Column(String(100), nullable=False)  # layer_created, query_executed, etc.
+    event_type = Column(
+        String(100), nullable=False
+    )  # layer_created, query_executed, etc.
     resource_id = Column(String(255), nullable=True)  # Layer ID, workspace ID, etc.
 
     quantity = Column(Integer, default=1, nullable=False)
@@ -128,6 +161,7 @@ class UsageEvent(Base):
 
 class APIKey(Base):
     """API keys for programmatic access."""
+
     __tablename__ = "api_keys"
 
     id = Column(String(36), primary_key=True, index=True)

@@ -9,17 +9,17 @@ os.environ.setdefault("TIGERGRAPH_HOST", "localhost")
 os.environ.setdefault("TIGERGRAPH_USERNAME", "tigergraph")
 os.environ.setdefault("TIGERGRAPH_PASSWORD", "tigergraph")
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from app.main import app
-from app.database import Base, get_db
-from app.models import User, UserPlan, UserStatus
-from app.auth import get_password_hash
-import uuid
+from app.main import app  # noqa: E402
+from app.database import Base, get_db  # noqa: E402
+from app.models import User, UserPlan, UserStatus  # noqa: E402
+from app.auth import get_password_hash  # noqa: E402
+import uuid  # noqa: E402
 
 # Create in-memory SQLite database for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -48,6 +48,7 @@ def test_db():
 @pytest.fixture(scope="function")
 def client(test_db):
     """Create a test client with database override."""
+
     def override_get_db():
         try:
             yield test_db
@@ -70,7 +71,7 @@ def test_user(test_db):
         full_name="Test User",
         plan=UserPlan.FREE,
         status=UserStatus.ACTIVE,
-        is_verified=True
+        is_verified=True,
     )
     test_db.add(user)
     test_db.commit()
@@ -83,7 +84,7 @@ def auth_headers(client, test_user):
     """Get authentication headers for test user."""
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "test@example.com", "password": "testpassword123"}
+        json={"email": "test@example.com", "password": "testpassword123"},
     )
     token = response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -93,12 +94,13 @@ def auth_headers(client, test_user):
 def test_workspace(test_db, test_user):
     """Create a test workspace."""
     from app.models import Workspace
+
     workspace = Workspace(
         id=str(uuid.uuid4()),
         user_id=test_user.id,
         name="Test Workspace",
         description="A test workspace",
-        tigergraph_graphname="test_graph"
+        tigergraph_graphname="test_graph",
     )
     test_db.add(workspace)
     test_db.commit()
@@ -110,6 +112,7 @@ def test_workspace(test_db, test_user):
 def test_layer(test_db, test_workspace):
     """Create a test layer."""
     from app.models import Layer, LayerStatus
+
     layer = Layer(
         id=str(uuid.uuid4()),
         workspace_id=test_workspace.id,
@@ -119,7 +122,7 @@ def test_layer(test_db, test_workspace):
         bbox=[50.0, 8.0, 51.0, 9.0],
         resolution=9,
         status=LayerStatus.COMPLETED,
-        feature_count=10
+        feature_count=10,
     )
     test_db.add(layer)
     test_db.commit()

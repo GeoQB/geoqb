@@ -9,7 +9,7 @@ from app.auth import (
     create_access_token,
     get_password_hash,
     get_current_user,
-    get_current_active_user
+    get_current_active_user,
 )
 from app.config import get_settings
 from app.database import get_db
@@ -20,7 +20,9 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 settings = get_settings()
 
 
-@router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED
+)
 async def signup(user_data: UserSignup, db: Session = Depends(get_db)):
     """
     Create a new user account.
@@ -33,8 +35,7 @@ async def signup(user_data: UserSignup, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.email == user_data.email).first()
     if existing_user:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered"
         )
 
     # Create new user
@@ -45,7 +46,7 @@ async def signup(user_data: UserSignup, db: Session = Depends(get_db)):
         full_name=user_data.full_name,
         plan=UserPlan.FREE,
         status=UserStatus.ACTIVE,
-        is_verified=False  # TODO: Implement email verification
+        is_verified=False,  # TODO: Implement email verification
     )
 
     db.add(user)
@@ -73,15 +74,13 @@ async def login(credentials: UserLogin, db: Session = Depends(get_db)):
 
     if user.status != UserStatus.ACTIVE:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is not active"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active"
         )
 
     # Create access token
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": user.id},
-        expires_delta=access_token_expires
+        data={"sub": user.id}, expires_delta=access_token_expires
     )
 
     return {"access_token": access_token, "token_type": "bearer"}

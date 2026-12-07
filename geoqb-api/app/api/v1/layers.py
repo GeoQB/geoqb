@@ -1,27 +1,30 @@
 """Layer management endpoints."""
 import uuid
 from typing import List
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user
 from app.database import get_db
 from app.models import User, Workspace, Layer, LayerStatus, UsageEvent
-from app.schemas import LayerCreate, LayerUpdate, LayerResponse, UsageEventCreate
+from app.schemas import LayerCreate, LayerUpdate, LayerResponse
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
 
 router = APIRouter(tags=["layers"])
 
 
-@router.post("/{workspace_id}/layers", response_model=LayerResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{workspace_id}/layers",
+    response_model=LayerResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_layer(
     workspace_id: str,
     layer_data: LayerCreate,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Create a new layer in a workspace.
@@ -35,24 +38,21 @@ async def create_layer(
     - **resolution**: H3 resolution (6-15, default 9)
     """
     # Check if workspace exists and belongs to user
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
     # Check quota
     quota_ok, error_msg = check_layer_quota(db, current_user)
     if not quota_ok:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=error_msg
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error_msg)
 
     # Create layer
     layer = Layer(
@@ -63,7 +63,7 @@ async def create_layer(
         tags=layer_data.tags,
         bbox=layer_data.bbox,
         resolution=layer_data.resolution,
-        status=LayerStatus.PENDING
+        status=LayerStatus.PENDING,
     )
 
     db.add(layer)
@@ -74,7 +74,7 @@ async def create_layer(
         user_id=current_user.id,
         event_type="layer_created",
         resource_id=layer.id,
-        quantity=1
+        quantity=1,
     )
     db.add(usage_event)
 
@@ -91,26 +91,24 @@ async def create_layer(
 async def list_layers(
     workspace_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     List all layers in a workspace.
     """
     # Check workspace ownership
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
-    layers = db.query(Layer).filter(
-        Layer.workspace_id == workspace_id
-    ).all()
+    layers = db.query(Layer).filter(Layer.workspace_id == workspace_id).all()
 
     return layers
 
@@ -120,32 +118,32 @@ async def get_layer(
     workspace_id: str,
     layer_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Get layer details by ID.
     """
     # Check workspace ownership
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
-    layer = db.query(Layer).filter(
-        Layer.id == layer_id,
-        Layer.workspace_id == workspace_id
-    ).first()
+    layer = (
+        db.query(Layer)
+        .filter(Layer.id == layer_id, Layer.workspace_id == workspace_id)
+        .first()
+    )
 
     if not layer:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Layer not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
     return layer
@@ -157,7 +155,7 @@ async def update_layer(
     layer_id: str,
     layer_data: LayerUpdate,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Update layer details.
@@ -166,26 +164,26 @@ async def update_layer(
     Delete and recreate the layer to re-ingest with new parameters.
     """
     # Check workspace ownership
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
-    layer = db.query(Layer).filter(
-        Layer.id == layer_id,
-        Layer.workspace_id == workspace_id
-    ).first()
+    layer = (
+        db.query(Layer)
+        .filter(Layer.id == layer_id, Layer.workspace_id == workspace_id)
+        .first()
+    )
 
     if not layer:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Layer not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
     # Update fields
@@ -204,12 +202,14 @@ async def update_layer(
     return layer
 
 
-@router.delete("/{workspace_id}/layers/{layer_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{workspace_id}/layers/{layer_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_layer(
     workspace_id: str,
     layer_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Delete a layer.
@@ -217,26 +217,26 @@ async def delete_layer(
     This will remove the layer from the database and TigerGraph.
     """
     # Check workspace ownership
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
-    layer = db.query(Layer).filter(
-        Layer.id == layer_id,
-        Layer.workspace_id == workspace_id
-    ).first()
+    layer = (
+        db.query(Layer)
+        .filter(Layer.id == layer_id, Layer.workspace_id == workspace_id)
+        .first()
+    )
 
     if not layer:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Layer not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
     # TODO: Delete from TigerGraph
@@ -253,7 +253,7 @@ async def reingest_layer(
     layer_id: str,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Trigger re-ingestion of layer data.
@@ -261,26 +261,26 @@ async def reingest_layer(
     This will re-fetch OSM data and reload into TigerGraph.
     """
     # Check workspace ownership
-    workspace = db.query(Workspace).filter(
-        Workspace.id == workspace_id,
-        Workspace.user_id == current_user.id
-    ).first()
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
 
     if not workspace:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workspace not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
 
-    layer = db.query(Layer).filter(
-        Layer.id == layer_id,
-        Layer.workspace_id == workspace_id
-    ).first()
+    layer = (
+        db.query(Layer)
+        .filter(Layer.id == layer_id, Layer.workspace_id == workspace_id)
+        .first()
+    )
 
     if not layer:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Layer not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
         )
 
     # Reset layer status

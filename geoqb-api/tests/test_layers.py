@@ -1,5 +1,4 @@
 """Tests for layer endpoints."""
-import pytest
 from fastapi import status
 
 
@@ -13,8 +12,8 @@ def test_create_layer_success(client, auth_headers, test_workspace):
             "layer_type": "amenity",
             "tags": {"amenity": "hospital"},
             "bbox": [50.0, 8.0, 51.0, 9.0],
-            "resolution": 9
-        }
+            "resolution": 9,
+        },
     )
     assert response.status_code == status.HTTP_201_CREATED
     data = response.json()
@@ -34,8 +33,8 @@ def test_create_layer_invalid_bbox(client, auth_headers, test_workspace):
             "layer_type": "amenity",
             "tags": {"amenity": "hospital"},
             "bbox": [50.0, 8.0, 45.0, 9.0],  # Invalid: lat_min > lat_max
-            "resolution": 9
-        }
+            "resolution": 9,
+        },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -43,8 +42,7 @@ def test_create_layer_invalid_bbox(client, auth_headers, test_workspace):
 def test_list_layers(client, auth_headers, test_workspace, test_layer):
     """Test listing layers in workspace."""
     response = client.get(
-        f"/api/v1/workspaces/{test_workspace.id}/layers",
-        headers=auth_headers
+        f"/api/v1/workspaces/{test_workspace.id}/layers", headers=auth_headers
     )
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
@@ -57,7 +55,7 @@ def test_get_layer(client, auth_headers, test_workspace, test_layer):
     """Test getting layer by ID."""
     response = client.get(
         f"/api/v1/workspaces/{test_workspace.id}/layers/{test_layer.id}",
-        headers=auth_headers
+        headers=auth_headers,
     )
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
@@ -70,7 +68,7 @@ def test_update_layer(client, auth_headers, test_workspace, test_layer):
     response = client.patch(
         f"/api/v1/workspaces/{test_workspace.id}/layers/{test_layer.id}",
         headers=auth_headers,
-        json={"name": "Updated Layer"}
+        json={"name": "Updated Layer"},
     )
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
@@ -81,14 +79,14 @@ def test_delete_layer(client, auth_headers, test_workspace, test_layer):
     """Test deleting layer."""
     response = client.delete(
         f"/api/v1/workspaces/{test_workspace.id}/layers/{test_layer.id}",
-        headers=auth_headers
+        headers=auth_headers,
     )
     assert response.status_code == status.HTTP_204_NO_CONTENT
 
     # Verify layer is deleted
     response = client.get(
         f"/api/v1/workspaces/{test_workspace.id}/layers/{test_layer.id}",
-        headers=auth_headers
+        headers=auth_headers,
     )
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -97,7 +95,7 @@ def test_reingest_layer(client, auth_headers, test_workspace, test_layer):
     """Test re-ingesting layer."""
     response = client.post(
         f"/api/v1/workspaces/{test_workspace.id}/layers/{test_layer.id}/reingest",
-        headers=auth_headers
+        headers=auth_headers,
     )
     assert response.status_code == status.HTTP_200_OK
     data = response.json()

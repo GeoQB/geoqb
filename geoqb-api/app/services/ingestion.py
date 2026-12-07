@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 # Add pyGeoQB to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../pyGeoQB"))
 
-from app.models import Layer, LayerStatus
+from app.models import Layer, LayerStatus  # noqa: E402
 
 
 def ingest_layer_task(layer_id: str, db: Session):
@@ -45,13 +45,10 @@ def ingest_layer_task(layer_id: str, db: Session):
             "south": layer.bbox[0],
             "west": layer.bbox[1],
             "north": layer.bbox[2],
-            "east": layer.bbox[3]
+            "east": layer.bbox[3],
         }
 
-        osm_data = get_osm_data_pandas(
-            tags=layer.tags,
-            bbox=bbox_dict
-        )
+        osm_data = get_osm_data_pandas(tags=layer.tags, bbox=bbox_dict)
 
         if osm_data is None or len(osm_data) == 0:
             raise Exception("No OSM data found for the specified tags and bbox")
@@ -60,11 +57,11 @@ def ingest_layer_task(layer_id: str, db: Session):
         osm_data_with_h3 = add_h3_to_data(osm_data, resolution=layer.resolution)
 
         # Step 3: Load into TigerGraph
-        tg = GeoQbTg(
+        tg = GeoQbTg(  # noqa: F841
             host=os.getenv("TIGERGRAPH_HOST"),
             username=os.getenv("TIGERGRAPH_USERNAME"),
             password=os.getenv("TIGERGRAPH_PASSWORD"),
-            graphname=layer.workspace.tigergraph_graphname
+            graphname=layer.workspace.tigergraph_graphname,
         )
 
         # TODO: Implement actual TigerGraph loading
@@ -78,7 +75,7 @@ def ingest_layer_task(layer_id: str, db: Session):
         layer.extra_metadata = {
             "osm_features": feature_count,
             "h3_resolution": layer.resolution,
-            "bbox": layer.bbox
+            "bbox": layer.bbox,
         }
         db.commit()
 

@@ -8,8 +8,10 @@ from pydantic import BaseModel, EmailStr, Field, validator
 # Authentication Schemas
 # ============================================================================
 
+
 class UserSignup(BaseModel):
     """User signup request."""
+
     email: EmailStr
     password: str = Field(..., min_length=8)
     full_name: str = Field(..., min_length=1, max_length=255)
@@ -17,18 +19,21 @@ class UserSignup(BaseModel):
 
 class UserLogin(BaseModel):
     """User login request."""
+
     email: EmailStr
     password: str
 
 
 class Token(BaseModel):
     """JWT token response."""
+
     access_token: str
     token_type: str = "bearer"
 
 
 class TokenData(BaseModel):
     """Token payload data."""
+
     user_id: Optional[str] = None
 
 
@@ -36,14 +41,17 @@ class TokenData(BaseModel):
 # User Schemas
 # ============================================================================
 
+
 class UserBase(BaseModel):
     """Base user schema."""
+
     email: EmailStr
     full_name: str
 
 
 class UserResponse(UserBase):
     """User response schema."""
+
     id: str
     plan: str
     status: str
@@ -57,6 +65,7 @@ class UserResponse(UserBase):
 
 class UserUpdate(BaseModel):
     """User update request."""
+
     full_name: Optional[str] = None
     email: Optional[EmailStr] = None
 
@@ -65,20 +74,24 @@ class UserUpdate(BaseModel):
 # Workspace Schemas
 # ============================================================================
 
+
 class WorkspaceCreate(BaseModel):
     """Workspace creation request."""
+
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
 
 
 class WorkspaceUpdate(BaseModel):
     """Workspace update request."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
 
 
 class WorkspaceResponse(BaseModel):
     """Workspace response schema."""
+
     id: str
     user_id: str
     name: str
@@ -96,29 +109,34 @@ class WorkspaceResponse(BaseModel):
 # Layer Schemas
 # ============================================================================
 
+
 class LayerCreate(BaseModel):
     """Layer creation request."""
+
     name: str = Field(..., min_length=1, max_length=255)
     layer_type: str = Field(..., min_length=1, max_length=100)
     tags: Dict[str, str] = Field(..., min_items=1)
     bbox: List[float] = Field(..., min_items=4, max_items=4)
     resolution: int = Field(default=9, ge=0, le=15)
 
-    @validator('bbox')
+    @validator("bbox")
     def validate_bbox(cls, v):
         """Validate bounding box coordinates."""
         if len(v) != 4:
-            raise ValueError('bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]')
+            raise ValueError(
+                "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
+            )
         lat_min, lon_min, lat_max, lon_max = v
         if not (-90 <= lat_min < lat_max <= 90):
-            raise ValueError('Invalid latitude range')
+            raise ValueError("Invalid latitude range")
         if not (-180 <= lon_min < lon_max <= 180):
-            raise ValueError('Invalid longitude range')
+            raise ValueError("Invalid longitude range")
         return v
 
 
 class LayerUpdate(BaseModel):
     """Layer update request."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     tags: Optional[Dict[str, str]] = None
     bbox: Optional[List[float]] = None
@@ -127,6 +145,7 @@ class LayerUpdate(BaseModel):
 
 class LayerResponse(BaseModel):
     """Layer response schema."""
+
     id: str
     workspace_id: str
     name: str
@@ -151,8 +170,10 @@ class LayerResponse(BaseModel):
 # Usage Schemas
 # ============================================================================
 
+
 class UsageStats(BaseModel):
     """Usage statistics response."""
+
     user_id: str
     plan: str
     current_period_start: datetime
@@ -166,6 +187,7 @@ class UsageStats(BaseModel):
 
 class UsageEventCreate(BaseModel):
     """Usage event creation."""
+
     event_type: str
     resource_id: Optional[str] = None
     quantity: int = 1
@@ -176,15 +198,20 @@ class UsageEventCreate(BaseModel):
 # Analysis Schemas
 # ============================================================================
 
+
 class AnalysisRequest(BaseModel):
     """Analysis request schema."""
+
     layer_ids: List[str] = Field(..., min_items=1)
-    analysis_type: str = Field(..., pattern="^(accessibility|clustering|shortest_path|network)$")
+    analysis_type: str = Field(
+        ..., pattern="^(accessibility|clustering|shortest_path|network)$"
+    )
     parameters: Dict[str, Any] = Field(default_factory=dict)
 
 
 class AnalysisResponse(BaseModel):
     """Analysis response schema."""
+
     analysis_id: str
     status: str
     result: Optional[Dict[str, Any]] = None
@@ -197,8 +224,10 @@ class AnalysisResponse(BaseModel):
 # Error Schemas
 # ============================================================================
 
+
 class ErrorResponse(BaseModel):
     """Standard error response."""
+
     detail: str
     error_code: Optional[str] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)

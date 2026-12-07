@@ -78,7 +78,7 @@ async def startup_event():
     init_db()
     print(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} started")
     print(f"📊 Environment: {settings.ENVIRONMENT}")
-    print(f"🔗 API docs: http://localhost:8000/docs")
+    print("🔗 API docs: http://localhost:8000/docs")
 
 
 # Health check endpoints
@@ -89,7 +89,7 @@ async def health_check():
         "status": "healthy",
         "app": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "environment": settings.ENVIRONMENT
+        "environment": settings.ENVIRONMENT,
     }
 
 
@@ -99,7 +99,7 @@ async def root():
     return {
         "message": "Welcome to GeoQB API",
         "version": settings.APP_VERSION,
-        "docs": "/docs" if settings.DEBUG else "Documentation disabled in production"
+        "docs": "/docs" if settings.DEBUG else "Documentation disabled in production",
     }
 
 
@@ -111,9 +111,5 @@ app.include_router(layers.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=settings.DEBUG
-    )
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=settings.DEBUG)
