@@ -129,7 +129,7 @@ function Library() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search your layers and the catalog: library, bibliothek, transit, lärm …"
+              placeholder="Search your layers and the catalog (the catalog also in German: bibliothek, lärm …)"
               aria-label="Search layers"
               className={`${inputClass} pl-9`}
             />
