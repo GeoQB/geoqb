@@ -44,6 +44,10 @@ async def create_layer(
     - **resolution**: H3 resolution (default 9). The workspace resolution wins.
     - **polarity**: "positive" or "negative", used for scoring
     - **weight**: Weight of the layer in a score (default 1.0)
+    - **reach_m**: Distance at which a feature stops counting. Short for everyday
+      places, long for rare ones. Defaults to the reach given in a query.
+    - **max_count**: How many of the nearest features count (default 3). Use 1
+      when one is enough, e.g. a hospital.
     """
     # Check if workspace exists and belongs to user
     workspace = (
@@ -79,11 +83,15 @@ async def create_layer(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="bbox is required because the workspace has no area",
             )
+        # Load a margin around the area: scores at the edge would otherwise be
+        # too low because features just outside are missing.
         bbox = bbox_from_center(
-            workspace.center_lat, workspace.center_lon, workspace.radius_km
+            workspace.center_lat,
+            workspace.center_lon,
+            workspace.radius_km + settings.AREA_BUFFER_KM,
         )
 
-    max_span_km = 2 * settings.MAX_RADIUS_KM * 1.01
+    max_span_km = 2 * (settings.MAX_RADIUS_KM + settings.AREA_BUFFER_KM) * 1.01
     height_km, width_km = bbox_span_km(bbox)
     if height_km > max_span_km or width_km > max_span_km:
         raise HTTPException(
@@ -109,6 +117,8 @@ async def create_layer(
         resolution=resolution,
         polarity=layer_data.polarity,
         weight=layer_data.weight,
+        reach_m=layer_data.reach_m,
+        max_count=layer_data.max_count,
         status=LayerStatus.PENDING,
     )
 
@@ -245,6 +255,10 @@ async def update_layer(
         layer.polarity = layer_data.polarity
     if layer_data.weight is not None:
         layer.weight = layer_data.weight
+    if layer_data.reach_m is not None:
+        layer.reach_m = layer_data.reach_m
+    if layer_data.max_count is not None:
+        layer.max_count = layer_data.max_count
 
     db.commit()
     db.refresh(layer)

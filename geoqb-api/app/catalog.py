@@ -2,7 +2,8 @@
 Tag catalog: which OpenStreetMap tags describe which topic.
 
 Agents use it to pick layers without knowing the OSM tagging scheme. Each entry
-is a ready-made layer definition; "polarity" is a suggestion for scoring.
+is a ready-made layer definition; "polarity", "reach_m" and "max_count" are
+suggestions for scoring.
 """
 from typing import List, Optional
 
@@ -15,6 +16,8 @@ CATALOG = [
         "keywords": ["bibliothek", "library", "lernort", "lesen", "books"],
         "tags": {"amenity": "library"},
         "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 2,
     },
     {
         "id": "higher_education",
@@ -23,6 +26,8 @@ CATALOG = [
         "keywords": ["universität", "hochschule", "university", "college", "campus"],
         "tags": {"amenity": "university|college"},
         "polarity": "positive",
+        "reach_m": 2500,
+        "max_count": 2,
     },
     {
         "id": "schools",
@@ -31,6 +36,8 @@ CATALOG = [
         "keywords": ["schule", "school", "gymnasium"],
         "tags": {"amenity": "school"},
         "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 2,
     },
     {
         "id": "adult_education",
@@ -50,6 +57,8 @@ CATALOG = [
             "office": "educational_institution",
         },
         "polarity": "positive",
+        "reach_m": 2000,
+        "max_count": 3,
     },
     {
         "id": "community_spaces",
@@ -65,6 +74,8 @@ CATALOG = [
         ],
         "tags": {"amenity": "community_centre|social_centre"},
         "polarity": "positive",
+        "reach_m": 1000,
+        "max_count": 3,
     },
     {
         "id": "maker_and_coworking",
@@ -73,6 +84,8 @@ CATALOG = [
         "keywords": ["makerspace", "hackerspace", "coworking", "fablab", "werkstatt"],
         "tags": {"leisure": "hackerspace", "amenity": "coworking_space"},
         "polarity": "positive",
+        "reach_m": 2000,
+        "max_count": 2,
     },
     {
         "id": "museums_and_culture",
@@ -81,6 +94,8 @@ CATALOG = [
         "keywords": ["museum", "galerie", "kultur", "arts", "ausstellung"],
         "tags": {"tourism": "museum|gallery", "amenity": "arts_centre"},
         "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 3,
     },
     {
         "id": "childcare",
@@ -89,6 +104,8 @@ CATALOG = [
         "keywords": ["kita", "kindergarten", "childcare", "familie"],
         "tags": {"amenity": "kindergarten|childcare"},
         "polarity": "positive",
+        "reach_m": 1000,
+        "max_count": 2,
     },
     # Meeting and staying
     {
@@ -98,6 +115,8 @@ CATALOG = [
         "keywords": ["café", "cafe", "kaffee", "treffen", "meeting"],
         "tags": {"amenity": "cafe"},
         "polarity": "positive",
+        "reach_m": 500,
+        "max_count": 3,
     },
     {
         "id": "accommodation",
@@ -106,6 +125,8 @@ CATALOG = [
         "keywords": ["unterkunft", "hostel", "hotel", "übernachtung", "lernreise"],
         "tags": {"tourism": "hostel|hotel|guest_house"},
         "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 3,
     },
     # Transport
     {
@@ -118,6 +139,8 @@ CATALOG = [
             "railway": "station|halt|tram_stop",
         },
         "polarity": "positive",
+        "reach_m": 600,
+        "max_count": 2,
     },
     {
         "id": "major_roads",
@@ -126,6 +149,8 @@ CATALOG = [
         "keywords": ["autobahn", "schnellstraße", "lärm", "traffic", "motorway"],
         "tags": {"highway": "motorway|trunk"},
         "polarity": "negative",
+        "reach_m": 500,
+        "max_count": 1,
     },
     # Services
     {
@@ -135,6 +160,8 @@ CATALOG = [
         "keywords": ["gesundheit", "arzt", "krankenhaus", "apotheke", "health"],
         "tags": {"amenity": "hospital|clinic|doctors|pharmacy"},
         "polarity": "positive",
+        "reach_m": 1500,
+        "max_count": 2,
     },
     {
         "id": "groceries",
@@ -143,6 +170,8 @@ CATALOG = [
         "keywords": ["supermarkt", "einkaufen", "lebensmittel", "grocery"],
         "tags": {"shop": "supermarket|convenience|greengrocer"},
         "polarity": "positive",
+        "reach_m": 800,
+        "max_count": 2,
     },
     # Environment and leisure
     {
@@ -152,6 +181,8 @@ CATALOG = [
         "keywords": ["park", "grün", "garten", "green", "erholung"],
         "tags": {"leisure": "park|garden|nature_reserve"},
         "polarity": "positive",
+        "reach_m": 800,
+        "max_count": 2,
     },
     {
         "id": "playgrounds_and_sports",
@@ -160,6 +191,8 @@ CATALOG = [
         "keywords": ["spielplatz", "sport", "playground", "bewegung"],
         "tags": {"leisure": "playground|sports_centre|pitch"},
         "polarity": "positive",
+        "reach_m": 800,
+        "max_count": 3,
     },
     {
         "id": "industry",
@@ -168,6 +201,8 @@ CATALOG = [
         "keywords": ["industrie", "gewerbe", "industrial"],
         "tags": {"landuse": "industrial"},
         "polarity": "negative",
+        "reach_m": 800,
+        "max_count": 1,
     },
 ]
 

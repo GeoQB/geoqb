@@ -15,6 +15,7 @@ from app.services.geo import (
     cells_within,
     haversine_m,
 )
+from app.services import potential
 from app.services.ingestion import OSM_LICENSE, OSM_SOURCE
 
 DEFAULT_RESOLUTION = 9
@@ -123,47 +124,70 @@ def describe_location(
     return result
 
 
+def resolve_weights(
+    indexes: List[LayerIndex],
+    profile_weights: Optional[Dict[str, float]] = None,
+    overrides: Optional[Dict[str, float]] = None,
+) -> Dict[str, float]:
+    """
+    Signed weight of every layer for one query.
+
+    Without a profile a layer counts with its own weight and polarity. A profile
+    replaces all of them: layers it does not mention get weight 0. Overrides
+    apply on top, for single layers.
+    """
+    if profile_weights is not None:
+        weights = {
+            index.layer.id: float(profile_weights.get(index.layer.id, 0.0))
+            for index in indexes
+        }
+    else:
+        weights = {
+            index.layer.id: index.sign * float(index.layer.weight) for index in indexes
+        }
+    for layer_id, weight in (overrides or {}).items():
+        if layer_id in weights:
+            weights[layer_id] = float(weight)
+    return weights
+
+
 def score_location(
     indexes: List[LayerIndex],
     lat: float,
     lon: float,
-    reach_m: float,
-    weights: Optional[Dict[str, float]] = None,
+    default_reach_m: float,
+    weights: Dict[str, float],
 ) -> dict:
     """
     Score a point between -1 and 1.
 
-    Each layer contributes its proximity: 1 when a feature is right at the point,
-    falling linearly to 0 at reach_m. Positive layers add, negative layers
-    subtract, each scaled by its weight.
+    See app.services.potential for the method. Layers with weight 0 are skipped.
     """
-    weights = weights or {}
-    total_weight = 0.0
-    total = 0.0
+    potentials: Dict[str, float] = {}
     breakdown = []
 
     for index in indexes:
-        weight = float(weights.get(index.layer.id, index.layer.weight))
+        weight = weights.get(index.layer.id, 0.0)
+        if weight == 0:
+            continue
+        reach_m = index.layer.reach_m or default_reach_m
         distances = [d for d, _ in index.nearby(lat, lon, reach_m)]
-        nearest = min(distances) if distances else None
-        proximity = 0.0 if nearest is None else max(0.0, 1.0 - nearest / reach_m)
-        contribution = index.sign * weight * proximity
-        total_weight += abs(weight)
-        total += contribution
+        value = potential.layer_potential(distances, reach_m, index.layer.max_count)
+        potentials[index.layer.id] = value
         breakdown.append(
             {
                 "layer_id": index.layer.id,
                 "name": index.layer.name,
-                "polarity": index.layer.polarity,
                 "weight": weight,
-                "nearest_distance_m": round(nearest) if nearest is not None else None,
+                "reach_m": reach_m,
+                "nearest_distance_m": round(min(distances)) if distances else None,
                 "count_within_reach": len(distances),
-                "proximity": round(proximity, 3),
-                "contribution": round(contribution, 3),
+                "potential": round(value, 3),
+                "contribution": round(weight * value, 3),
             }
         )
 
-    score = total / total_weight if total_weight > 0 else 0.0
+    score = potential.combine(potentials, weights)
     return {"score": round(score, 3), "breakdown": breakdown}
 
 
@@ -177,43 +201,64 @@ def stack_resolution(workspace: Workspace, indexes: List[LayerIndex]) -> int:
     return DEFAULT_RESOLUTION
 
 
+def candidate_cells(workspace: Workspace, indexes: List[LayerIndex]) -> List[str]:
+    """
+    The cells of a stack that are worth scoring.
+
+    These are the cells that hold a feature of any layer plus their direct
+    neighbors, since the best spot is often next to a feature rather than on it.
+    Cells in the margin outside the workspace area are left out: data there is
+    only loaded to make scores near the edge correct.
+    """
+    resolution = stack_resolution(workspace, indexes)
+    cells = set()
+    for index in indexes:
+        for features in index.by_cell.values():
+            for feature in features:
+                cell = cell_of(feature.lat, feature.lon, resolution)
+                cells.update(h3.grid_disk(cell, 1))
+
+    if workspace.center_lat is not None and workspace.radius_km is not None:
+        radius_m = workspace.radius_km * 1000
+        cells = {
+            cell
+            for cell in cells
+            if haversine_m(
+                workspace.center_lat, workspace.center_lon, *cell_center(cell)
+            )
+            <= radius_m
+        }
+
+    if len(cells) > MAX_CANDIDATE_CELLS:
+        raise ValueError(
+            f"The stack covers {len(cells)} cells, more than the limit of "
+            f"{MAX_CANDIDATE_CELLS}. Use a smaller area or a coarser resolution."
+        )
+    return sorted(cells)
+
+
 def top_cells(
     workspace: Workspace,
     indexes: List[LayerIndex],
     limit: int,
     order: str,
-    reach_m: float,
-    weights: Optional[Dict[str, float]] = None,
+    default_reach_m: float,
+    weights: Dict[str, float],
 ) -> dict:
     """Rank the cells of a stack by score."""
-    resolution = stack_resolution(workspace, indexes)
-
-    # Candidates are the cells that hold a feature of any layer plus their direct
-    # neighbors, since the best spot is often next to a feature rather than on it.
-    candidates = set()
-    for index in indexes:
-        for features in index.by_cell.values():
-            for feature in features:
-                cell = cell_of(feature.lat, feature.lon, resolution)
-                candidates.update(h3.grid_disk(cell, 1))
-
-    if len(candidates) > MAX_CANDIDATE_CELLS:
-        raise ValueError(
-            f"The stack covers {len(candidates)} cells, more than the limit of "
-            f"{MAX_CANDIDATE_CELLS}. Use a smaller area or a coarser resolution."
-        )
+    cells = candidate_cells(workspace, indexes)
 
     scored = []
-    for cell in candidates:
+    for cell in cells:
         lat, lon = cell_center(cell)
-        result = score_location(indexes, lat, lon, reach_m, weights)
+        result = score_location(indexes, lat, lon, default_reach_m, weights)
         scored.append((result["score"], cell, lat, lon, result["breakdown"]))
 
     scored.sort(key=lambda item: (item[0], item[1]), reverse=(order == "best"))
 
     return {
-        "resolution": resolution,
-        "cells_evaluated": len(candidates),
+        "resolution": stack_resolution(workspace, indexes),
+        "cells_evaluated": len(cells),
         "cells": [
             {
                 "h3_index": cell,
@@ -224,6 +269,59 @@ def top_cells(
             }
             for score, cell, lat, lon, breakdown in scored[:limit]
         ],
+    }
+
+
+def compare_profiles(
+    workspace: Workspace,
+    indexes: List[LayerIndex],
+    weights_a: Dict[str, float],
+    weights_b: Dict[str, float],
+    limit: int,
+    default_reach_m: float,
+) -> dict:
+    """
+    Where two sets of weights disagree.
+
+    Scores every cell with both and reports how similar the two maps are and
+    which cells each one favors most over the other.
+    """
+    cells = candidate_cells(workspace, indexes)
+
+    rows = []
+    for cell in cells:
+        lat, lon = cell_center(cell)
+        score_a = score_location(indexes, lat, lon, default_reach_m, weights_a)["score"]
+        score_b = score_location(indexes, lat, lon, default_reach_m, weights_b)["score"]
+        rows.append((score_a - score_b, cell, lat, lon, score_a, score_b))
+
+    def cell_row(row) -> dict:
+        difference, cell, lat, lon, score_a, score_b = row
+        return {
+            "h3_index": cell,
+            "lat": round(lat, 6),
+            "lon": round(lon, 6),
+            "score_a": score_a,
+            "score_b": score_b,
+            "difference": round(difference, 3),
+        }
+
+    rows.sort(key=lambda row: (row[0], row[1]))
+    favors_b = [cell_row(row) for row in rows[:limit] if row[0] < 0]
+    favors_a = [cell_row(row) for row in reversed(rows[-limit:]) if row[0] > 0]
+
+    differences = [abs(row[0]) for row in rows]
+    correlation = potential.pearson([row[4] for row in rows], [row[5] for row in rows])
+
+    return {
+        "cells_evaluated": len(rows),
+        "mean_absolute_difference": (
+            round(sum(differences) / len(differences), 3) if differences else None
+        ),
+        "max_absolute_difference": round(max(differences), 3) if differences else None,
+        "correlation": round(correlation, 3) if correlation is not None else None,
+        "cells_where_a_scores_higher": favors_a,
+        "cells_where_b_scores_higher": favors_b,
     }
 
 
@@ -252,6 +350,8 @@ def layer_stats(index: LayerIndex, top_values: int = 5) -> dict:
         "name": layer.name,
         "polarity": layer.polarity,
         "weight": layer.weight,
+        "reach_m": layer.reach_m,
+        "max_count": layer.max_count,
         "tags": layer.tags,
         "resolution": layer.resolution,
         "feature_count": feature_count,

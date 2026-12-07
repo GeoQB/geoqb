@@ -31,6 +31,9 @@ Typical workflow:
 4. geoqb_get_stack with wait_seconds: wait until all layers are "completed".
 5. Ask: geoqb_layer_stats, geoqb_top_cells, geoqb_describe_location,
    geoqb_score_locations.
+6. To see an area through the eyes of different groups, define profiles with
+   geoqb_set_profile and use them in geoqb_top_cells, geoqb_score_locations
+   and geoqb_compare_profiles.
 
 A layer with status "failed" has an error_message; adding it again usually helps
 when the data source was overloaded. Layers that are not completed are left out
@@ -93,6 +96,8 @@ def _layer_summary(layer: dict) -> dict:
         "tags": layer["tags"],
         "polarity": layer["polarity"],
         "weight": layer["weight"],
+        "reach_m": layer["reach_m"],
+        "max_count": layer["max_count"],
         "status": layer["status"],
         "feature_count": layer["feature_count"],
         "error_message": layer["error_message"],
@@ -184,6 +189,8 @@ def geoqb_add_layer(
     tags: Dict[str, str],
     polarity: str = "positive",
     weight: float = 1.0,
+    reach_m: Optional[float] = None,
+    max_count: int = 3,
 ) -> dict:
     """Add a layer to a stack and start building it from OpenStreetMap.
 
@@ -199,6 +206,12 @@ def geoqb_add_layer(
         polarity: "positive" if being near these places is good for the
             question at hand, "negative" if it is bad.
         weight: Importance of the layer in scores, relative to the others.
+        reach_m: Distance at which a place of this kind stops mattering. Short
+            for everyday places (a café: 500), long for rare ones (a university:
+            2500). geoqb_search_tags suggests a value. Without it the reach
+            given in a query applies.
+        max_count: How many of the nearest places count in a score, 1 to 5.
+            Use 1 when one is enough (a hospital), more when choice matters.
     """
     layer = _call(
         "POST",
@@ -209,6 +222,8 @@ def geoqb_add_layer(
             "tags": tags,
             "polarity": polarity,
             "weight": weight,
+            "reach_m": reach_m,
+            "max_count": max_count,
         },
     )
     return _layer_summary(layer)
@@ -280,6 +295,7 @@ def geoqb_top_cells(
     limit: int = 10,
     order: str = "best",
     reach_m: float = 1000,
+    profile: Optional[str] = None,
     layer_id: Optional[str] = None,
 ) -> dict:
     """Find the best or worst spots in a stack.
@@ -288,16 +304,26 @@ def geoqb_top_cells(
     coordinates and the contribution of each layer. Follow up with
     geoqb_describe_location to see what is actually there.
 
+    How the score works: every layer has a potential between 0 and 1 at a
+    spot. Its nearest places count (up to the layer's max_count, each half as
+    much as the one before), faded with distance to zero at the layer's reach.
+    Potentials are combined with signed weights. 1 means all attracting layers
+    are right there and no repelling one is near; 0 means nothing is in reach
+    or attraction and repulsion cancel out. Distances are straight lines.
+
     Args:
         stack_id: The stack to search.
         limit: Number of cells to return, at most 50.
         order: "best" or "worst".
-        reach_m: Distance at which a place stops counting. A layer contributes
-            fully when a feature is at the spot and nothing beyond reach_m.
-            About 800 m is a ten-minute walk.
+        reach_m: Reach for layers that have none of their own. About 800 m is
+            a ten-minute walk.
+        profile: Name of a profile (see geoqb_set_profile) whose weights to use
+            instead of the layers' own.
         layer_id: Rank by this layer only.
     """
     params: Dict[str, Any] = {"limit": limit, "order": order, "reach_m": reach_m}
+    if profile:
+        params["profile"] = profile
     if layer_id:
         params["layer_id"] = layer_id
     return _call("GET", f"/workspaces/{stack_id}/query/top-cells", params=params)
@@ -330,6 +356,7 @@ def geoqb_score_locations(
     stack_id: str,
     locations: List[Dict[str, Any]],
     reach_m: float = 1000,
+    profile: Optional[str] = None,
     weights: Optional[Dict[str, float]] = None,
 ) -> dict:
     """Score and rank specific points, to compare candidate locations.
@@ -337,8 +364,10 @@ def geoqb_score_locations(
     Args:
         stack_id: The stack to use.
         locations: Up to 50 points, each {"lat": ..., "lon": ..., "label": ...}.
-        reach_m: Distance at which a place stops counting (see geoqb_top_cells).
-        weights: Override layer weights for this call: {layer_id: weight}.
+        reach_m: Reach for layers that have none of their own.
+        profile: Name of a profile whose weights to use.
+        weights: Signed weights for single layers, for this call only:
+            {layer_id: weight}. Negative repels.
 
     Returns the points ordered from best to worst, each with a score between
     -1 and 1 and the contribution of every layer.
@@ -346,7 +375,80 @@ def geoqb_score_locations(
     body: Dict[str, Any] = {"locations": locations, "reach_m": reach_m}
     if weights:
         body["weights"] = weights
+    if profile:
+        body["profile"] = profile
     return _call("POST", f"/workspaces/{stack_id}/query/score", json=body)
+
+
+# ---------------------------------------------------------------------------
+# Profiles
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def geoqb_set_profile(
+    stack_id: str,
+    name: str,
+    weights: Dict[str, float],
+    description: Optional[str] = None,
+) -> dict:
+    """Create or replace a profile: what matters to one group of people.
+
+    A profile is a named set of weights for the layers of a stack. Use it to
+    look at the same area through different eyes, e.g. "family" and "student".
+
+    Args:
+        stack_id: The stack the profile belongs to.
+        name: Short name of the profile.
+        weights: {layer_id: weight} from -10 (strongly repels) to 10 (strongly
+            attracts). The same layer can attract one profile and repel
+            another. Layers left out are ignored for this profile.
+        description: Who the profile stands for and why the weights were chosen.
+    """
+    return _call(
+        "PUT",
+        f"/workspaces/{stack_id}/profiles/{name}",
+        json={"weights": weights, "description": description},
+    )
+
+
+@mcp.tool()
+def geoqb_list_profiles(stack_id: str) -> dict:
+    """List the profiles of a stack with their weights."""
+    return {"profiles": _call("GET", f"/workspaces/{stack_id}/profiles")}
+
+
+@mcp.tool()
+def geoqb_compare_profiles(
+    stack_id: str,
+    profile_a: str,
+    profile_b: str,
+    limit: int = 5,
+    reach_m: float = 1000,
+) -> dict:
+    """Show where two profiles disagree about an area.
+
+    Scores every cell with both profiles. Returns how similar the two maps are
+    (correlation, mean difference) and the cells that each profile rates much
+    higher than the other.
+
+    Args:
+        stack_id: The stack to use.
+        profile_a: Name of the first profile.
+        profile_b: Name of the second profile.
+        limit: Number of cells to return per direction, at most 25.
+        reach_m: Reach for layers that have none of their own.
+    """
+    return _call(
+        "GET",
+        f"/workspaces/{stack_id}/query/compare-profiles",
+        params={
+            "profile_a": profile_a,
+            "profile_b": profile_b,
+            "limit": limit,
+            "reach_m": reach_m,
+        },
+    )
 
 
 def main() -> None:

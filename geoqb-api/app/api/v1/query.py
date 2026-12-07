@@ -1,22 +1,28 @@
 """Query endpoints over the layers of a workspace."""
 import uuid
-from typing import Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user
 from app.database import get_db
-from app.models import UsageEvent, User, Workspace
-from app.schemas import DescribeRequest, ScoreRequest
+from app.models import Profile, UsageEvent, User, Workspace
+from app.schemas import DescribeRequest, ProfileResponse, ProfileWrite, ScoreRequest
 from app.services import query as query_service
 from app.services.quota import check_query_quota
 
 router = APIRouter(tags=["query"])
 
+SCORE_METHOD = (
+    "Potential score between -1 and 1. Each layer contributes its nearest features "
+    "(up to max_count, each counting half as much as the one before), faded with a "
+    "Gaussian that reaches zero at reach_m. Layers are combined with signed weights: "
+    "positive attracts, negative repels. Distances are straight lines."
+)
 
-def _prepare(db: Session, user: User, workspace_id: str, kind: str):
-    """Check ownership and quota, record the query and load the stack."""
+
+def _get_workspace(db: Session, user: User, workspace_id: str) -> Workspace:
     workspace = (
         db.query(Workspace)
         .filter(Workspace.id == workspace_id, Workspace.user_id == user.id)
@@ -26,6 +32,12 @@ def _prepare(db: Session, user: User, workspace_id: str, kind: str):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
         )
+    return workspace
+
+
+def _prepare(db: Session, user: User, workspace_id: str, kind: str):
+    """Check ownership and quota, record the query and load the stack."""
+    workspace = _get_workspace(db, user, workspace_id)
 
     quota_ok, error_msg = check_query_quota(db, user)
     if not quota_ok:
@@ -47,6 +59,25 @@ def _prepare(db: Session, user: User, workspace_id: str, kind: str):
     return workspace, indexes, notes
 
 
+def _profile_weights(
+    db: Session, workspace: Workspace, name: Optional[str]
+) -> Optional[Dict[str, float]]:
+    """Weights of a named profile, or None when no profile was asked for."""
+    if name is None:
+        return None
+    profile = (
+        db.query(Profile)
+        .filter(Profile.workspace_id == workspace.id, Profile.name == name)
+        .first()
+    )
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Profile '{name}' not found in this workspace",
+        )
+    return profile.weights
+
+
 def _envelope(workspace: Workspace, indexes, notes, **payload) -> dict:
     """Common frame of every answer: the result plus where the data comes from."""
     return {
@@ -56,6 +87,105 @@ def _envelope(workspace: Workspace, indexes, notes, **payload) -> dict:
         "layers_not_ready": notes,
         "provenance": query_service.provenance(indexes),
     }
+
+
+# ---------------------------------------------------------------------------
+# Profiles
+# ---------------------------------------------------------------------------
+
+
+@router.put("/{workspace_id}/profiles/{name}", response_model=ProfileResponse)
+async def write_profile(
+    workspace_id: str,
+    name: str,
+    data: ProfileWrite,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Create or replace a profile: a named set of signed layer weights.
+
+    A profile describes what matters to one group of people. Weights range from
+    -10 (strongly repels) to 10 (strongly attracts). Layers left out are ignored
+    when the profile is used.
+    """
+    workspace = _get_workspace(db, current_user, workspace_id)
+
+    if not 1 <= len(name) <= 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Profile name must have 1 to 100 characters",
+        )
+
+    known = {layer.id for layer in workspace.layers}
+    unknown = sorted(set(data.weights) - known)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown layer ids in weights: {', '.join(unknown)}",
+        )
+
+    profile = (
+        db.query(Profile)
+        .filter(Profile.workspace_id == workspace.id, Profile.name == name)
+        .first()
+    )
+    if profile:
+        profile.weights = data.weights
+        profile.description = data.description
+    else:
+        profile = Profile(
+            id=str(uuid.uuid4()),
+            workspace_id=workspace.id,
+            name=name,
+            description=data.description,
+            weights=data.weights,
+        )
+        db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
+@router.get("/{workspace_id}/profiles", response_model=List[ProfileResponse])
+async def list_profiles(
+    workspace_id: str,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """List the profiles of a workspace."""
+    workspace = _get_workspace(db, current_user, workspace_id)
+    return db.query(Profile).filter(Profile.workspace_id == workspace.id).all()
+
+
+@router.delete(
+    "/{workspace_id}/profiles/{name}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_profile(
+    workspace_id: str,
+    name: str,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a profile."""
+    workspace = _get_workspace(db, current_user, workspace_id)
+    profile = (
+        db.query(Profile)
+        .filter(Profile.workspace_id == workspace.id, Profile.name == name)
+        .first()
+    )
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found"
+        )
+    db.delete(profile)
+    db.commit()
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------
 
 
 @router.post("/{workspace_id}/query/describe")
@@ -95,14 +225,17 @@ async def score_locations(
     """
     Score points between -1 and 1 and rank them.
 
-    A layer contributes 1 when one of its features is at the point, falling
-    linearly to 0 at reach_m. Positive layers add, negative layers subtract.
+    Uses the weights of the named profile if one is given, otherwise the weight
+    and polarity of each layer.
     """
     workspace, indexes, notes = _prepare(db, current_user, workspace_id, "score")
+    weights = query_service.resolve_weights(
+        indexes, _profile_weights(db, workspace, request.profile), request.weights
+    )
     results = []
     for location in request.locations:
         result = query_service.score_location(
-            indexes, location.lat, location.lon, request.reach_m, request.weights
+            indexes, location.lat, location.lon, request.reach_m, weights
         )
         results.append(
             {
@@ -114,7 +247,14 @@ async def score_locations(
         )
     results.sort(key=lambda item: item["score"], reverse=True)
     return _envelope(
-        workspace, indexes, notes, reach_m=request.reach_m, locations=results
+        workspace,
+        indexes,
+        notes,
+        method=SCORE_METHOD,
+        profile=request.profile,
+        weights=weights,
+        default_reach_m=request.reach_m,
+        locations=results,
     )
 
 
@@ -124,6 +264,7 @@ async def top_cells(
     limit: int = Query(default=10, ge=1, le=50),
     order: str = Query(default="best", pattern="^(best|worst)$"),
     reach_m: float = Query(default=1000, gt=0, le=10000),
+    profile: Optional[str] = Query(default=None, description="Profile to score with"),
     layer_id: Optional[str] = Query(
         default=None, description="Rank by this layer only"
     ),
@@ -133,8 +274,8 @@ async def top_cells(
     """
     Where is it best, or worst?
 
-    Ranks the H3 cells of the workspace by score and returns the top ones with
-    their coordinates and the contribution of each layer.
+    Ranks the H3 cells inside the workspace area by score and returns the top
+    ones with their coordinates and the contribution of each layer.
     """
     workspace, indexes, notes = _prepare(db, current_user, workspace_id, "top-cells")
     selected = indexes
@@ -145,13 +286,73 @@ async def top_cells(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Layer not found or not built yet",
             )
+    weights = query_service.resolve_weights(
+        selected, _profile_weights(db, workspace, profile)
+    )
     try:
-        result = query_service.top_cells(workspace, selected, limit, order, reach_m)
+        result = query_service.top_cells(
+            workspace, selected, limit, order, reach_m, weights
+        )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         )
-    return _envelope(workspace, selected, notes, order=order, reach_m=reach_m, **result)
+    return _envelope(
+        workspace,
+        selected,
+        notes,
+        method=SCORE_METHOD,
+        profile=profile,
+        weights=weights,
+        order=order,
+        default_reach_m=reach_m,
+        **result,
+    )
+
+
+@router.get("/{workspace_id}/query/compare-profiles")
+async def compare_profiles(
+    workspace_id: str,
+    profile_a: str = Query(..., description="Name of the first profile"),
+    profile_b: str = Query(..., description="Name of the second profile"),
+    limit: int = Query(default=5, ge=1, le=25),
+    reach_m: float = Query(default=1000, gt=0, le=10000),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Where do two profiles disagree?
+
+    Scores every cell with both profiles. Returns how similar the two maps are
+    and the cells each profile favors most over the other.
+    """
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "compare-profiles"
+    )
+    weights_a = query_service.resolve_weights(
+        indexes, _profile_weights(db, workspace, profile_a)
+    )
+    weights_b = query_service.resolve_weights(
+        indexes, _profile_weights(db, workspace, profile_b)
+    )
+    try:
+        result = query_service.compare_profiles(
+            workspace, indexes, weights_a, weights_b, limit, reach_m
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
+    return _envelope(
+        workspace,
+        indexes,
+        notes,
+        method=SCORE_METHOD,
+        profile_a={"name": profile_a, "weights": weights_a},
+        profile_b={"name": profile_b, "weights": weights_b},
+        default_reach_m=reach_m,
+        **result,
+    )
 
 
 @router.get("/{workspace_id}/query/stats")

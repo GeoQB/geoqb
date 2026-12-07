@@ -141,6 +141,8 @@ class LayerCreate(BaseModel):
     resolution: int = Field(default=9, ge=0, le=15)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
+    reach_m: Optional[float] = Field(None, gt=0, le=10000)
+    max_count: int = Field(default=3, ge=1, le=5)
 
     @validator("bbox")
     def validate_bbox(cls, v):
@@ -168,6 +170,8 @@ class LayerUpdate(BaseModel):
     resolution: Optional[int] = Field(None, ge=0, le=15)
     polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
     weight: Optional[float] = Field(None, ge=0, le=100)
+    reach_m: Optional[float] = Field(None, gt=0, le=10000)
+    max_count: Optional[int] = Field(None, ge=1, le=5)
 
 
 class LayerResponse(BaseModel):
@@ -182,6 +186,8 @@ class LayerResponse(BaseModel):
     resolution: int
     polarity: str = "positive"
     weight: float = 1.0
+    reach_m: Optional[float] = None
+    max_count: int = 3
     status: str
     error_message: Optional[str]
     feature_count: int
@@ -280,9 +286,40 @@ class ScoreRequest(BaseModel):
     """Score one or more points."""
 
     locations: List[Location] = Field(..., min_items=1, max_items=50)
+    # Reach for layers that do not define their own
     reach_m: float = Field(default=1000, gt=0, le=10000)
-    # Overrides layer weights for this request: {layer_id: weight}
+    # Name of a profile of this workspace whose weights to use
+    profile: Optional[str] = None
+    # Signed weights for this request only: {layer_id: weight}
     weights: Optional[Dict[str, float]] = None
+
+
+class ProfileWrite(BaseModel):
+    """Create or replace a profile."""
+
+    description: Optional[str] = None
+    # {layer_id: weight between -10 and 10}; layers left out get weight 0
+    weights: Dict[str, float] = Field(..., min_items=1)
+
+    @validator("weights")
+    def validate_weights(cls, v):
+        """Weights are limited to the range of the original GeoQB profiles."""
+        for layer_id, weight in v.items():
+            if not -10 <= weight <= 10:
+                raise ValueError(f"Weight for {layer_id} must be between -10 and 10")
+        return v
+
+
+class ProfileResponse(BaseModel):
+    """A profile."""
+
+    name: str
+    description: Optional[str]
+    weights: Dict[str, float]
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
 
 
 # ============================================================================

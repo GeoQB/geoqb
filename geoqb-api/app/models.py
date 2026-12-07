@@ -107,6 +107,9 @@ class Workspace(Base):
     layers = relationship(
         "Layer", back_populates="workspace", cascade="all, delete-orphan"
     )
+    profiles = relationship(
+        "Profile", back_populates="workspace", cascade="all, delete-orphan"
+    )
 
 
 class Layer(Base):
@@ -129,6 +132,10 @@ class Layer(Base):
     # How the layer counts in a score: "positive" raises it, "negative" lowers it
     polarity = Column(String(16), default="positive", nullable=False)
     weight = Column(Float, default=1.0, nullable=False)
+    # Distance at which a feature stops counting; None uses the query's default
+    reach_m = Column(Float, nullable=True)
+    # How many of the nearest features count in a score
+    max_count = Column(Integer, default=3, nullable=False)
 
     status = Column(SQLEnum(LayerStatus), default=LayerStatus.PENDING, nullable=False)
     error_message = Column(Text, nullable=True)
@@ -149,6 +156,28 @@ class Layer(Base):
     features = relationship(
         "LayerFeature", back_populates="layer", cascade="all, delete-orphan"
     )
+
+
+class Profile(Base):
+    """A named set of signed layer weights, e.g. for a persona."""
+
+    __tablename__ = "profiles"
+
+    id = Column(String(36), primary_key=True, index=True)
+    workspace_id = Column(
+        String(36), ForeignKey("workspaces.id"), nullable=False, index=True
+    )
+    name = Column(String(100), nullable=False)
+    description = Column(Text, nullable=True)
+    # {layer_id: weight}; positive attracts, negative repels, 0 ignores the layer
+    weights = Column(JSON, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+
+    workspace = relationship("Workspace", back_populates="profiles")
 
 
 class LayerFeature(Base):

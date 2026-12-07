@@ -35,6 +35,8 @@ async def search_tags(
                 "label": entry["label"],
                 "tags": entry["tags"],
                 "polarity": entry["polarity"],
+                "reach_m": entry["reach_m"],
+                "max_count": entry["max_count"],
             }
             for entry in entries
         ],

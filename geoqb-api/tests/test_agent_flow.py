@@ -2,7 +2,7 @@
 import pytest
 from fastapi import status
 
-from app.services import overpass
+from app.services import overpass, potential
 from app.services.geo import bbox_from_center, bbox_span_km, haversine_m
 
 ERFURT = {
@@ -118,8 +118,8 @@ def test_layer_uses_workspace_area_and_gets_built(
     assert layer["metadata"]["cell_count"] == 3
     assert "OpenStreetMap" in layer["metadata"]["license"]
 
-    # The bbox was derived from the workspace area and sent to Overpass
-    expected = bbox_from_center(50.9787, 11.0328, 10)
+    # The bbox is the workspace area plus a 2 km margin, and was sent to Overpass
+    expected = bbox_from_center(50.9787, 11.0328, 12)
     assert layer["bbox"] == expected
     assert fake_overpass[0] == {"tags": {"amenity": "library"}, "bbox": expected}
 
@@ -250,8 +250,13 @@ def test_score_ranks_locations(client, auth_headers, stack):
         "500 m away",
         "far",
     ]
-    assert locations[0]["score"] == 1.0
-    assert 0.45 < locations[1]["score"] < 0.55
+    # One library at the spot out of three that could count: 1 / (1 + 1/2 + 1/4)
+    assert locations[0]["score"] == 0.571
+    assert locations[0]["breakdown"][0]["potential"] == 0.571
+    # At half the reach the Gaussian has dropped to about a third
+    distance = haversine_m(50.9780, 11.0361, 50.9780, 11.0290)
+    assert locations[1]["score"] == round(potential.decay(distance, 1000) / 1.75, 3)
+    assert 0.15 < locations[1]["score"] < 0.2
     assert locations[2]["score"] == 0.0
     assert locations[2]["breakdown"][0]["nearest_distance_m"] is None
 
@@ -274,8 +279,8 @@ def test_negative_layer_lowers_the_score(client, auth_headers, stack):
         headers=auth_headers,
         json={"locations": [{"lat": 50.9780, "lon": 11.0290}]},
     )
-    # +1 * 1 and -1 * 3 over a total weight of 4
-    assert response.json()["locations"][0]["score"] == -0.5
+    # (+1 - 3) * 0.571 over a total weight of 4
+    assert response.json()["locations"][0]["score"] == -0.286
 
 
 def test_top_cells(client, auth_headers, stack):
@@ -438,3 +443,242 @@ def test_request_retries_after_all_servers_failed(monkeypatch):
 
     assert overpass._request("query") == []
     assert answers == []
+
+
+# ---------------------------------------------------------------------------
+# Potential score, profiles
+# ---------------------------------------------------------------------------
+
+
+def test_decay_is_gaussian_and_cut_at_the_reach():
+    assert potential.decay(0, 1000) == 1.0
+    assert potential.decay(1000, 1000) == 0.0
+    assert potential.decay(2000, 1000) == 0.0
+    # Half the influence at about 39 % of the reach
+    assert potential.decay(392, 1000) == pytest.approx(0.5, abs=0.01)
+    assert potential.decay(300, 1000) > potential.decay(600, 1000) > 0
+
+
+def test_more_features_raise_the_potential_but_saturate():
+    one = potential.layer_potential([0], 1000, 3)
+    two = potential.layer_potential([0, 0], 1000, 3)
+    three = potential.layer_potential([0, 0, 0], 1000, 3)
+    ten = potential.layer_potential([0] * 10, 1000, 3)
+    assert one < two < three == ten == 1.0
+    # When one is enough, one gives the full potential
+    assert potential.layer_potential([0], 1000, 1) == 1.0
+
+
+def test_combine_respects_signs_and_ignores_zero_weights():
+    assert potential.combine({"a": 1.0, "b": 1.0}, {"a": 5, "b": -5}) == 0.0
+    assert potential.combine({"a": 1.0, "b": 0.0}, {"a": 5, "b": -5}) == 0.5
+    assert potential.combine({"a": 1.0}, {"a": 0}) == 0.0
+
+
+def test_layer_reach_and_max_count(client, auth_headers, stack):
+    base = f"/api/v1/workspaces/{stack['workspace_id']}"
+    response = client.patch(
+        f"{base}/layers/{stack['layer_id']}",
+        headers=auth_headers,
+        json={"reach_m": 400, "max_count": 1},
+    )
+    assert response.json()["reach_m"] == 400
+    assert response.json()["max_count"] == 1
+
+    response = client.post(
+        f"{base}/query/score",
+        headers=auth_headers,
+        json={
+            "locations": [
+                {"label": "at", "lat": 50.9780, "lon": 11.0290},
+                {"label": "500 m", "lat": 50.9780, "lon": 11.0361},
+            ]
+        },
+    )
+    locations = response.json()["locations"]
+    # One feature is enough for the full potential, and 500 m is out of reach
+    assert locations[0]["score"] == 1.0
+    assert locations[1]["score"] == 0.0
+    assert locations[0]["breakdown"][0]["reach_m"] == 400
+
+
+@pytest.fixture
+def two_layer_stack(client, auth_headers, stack, monkeypatch):
+    """Adds a second layer with a single feature far from the libraries."""
+    from datetime import datetime
+
+    def fetch(tags, bbox, db):
+        return {
+            "features": [
+                {
+                    "osm_type": "node",
+                    "osm_id": "99",
+                    "name": "Club",
+                    "lat": 50.9600,
+                    "lon": 11.0000,
+                    "tags": {"amenity": "nightclub"},
+                }
+            ],
+            "fetched_at": datetime(2026, 1, 1),
+            "from_cache": False,
+        }
+
+    monkeypatch.setattr(overpass, "fetch_osm_features", fetch)
+    response = client.post(
+        f"/api/v1/workspaces/{stack['workspace_id']}/layers",
+        headers=auth_headers,
+        json={
+            "name": "Nightlife",
+            "layer_type": "amenity",
+            "tags": {"amenity": "nightclub"},
+            "max_count": 1,
+        },
+    )
+    return {**stack, "club_layer_id": response.json()["id"]}
+
+
+def test_profiles_change_the_ranking(client, auth_headers, two_layer_stack):
+    ids = two_layer_stack
+    base = f"/api/v1/workspaces/{ids['workspace_id']}"
+
+    # The same layer attracts one group and repels the other
+    for name, club_weight in (("young", 10), ("family", -10)):
+        response = client.put(
+            f"{base}/profiles/{name}",
+            headers=auth_headers,
+            json={"weights": {ids["layer_id"]: 5, ids["club_layer_id"]: club_weight}},
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    assert len(client.get(f"{base}/profiles", headers=auth_headers).json()) == 2
+
+    club = {"label": "club", "lat": 50.9600, "lon": 11.0000}
+    scores = {}
+    for name in ("young", "family"):
+        response = client.post(
+            f"{base}/query/score",
+            headers=auth_headers,
+            json={"locations": [club], "profile": name},
+        )
+        data = response.json()
+        scores[name] = data["locations"][0]["score"]
+        assert data["profile"] == name
+    # Weight 10 of 15 with full potential, the libraries are out of reach
+    assert scores == {"young": 0.667, "family": -0.667}
+
+    best_for_young = client.get(
+        f"{base}/query/top-cells?profile=young&limit=1", headers=auth_headers
+    ).json()["cells"][0]
+    worst_for_family = client.get(
+        f"{base}/query/top-cells?profile=family&order=worst&limit=1",
+        headers=auth_headers,
+    ).json()["cells"][0]
+    assert best_for_young["h3_index"] == worst_for_family["h3_index"]
+
+
+def test_compare_profiles(client, auth_headers, two_layer_stack):
+    ids = two_layer_stack
+    base = f"/api/v1/workspaces/{ids['workspace_id']}"
+    for name, club_weight in (("young", 10), ("family", -10)):
+        client.put(
+            f"{base}/profiles/{name}",
+            headers=auth_headers,
+            json={"weights": {ids["layer_id"]: 5, ids["club_layer_id"]: club_weight}},
+        )
+
+    response = client.get(
+        f"{base}/query/compare-profiles?profile_a=young&profile_b=family&limit=3",
+        headers=auth_headers,
+    )
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["cells_evaluated"] == 28
+    assert data["max_absolute_difference"] > 1.0
+    # Only cells near the club differ, and there "young" is always ahead
+    assert len(data["cells_where_a_scores_higher"]) == 3
+    assert data["cells_where_b_scores_higher"] == []
+    top = data["cells_where_a_scores_higher"][0]
+    assert top["score_a"] > 0 > top["score_b"]
+
+
+def test_profile_validation(client, auth_headers, stack):
+    base = f"/api/v1/workspaces/{stack['workspace_id']}"
+    response = client.put(
+        f"{base}/profiles/x", headers=auth_headers, json={"weights": {"nope": 1}}
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Unknown layer ids" in response.json()["detail"]
+
+    response = client.put(
+        f"{base}/profiles/x",
+        headers=auth_headers,
+        json={"weights": {stack["layer_id"]: 11}},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    response = client.post(
+        f"{base}/query/score",
+        headers=auth_headers,
+        json={"locations": [{"lat": 50.97, "lon": 11.03}], "profile": "missing"},
+    )
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_cells_in_the_margin_are_not_ranked(client, auth_headers, monkeypatch):
+    from datetime import datetime
+
+    # One feature inside the 1 km area, one in the margin 1.7 km from the center
+    features = [
+        {
+            "osm_type": "node",
+            "osm_id": "1",
+            "name": "in",
+            "lat": 50.9787,
+            "lon": 11.0328,
+            "tags": {},
+        },
+        {
+            "osm_type": "node",
+            "osm_id": "2",
+            "name": "out",
+            "lat": 50.9940,
+            "lon": 11.0328,
+            "tags": {},
+        },
+    ]
+    monkeypatch.setattr(
+        overpass,
+        "fetch_osm_features",
+        lambda tags, bbox, db: {
+            "features": features,
+            "fetched_at": datetime(2026, 1, 1),
+            "from_cache": False,
+        },
+    )
+    response = client.post(
+        "/api/v1/workspaces",
+        headers=auth_headers,
+        json={
+            "name": "Small",
+            "center_lat": 50.9787,
+            "center_lon": 11.0328,
+            "radius_km": 1,
+            "resolution": 9,
+        },
+    )
+    base = f"/api/v1/workspaces/{response.json()['id']}"
+    client.post(
+        f"{base}/layers",
+        headers=auth_headers,
+        json={"name": "L", "layer_type": "x", "tags": {"amenity": "library"}},
+    )
+    data = client.get(f"{base}/query/top-cells?limit=50", headers=auth_headers).json()
+    # Only the feature inside the area and its neighbors are ranked ...
+    assert data["cells_evaluated"] == 7
+    # ... but the feature in the margin still counts for a point near the edge
+    response = client.post(
+        f"{base}/query/score",
+        headers=auth_headers,
+        json={"locations": [{"lat": 50.9870, "lon": 11.0328}], "reach_m": 1000},
+    )
+    assert response.json()["locations"][0]["breakdown"][0]["count_within_reach"] == 2

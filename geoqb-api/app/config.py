@@ -54,6 +54,9 @@ class Settings(BaseSettings):
 
     # Largest area a workspace or layer may cover
     MAX_RADIUS_KM: float = 25.0
+    # Data is loaded this far beyond a workspace area, so that scores near the
+    # edge are not too low for lack of neighbors
+    AREA_BUFFER_KM: float = 2.0
 
     # Stripe
     STRIPE_SECRET_KEY: str = ""
