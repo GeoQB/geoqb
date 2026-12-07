@@ -341,7 +341,10 @@ curl -s -X POST $B/workspaces/$WS/query/supply-demand -H "$H" -H "$J" \
 ```
 
 Supermarkets have no capacity in OpenStreetMap, so each counts as 1 and accessibility reads
-"supermarkets per resident": 0.002 is 2 per 1000 residents.
+"supermarkets per resident": 0.002 is 2 per 1000 residents. The summary counts all 67
+supermarkets of the loaded square, 29 of them in the margin, but only the demand inside the
+area, so `capacity_per_demand_overall` overstates the supply; compare `mean_accessibility`
+([Methods](METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
 
 **Who wins which share, and what would a new store capture?** (Huff model)
 
