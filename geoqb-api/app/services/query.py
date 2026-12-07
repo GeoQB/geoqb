@@ -312,8 +312,9 @@ def compare_profiles(
     """
     Where two sets of weights disagree.
 
-    Scores every cell with both and reports how similar the two maps are and
-    which cells each one favors most over the other.
+    Scores the candidate cells (as top_cells does) with both and reports how
+    similar the two sets of scores are and which cells each one favors most
+    over the other.
     """
     cells = candidate_cells(workspace, indexes)
 

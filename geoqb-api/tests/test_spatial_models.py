@@ -157,6 +157,56 @@ def test_two_step_fca(client, auth_headers, base, clinics_and_residents):
     assert pressure[0]["demand_in_catchment"] == 400
 
 
+def test_two_step_fca_lists_only_the_ends_of_the_ranking(
+    client, auth_headers, base, clinics_and_residents
+):
+    response = client.post(
+        f"{base}/query/supply-demand",
+        headers=auth_headers,
+        json={
+            **clinics_and_residents,
+            "catchment_m": 1000,
+            "decay": "step",
+            "limit": 1,
+        },
+    )
+    data = response.json()
+    assert data["summary"]["demand_cells"] == 3
+    # Up to limit cells per list, not every demand cell
+    assert [cell["demand"] for cell in data["underserved_cells"]] == [50]
+    assert [cell["demand"] for cell in data["best_served_cells"]] == [100]
+    assert len(data["facilities_under_most_pressure"]) == 1
+
+
+def test_demand_in_catchment_is_weighted_by_the_decay(client, auth_headers, base):
+    lat, lon = center_of(A)
+    supply = upload(client, auth_headers, base, "Pharmacy", [((lat, lon), 1, "P")])
+    # 100 people at the pharmacy, about 400 m and about 700 m east of it
+    demand = upload(
+        client,
+        auth_headers,
+        base,
+        "Residents",
+        [((lat, lon + d), 100, None) for d in (0, 0.0057, 0.01)],
+    )
+    body = {"supply_layer_id": supply["id"], "demand_layer_id": demand["id"]}
+    within = {}
+    for decay in ("step", "gaussian"):
+        response = client.post(
+            f"{base}/query/supply-demand",
+            headers=auth_headers,
+            json={**body, "catchment_m": 1000, "decay": decay},
+        )
+        facility = response.json()["facilities_under_most_pressure"][0]
+        within[decay] = facility["demand_in_catchment"]
+        assert facility["capacity_per_demand"] == pytest.approx(
+            1 / within[decay], rel=1e-3
+        )
+    # Everybody lives within the catchment, but farther people count for less
+    assert within["step"] == 300
+    assert 100 < within["gaussian"] < 250
+
+
 def test_two_step_fca_conserves_capacity(
     client, auth_headers, base, clinics_and_residents
 ):
@@ -277,7 +327,8 @@ def test_huff_candidate_site(client, auth_headers, base):
             "candidate": {"lat": center[0], "lon": center[1], "label": "New shop"},
         },
     )
-    candidate = response.json()["candidate"]
+    data = response.json()
+    candidate = data["candidate"]
     # Right at the customers, against two stores about 700 m away
     assert candidate["market_share"] > 0.9
     assert candidate["rank_among_stores"] == 1
@@ -286,6 +337,9 @@ def test_huff_candidate_site(client, auth_headers, base):
     assert len(losses) == 2
     assert losses[0]["demand_lost"] == losses[1]["demand_lost"]
     assert losses[0]["share_lost"] > 0.9
+    # The store list describes the market without the candidate
+    assert [store["market_share"] for store in data["stores"]] == [0.5, 0.5]
+    assert [loss["demand_before"] for loss in losses] == [500, 500]
 
 
 def test_huff_reports_demand_out_of_reach(client, auth_headers, base):

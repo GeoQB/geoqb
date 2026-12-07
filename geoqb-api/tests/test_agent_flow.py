@@ -655,6 +655,9 @@ def test_compare_profiles(client, auth_headers, two_layer_stack):
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["cells_evaluated"] == 28
+    # The cells top-cells ranks, not every cell of the 10 km area
+    response = client.get(f"{base}/query/top-cells?limit=1", headers=auth_headers)
+    assert response.json()["cells_evaluated"] == data["cells_evaluated"]
     assert data["max_absolute_difference"] > 1.0
     # Only cells near the club differ, and there "young" is always ahead
     assert len(data["cells_where_a_scores_higher"]) == 3

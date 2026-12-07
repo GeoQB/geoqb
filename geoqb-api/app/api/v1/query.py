@@ -334,8 +334,11 @@ async def compare_profiles(
     """
     Where do two profiles disagree?
 
-    Scores every cell with both profiles. Returns how similar the two maps are
-    and the cells each profile favors most over the other.
+    Scores the same cells as top-cells (the cells that hold a feature of any
+    built layer, and their neighbors, inside the workspace's area) with both
+    profiles. Returns how similar the two sets of scores are (correlation and
+    differences over these cells) and the cells each profile favors most over
+    the other.
     """
     workspace, indexes, notes = _prepare(
         db, current_user, workspace_id, "compare-profiles"
@@ -412,9 +415,15 @@ async def supply_demand(
     Is there enough supply for the demand, and where is it short?
 
     Two-step floating catchment area (2SFCA). The value of a supply feature is
-    its capacity, the value of a demand feature the number of people. Returns
-    capacity per unit of demand for every demand cell, the underserved cells
-    and the facilities under most pressure.
+    its capacity, the value of a demand feature the number of people. Returns a
+    summary, the most underserved and the best served demand cells and the
+    facilities under most pressure, up to **limit** of each; the other cells
+    are not listed. Accessibility is capacity per unit of demand.
+
+    A facility's demand_in_catchment is the demand within its catchment,
+    weighted by the decay: with "gaussian" it is less than the demand within
+    catchment_m, with "step" it is that demand. Its capacity_per_demand is the
+    capacity divided by this value.
     """
     workspace, indexes, notes = _prepare(
         db, current_user, workspace_id, "supply-demand"
@@ -457,6 +466,12 @@ async def huff(
     choose a store with a probability that rises with attractiveness and falls
     with distance. With a candidate site the answer shows its expected share
     and which existing stores it takes demand from.
+
+    With a candidate the model runs twice. **summary** and **stores** describe
+    the market without the candidate. **candidate** (expected demand, market
+    share, rank, newly served demand) and the choices under **locations**
+    describe the market with it; in **takes_most_from** a store's demand with
+    the candidate is demand_before minus demand_lost.
     """
     workspace, indexes, notes = _prepare(db, current_user, workspace_id, "huff")
     stores = _layer_index(indexes, request.store_layer_id, "store")
