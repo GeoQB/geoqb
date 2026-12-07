@@ -1,7 +1,13 @@
 # Project Setup & Quickstart
 
+> These are the 2022 setup instructions for [pyGeoQB](../README.md), the original library. It
+> is not published and needs TigerGraph Cloud. The steps were not run again for this revision;
+> known problems with today's package versions are listed under
+> [Setup today](../README.md#setup-today). For the current GeoQB (API, MCP server, demo) see
+> [Getting started](../../docs/GETTING_STARTED.md).
+
 ## Step 1
-Create your TigerGraph applicatin in the TigerGraph cloud.
+Create your TigerGraph application in the TigerGraph cloud.
 
 ![img.png](images/quickstart/img01.png)
 
@@ -13,16 +19,16 @@ git clone https://github.com/GeoQB/geoqb
 ```
 
 ## Step 3
-Create you project data workspace. 
+Create your project data workspace. 
 
 You can use a local folder, or even clone the playground project.
 ```
-https://github.com/GeoQB/geoqb-playground
+git clone https://github.com/GeoQB/geoqb-playground
 ```
 
 ## Step 4
-Create your personal _env.sh_ file with in folder _env_ within your pyGeoQB folder you just cloned.
-This sensitive data will be ignored by git!
+Create your personal _env.sh_ file in the folder _env_ inside the _pyGeoQB_ folder you just
+cloned. Git ignores it. It takes the name of the virtual environment as its first argument.
 
 The following variables must be defined in your _env.sh_ file.
 ``` 
@@ -50,8 +56,8 @@ export TG_PASSWORD=...
 export TG_USERNAME=...
 
 ### Tebi S3 - via boto3
-export aws_access_key_id='...',
-export aws_secret_access_key='...',
+export aws_access_key_id='...'
+export aws_secret_access_key='...'
 export s3_endpoint_url='https://s3.tebi.io'
 
 ### SOLID Cloud Data-POD
@@ -79,7 +85,11 @@ We activate it and install the required libraries.
 
 In the following example we use **env1** as name of our virtual environment. 
 
+Run it from the `pyGeoQB` folder. It uses Homebrew to install `curl`; on Linux, remove that
+line and install `curl` with your package manager.
+
 ```
+cd geoqb/pyGeoQB
 script/bootstrap.sh env1
 ```
 

@@ -1,3 +1,15 @@
+> **Status.** pyGeoQB is the original GeoQB library and command-line tool from the 2022
+> [Graph for All hackathon](https://devpost.com/software/geoqb). It is kept in this repository
+> as a reference and is **not published**: there is no package on PyPI, and it can only be run
+> from a source checkout. It needs a TigerGraph Cloud instance and was last worked on in 2022;
+> its unpinned requirements no longer install as they are (see [Setup today](#setup-today)).
+>
+> The current GeoQB is the REST API in [`geoqb-api/`](../geoqb-api/), with the MCP server and
+> the demo. It reimplements the core idea of pyGeoQB, layers from OpenStreetMap on a shared H3
+> grid, without TigerGraph, and does not use this library. Start with the
+> [main README](../README.md). How the two relate is described in
+> [Architecture](../docs/ARCHITECTURE.md#what-pygeoqb-is-and-is-not).
+
   
 ![img.png](docs/images/temp_logo.png)
 
@@ -16,6 +28,8 @@ The Google [data-commons-sustainability initiative](https://blog-google.cdn.ampp
 - [Datamodel](#datamodel)
   * [GeoQB Layer Factory](#geoqb-layer-factory)
 - [How to use this package?](#how-to-use-this-package)
+  * [Setup today](#setup-today)
+  * [Modules](#modules)
   * [Preparation](#preparation)
   * [How to use the CLI?](#how-to-use-the-cli)
   * [How to run the examples?](#how-to-run-the-examples)
@@ -158,12 +172,48 @@ The __examples__ folder contains several demo script.
 
 The __script__ folder contains some scripts to prepare the environment.
 
+<!-- TOC --><a name="setup-today"></a>
+## Setup today
+
+The steps below are the 2022 instructions, corrected where they were wrong. They have not been
+run again for this revision. Known problems:
+
+- `script/bootstrap.sh` installs `curl` with Homebrew. On Linux, remove that line and install
+  `curl` with your package manager.
+- `requirements.txt` pins no versions. Two entries break a fresh install today: the `sklearn`
+  package on PyPI refuses to install (use `scikit-learn`), and `h3` now installs version 4,
+  whose API differs from the version 3 functions pyGeoQB calls (`h3.geo_to_h3`,
+  `h3.k_ring`, …). Pin `h3<4`.
+- The full setup also expects accounts for TigerGraph Cloud and optionally Tebi S3, a SOLID pod
+  and Confluent Cloud; see [docs/QUICKSTART.md](docs/QUICKSTART.md).
+- The public endpoints configured in 2022 (`overpass.kumi.systems`, `sophox.org`) may no longer
+  answer.
+
+<!-- TOC --><a name="modules"></a>
+## Modules
+
+The library lives in `geoanalysis/geoqb/`:
+
+| Module | Purpose |
+|---|---|
+| `geoqb_layers.py` | Layer definitions and their queries |
+| `geoqb_workspace.py` | The local workspace folder (`GEOQB_WORKSPACE`) |
+| `geoqb_h3.py` | H3 indexing helpers |
+| `geoqb_osm_pandas.py`, `geoqb_sophox.py`, `osm_sparql_queries.py` | OpenStreetMap data via Overpass and Sophox SPARQL |
+| `geoqb_tg.py`, `geoqb_tg_layer_extract.py`, `geoqb_tg_layer_tag_histogram.py` | TigerGraph connection, loading and extraction |
+| `geoqb_profiles.py`, `calc_impact_score.py` | Profiles and the impact score |
+| `graph_analyser.py`, `geoqb_plots.py` | Node2Vec, clustering and plots |
+| `geoqb_kafka.py`, `data4good/`, `geoqb_zipcodes.py`, `tebiS3Store/` | Kafka topics, population data, ZIP codes, S3 storage |
+| `cli/` | Helpers for the `gqws`, `gql` and `gqblend` commands in `examples/` |
+
+GSQL queries for TigerGraph are in `geoanalysis/gsql/`.
+
 ---
 <!-- TOC --><a name="preparation"></a>
 ## Preparation
 Before you execute the examples you need a working TigerGraph application.
 
-The credentials for your TigerGraph applications will be configured in the _env.sh_ file in the _bin_ folder.
+The credentials for your TigerGraph applications are configured in the file _env/env.sh_ inside the _pyGeoQB_ folder. Git ignores it. It takes the name of the virtual environment as its first argument and activates it.
 
 The following variables must be defined in your _env.sh_ file.
 ``` 
@@ -191,8 +241,8 @@ export TG_PASSWORD=...
 export TG_USERNAME=...
 
 ### Tebi S3 - via boto3
-export aws_access_key_id='...',
-export aws_secret_access_key='...',
+export aws_access_key_id='...'
+export aws_secret_access_key='...'
 export s3_endpoint_url='https://s3.tebi.io'
 
 ### SOLID Cloud Data-POD
@@ -222,7 +272,35 @@ The initial set of CLI tools contains:
 - **gql** : for managing and processing layers
 - **gqblend** : for simplified data blending
 
-Additional tools for _linking to remote assets_ and for _graph query management_ are work in progress.
+Additional tools for _linking to remote assets_ and for _graph query management_ were planned
+but not built.
+
+The tools are shell aliases for the scripts in `examples/`. Create the virtual environment
+`env1` and load the aliases from the `pyGeoQB` folder:
+
+```bash
+script/bootstrap.sh env1
+source script/set_aliases.sh env1
+```
+
+| Tool | Purpose | Commands |
+|------|---------|----------|
+| `gqws` | Manage the workspace | `ls`, `init`, `describe`, `clear`, `delete` |
+| `gql` | Manage and process layers | `ls`, `create`, `rm`, `ingest`, `extract`, `extract-all`, `calc-impact-score`, `clusters` |
+| `gqblend` | Blend additional data into layers | `ls`, `asset`, `topic`, `init`, `clear` |
+
+Every tool takes the command as its first argument, for example `gql ls` or `gqws ls -f raw`.
+A first layer stack for Erfurt:
+
+```bash
+gqws init
+gql create Erfurt
+gql ingest Erfurt
+gql calc-impact-score Erfurt
+```
+
+To explore without TigerGraph, point `GEOQB_WORKSPACE` at a clone of the
+[geoqb-playground](https://github.com/GeoQB/geoqb-playground) repository and run `gql ls`.
 
 ![img.png](img.png)
 
@@ -231,41 +309,48 @@ Additional tools for _linking to remote assets_ and for _graph query management_
 
 <!-- TOC --><a name="0-setup-the-graph-database-with-osm-graph-structure"></a>
 ### 0. Setup the graph database with OSM-Graph structure.
-``` 
-source ./env/env.sh; python examples/test_szenario_0.py
+```
+source env/env.sh env1; python3 examples/test_szenario_0.py
 ```
 
 <!-- TOC --><a name="1-populate-the-graph-database-with-osm-data-from-sophox"></a>
 ### 1. Populate the graph database with OSM data from Sophox.
-``` 
-source ./env/env.sh; python examples/test_szenario_1.py
-source ./env/env.sh; python examples/test_szenario_1a.py
 ```
+source env/env.sh env1; python3 examples/test_szenario_1.py
+source env/env.sh env1; python3 examples/test_szenario_1a.py
+```
+
+`test_szenario_1.py` loads the raw OSM layers; `test_szenario_1a.py` reads them from the
+workspace on disk and pushes them into TigerGraph.
 
 <!-- TOC --><a name="2-load-the-graph-layers-from-our-cloud-based-osm-data-graph"></a>
 ### 2. Load the graph layers from our cloud based OSM data graph.
-``` 
-source ./env/env.sh; python examples/test_szenario_1d.py
+```
+source env/env.sh env1; python3 examples/test_szenario_1d.py
 ```
 
 <!-- TOC --><a name="3-additional-data-enrichent"></a>
 ### 3. Additional data enrichent.
-``` 
-source ./env/env.sh; python examples/test_szenario_2.py
+ZIP codes by location name and Data for Good population data linked to H3 cells:
+```
+source env/env.sh env1; python3 examples/experimental/test_szenario_2.py
 ```
 
 <!-- TOC --><a name="4-populate-the-graph-database-with-osm-data-from-open-streetmap-api"></a>
 ### 4. Populate the graph database with OSM data from Open-Streetmap-API.
-``` 
-source ./env/env.sh; python examples/test_szenario_2.py
+Loads raw data layers and profiles them in the staging area:
+```
+source env/env.sh env1; python3 examples/experimental/test_szenario_3.py
 ```
 
 <!-- TOC --><a name="x-apply-the-node2vec-algorithm"></a>
 ### X. Apply the Node2Vec algorithm.
-``` 
-source ./env/env.sh; python examples/test_graph_analysis_4.py
+```
+source env/env.sh env1; python3 examples/test_szenario_2_graph_analysis.py
 ```
 
+The impact score of a location is computed by `examples/test_szenario_5_calc_impact_score.py`
+and by `gql calc-impact-score`.
 
 <!-- TOC --><a name="how-to-manage-a-workspace"></a>
 # How to manage a workspace?
@@ -304,6 +389,8 @@ This figure highlghts the "backbone" of the graph which represents the problem d
 ![img.png](docs/graph-images/img_wordclouds.png)
 
 Word clouds reveal which "items" can be found within a close neighborhood.
+
+The maps and figures show data derived from OpenStreetMap, © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
 
 -------
 <!-- TOC --><a name="project-story"></a>

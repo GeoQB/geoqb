@@ -1,0 +1,154 @@
+# Configuration
+
+Every setting of the API, the dashboard, the MCP server and the demo, with its default.
+
+## API (`geoqb-api`)
+
+The API reads its settings from environment variables and, if present, from a file `.env` in
+the directory it is started from (normally `geoqb-api/`). Names are case-sensitive. List
+values are JSON, for example `CORS_ORIGINS='["http://localhost:3000"]'`. The source of truth
+is `geoqb-api/app/config.py`; [`geoqb-api/.env.example`](../geoqb-api/.env.example) is a
+starting point.
+
+The settings are read once when the application is imported. Restart the API after a change.
+
+### Required
+
+The API does not start without these.
+
+| Setting | Used for |
+|---|---|
+| `SECRET_KEY` | Signing login tokens (JWT). Use a long random value, for example `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it logs everybody out; API keys keep working. |
+| `DATABASE_URL` | SQLAlchemy URL. `sqlite:///path/to/file.db` for local use, `postgresql://user:password@host:5432/geoqb` for a server. Tables are created at startup; see [Development](DEVELOPMENT.md#database-schema-and-migrations). |
+| `REDIS_URL` | **Not used.** Required by the settings class only. Any value works, e.g. `redis://localhost:6379/0`. |
+| `TIGERGRAPH_HOST`, `TIGERGRAPH_USERNAME`, `TIGERGRAPH_PASSWORD` | **Not used.** Required by the settings class only. Any value works. |
+
+### Application
+
+| Setting | Default | Effect |
+|---|---|---|
+| `APP_NAME` | `GeoQB API` | Title in `/openapi.json` and `/health` |
+| `APP_VERSION` | `1.0.0` | Version in `/openapi.json`, `/health` and `/`. See [RELEASING](../RELEASING.md#where-versions-live). |
+| `ENVIRONMENT` | `development` | Reported by `/health`; changes nothing else |
+| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement. `/openapi.json` is served either way. |
+| `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints |
+| `ALGORITHM` | `HS256` | JWT signing algorithm |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a login token |
+| `CORS_ORIGINS` | `["http://localhost:3000"]` | Browser origins allowed to call the API. Add the dashboard's origin when it runs elsewhere. |
+
+### Database
+
+| Setting | Default | Effect |
+|---|---|---|
+| `DATABASE_POOL_SIZE` | `5` | Connection pool size (ignored for SQLite) |
+| `DATABASE_MAX_OVERFLOW` | `10` | Extra connections beyond the pool (ignored for SQLite) |
+
+### OpenStreetMap data
+
+| Setting | Default | Effect |
+|---|---|---|
+| `OVERPASS_URLS` | four public servers, see below | Overpass endpoints, tried in this order |
+| `OVERPASS_TIMEOUT_SECONDS` | `90` | Timeout inside the Overpass query; the HTTP timeout is this plus 10 s |
+| `OVERPASS_ATTEMPTS` | `3` | Rounds over the whole server list before a layer fails |
+| `OVERPASS_RETRY_WAIT_SECONDS` | `10` | Pause between rounds |
+| `OVERPASS_CACHE_TTL_HOURS` | `24` | How long an answer is reused for the same tags and area |
+| `MAX_RADIUS_KM` | `25` | Largest workspace radius |
+| `AREA_BUFFER_KM` | `2` | Margin loaded beyond a workspace area ([Methods](METHODS.md#area-and-margin)) |
+
+Default `OVERPASS_URLS`:
+
+```json
+[
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+]
+```
+
+These are public, shared servers with usage policies and no guarantee of service. Their
+availability changes from day to day; [Getting started](GETTING_STARTED.md#when-layers-fail-overpass)
+shows how to check which one answers. For anything beyond demos, run your own Overpass
+instance and list only that.
+
+### Quotas
+
+| Setting | Default |
+|---|---|
+| `FREE_PLAN_LAYER_LIMIT` | `5` |
+| `FREE_PLAN_QUERY_LIMIT` | `100` |
+| `PROFESSIONAL_PLAN_LAYER_LIMIT` | `50` |
+| `PROFESSIONAL_PLAN_QUERY_LIMIT` | `10000` |
+| `BUSINESS_PLAN_LAYER_LIMIT` | `200` |
+| `BUSINESS_PLAN_QUERY_LIMIT` | `100000` |
+
+The layer limit counts the layers that exist now, across all workspaces of an account. The
+query limit counts queries in the current calendar month (UTC). Enterprise accounts have no
+limit. New accounts are always on the free plan, and no endpoint changes the plan, so in
+practice only the two `FREE_PLAN_*` values matter; the demo raises them to 500 and 100 000.
+
+### Settings without effect
+
+These exist in `config.py` but no code reads them. They are leftovers of an earlier plan for a
+hosted service. Setting them changes nothing.
+
+| Setting | Default |
+|---|---|
+| `REDIS_URL` (required, see above), `REDIS_CACHE_TTL` | `3600` |
+| `SENDGRID_API_KEY`, `FROM_EMAIL`, `SUPPORT_EMAIL` | empty, `noreply@geoqb.io`, `support@geoqb.io` |
+| `TIGERGRAPH_HOST`, `TIGERGRAPH_USERNAME`, `TIGERGRAPH_PASSWORD` (required, see above), `TIGERGRAPH_GRAPHNAME` | `GeoQB` |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | empty |
+| `FRONTEND_URL` | `http://localhost:3000` |
+
+## Dashboard (`geoqb-web`)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL of the API, as the browser sees it |
+
+Next.js builds `NEXT_PUBLIC_*` values into the JavaScript bundle. For `npm run dev` it is read
+at start; for `npm run build` it is fixed at build time and setting it on the running server
+has no effect. Put it in `geoqb-web/.env.local` (see
+[`.env.local.example`](../geoqb-web/.env.local.example)) or in the environment.
+
+The API must allow the dashboard's origin in `CORS_ORIGINS`.
+
+## MCP server (`geoqb-mcp`)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `GEOQB_API_URL` | `http://localhost:8000` | Base URL of the API, without `/api/v1` |
+| `GEOQB_API_KEY` | none | API key (`gqb_…`). Without it every tool returns an error that says how to create one. |
+
+Both are read once at start. `demo/start.sh` writes them into `.mcp.json` in the repository
+root.
+
+## Demo (`demo/start.sh`)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1` |
+
+`demo/start.sh` sets `SECRET_KEY`, `DATABASE_URL` (SQLite in `demo/.data/`), the unused
+required settings and generous free-plan quotas. Other API settings pass through from the
+calling shell when the script starts the API, for example:
+
+```bash
+OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
+```
+
+```bash
+DEBUG=true demo/start.sh
+```
+
+The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement to
+`demo/.data/api.log`). If the API is already running, stop it first with `demo/start.sh stop`;
+settings only apply when the API starts.
+
+## Root `.env.example`
+
+[`.env.example`](../.env.example) in the repository root holds the two values the draft
+`docker-compose.prod.yml` substitutes: `POSTGRES_PASSWORD` and `SECRET_KEY`. Docker Compose
+reads `.env` from the directory of the compose file. `docker-compose.yml` uses fixed local
+values and reads nothing from it. Neither compose file has been run; see
+[Deployment](DEPLOYMENT.md).

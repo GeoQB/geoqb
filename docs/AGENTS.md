@@ -1,0 +1,93 @@
+# Agents
+
+GeoQB is built so that AI agents can put together their own layer stacks and query them. This
+page explains how that works. The tool reference is
+[`geoqb-mcp/README.md`](../geoqb-mcp/README.md).
+
+## How it works
+
+An agent talks to the GeoQB MCP server (`geoqb-mcp/`) over stdio. The server turns each tool
+call into one or two calls to the GeoQB API with an API key. It keeps no state and contains no
+logic: quotas, ownership, building and all computations happen in the API, so an agent sees
+the same stacks and gets the same answers as the dashboard and curl.
+
+```
+agent ──MCP──▶ geoqb-mcp ──REST + API key──▶ geoqb-api ──▶ Overpass, database
+```
+
+An agent never writes Overpass QL, SQL or H3 code. It chooses parameters: an area, catalog
+entries or OpenStreetMap tags, weights and profiles.
+
+## Connect an agent
+
+The quickest way is the demo: `demo/start.sh` starts a local API, creates an API key for the
+demo account and writes `.mcp.json` in the repository root. Claude Code, or any MCP client that
+reads `.mcp.json`, started in the repository root gets the GeoQB tools. See
+[Getting started](GETTING_STARTED.md#5-ask-an-agent).
+
+For another API or account, install the server in its own virtual environment and configure
+`GEOQB_API_URL` and `GEOQB_API_KEY` as described in the
+[MCP server README](../geoqb-mcp/README.md#setup).
+
+The key acts as its user, with that user's quotas and full rights over that user's stacks.
+Give each agent its own key.
+
+## The workflow agents follow
+
+The server sends these instructions to the agent when it connects (`INSTRUCTIONS` in
+`geoqb-mcp/geoqb_mcp/server.py`), in short:
+
+1. `geoqb_search_tags`: find catalog entries for the topic.
+2. `geoqb_create_stack`: create a stack for an area (center, radius up to 25 km).
+3. `geoqb_add_layer`: one layer per aspect; building runs in the background.
+4. `geoqb_get_stack` with `wait_seconds`: wait until all layers are `completed`.
+5. Ask: `geoqb_layer_stats` first, then `geoqb_top_cells`, `geoqb_describe_location`,
+   `geoqb_score_locations`.
+6. Profiles for different groups: `geoqb_set_profile`, then `geoqb_top_cells`,
+   `geoqb_score_locations` or `geoqb_compare_profiles` with the profile.
+7. Supply and competition: upload demand with `geoqb_upload_layer` (or use the catalog's
+   `residential_buildings` proxy), then `geoqb_supply_demand` (2SFCA) or
+   `geoqb_market_shares` (Huff).
+
+A failed layer can be added again; layers that are not ready are left out of answers and
+listed under `layers_not_ready`. Agents are told to cite the source and license from the
+`provenance` block.
+
+## The 17 tools
+
+| Group | Tools |
+|---|---|
+| Explore | `geoqb_search_tags` |
+| Compose and build | `geoqb_create_stack`, `geoqb_add_layer`, `geoqb_upload_layer`, `geoqb_get_stack`, `geoqb_list_stacks`, `geoqb_remove_layer`, `geoqb_delete_stack` |
+| Ask | `geoqb_layer_stats`, `geoqb_top_cells`, `geoqb_describe_location`, `geoqb_score_locations` |
+| Profiles | `geoqb_set_profile`, `geoqb_list_profiles`, `geoqb_compare_profiles` |
+| Supply and demand | `geoqb_supply_demand`, `geoqb_market_shares` |
+
+Some API functions have no tool: deleting a profile, rebuilding a layer in place
+(`reingest`), changing a layer, and API key management. Agents remove and add a layer
+instead of rebuilding it.
+
+## What agents should and should not conclude
+
+Answers are only as good as the data and the assumptions behind them. A good agent:
+
+- checks `geoqb_layer_stats` before it trusts a layer: few features can mean wrong tags or
+  gaps in OpenStreetMap;
+- says that distances are straight lines and that weights, reaches and Huff exponents are
+  assumptions;
+- does not treat a missing feature as proof that nothing is there;
+- names the profile and parameters it used and cites "© OpenStreetMap contributors, ODbL".
+
+The full list of limitations is in [Methods](METHODS.md#7-limitations).
+
+## Role descriptions and concept (German)
+
+The agents for the internal demos are described in German:
+
+- [`geoqb-mcp/agents/lernort-analyst.md`](../geoqb-mcp/agents/lernort-analyst.md): an agent
+  that looks for learning places in a city, for a team that plans learning journeys. Use it as
+  a system prompt or task description.
+- [`docs/AGENT_OPERATIONS.md`](AGENT_OPERATIONS.md): the concept behind agent-based
+  operations, the guard rails and the phases of the work.
+- [`demo/analysis/`](../demo/analysis/): a scripted run of the three models for Erfurt with a
+  recorded report, and questions to ask an agent afterwards.

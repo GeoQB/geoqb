@@ -1,6 +1,10 @@
 # Konzept: Agent-based GeoQB Operations
 
-Stand: 7. Dezember 2026 · Status: Entwurf zur Abstimmung
+Stand: 7. Dezember 2026 · Status: Phasen 0 bis 2 umgesetzt, Phase 3 läuft
+
+Dieses Konzept ist auf Deutsch, weil GeoQB in internen Demos einem deutschsprachigen Team
+gezeigt wird. Die englische Beschreibung für Nutzer steht in [Agents](AGENTS.md), die
+Werkzeugreferenz in [`geoqb-mcp/README.md`](../geoqb-mcp/README.md).
 
 ## 1. Ziel
 
@@ -15,6 +19,8 @@ Spielplätze, ÖPNV-Haltestellen und Hauptverkehrsstraßen hinzu, wartet auf den
 dann die am besten bewerteten Zellen ab.
 
 ## 2. Prüfung der Idee
+
+*Ausgangslage vor der Umsetzung. Die drei Lücken sind inzwischen geschlossen (Abschnitt 7).*
 
 **Die Idee trägt.** GeoQB passt gut zu Agenten, weil eine Schicht schon heute eine kleine,
 deklarative Definition ist (Tags, Gebiet, Auflösung) und weil alle Schichten über H3-Zellen
@@ -38,8 +44,11 @@ MCP-Server enthält keine Fachlogik und keinen eigenen Zustand.
 |---------|-----------|----------------------|
 | Schicht (Layer) | Eine Menge von Orten mit gleichem Thema in einem Gebiet, zum Beispiel alle Schulen im Umkreis von 15 km um Erfurt, abgebildet auf H3-Zellen. | `Layer` (vorhanden) |
 | Stapel (Stack) | Die Schichten, die ein Agent für eine Fragestellung kombiniert. Alle liegen auf demselben H3-Raster. | `Workspace` (vorhanden) |
-| Polarität | Ob eine Schicht den Wert eines Ortes erhöht (`positive`, etwa Parks) oder senkt (`negative`, etwa Industrie). Entspricht POS/NEG in pyGeoQB. | neues Feld am Layer |
-| Gewicht | Wie stark eine Schicht in eine Bewertung eingeht. | neues Feld am Layer |
+| Polarität | Ob eine Schicht den Wert eines Ortes erhöht (`positive`, etwa Parks) oder senkt (`negative`, etwa Industrie). Entspricht POS/NEG in pyGeoQB. | `polarity` am Layer |
+| Gewicht | Wie stark eine Schicht in eine Bewertung eingeht. | `weight` am Layer |
+| Reichweite | Entfernung, ab der ein Ort dieser Art nicht mehr zählt, etwa 500 m für Cafés. | `reach_m` am Layer |
+| Profil | Benannter Satz von Gewichten mit Vorzeichen für eine Gruppe von Menschen, etwa Familien oder Studierende. Ersetzt beim Abfragen Gewicht und Polarität der Schichten. | `Profile` je Workspace |
+| Wert | Zahl je Objekt: Kapazität, Attraktivität oder Zahl der Menschen. Aus einem OSM-Tag gelesen oder hochgeladen. | `value` am Feature, `value_tag` am Layer |
 
 Ein Stapel wird auf den vorhandenen `Workspace` abgebildet. Es braucht keine neue Entität.
 
@@ -49,8 +58,8 @@ Ein Stapel wird auf den vorhandenen `Workspace` abgebildet. Es braucht keine neu
 flowchart LR
     A[Fachagent] -- MCP --> M[GeoQB MCP-Server]
     M -- REST + API-Key --> API[GeoQB API]
-    API --> DB[(Postgres: Definitionen, Features, Zellen)]
-    API -- Aufbau --> OSM[Overpass / Sophox]
+    API --> DB[(SQLite oder Postgres: Definitionen, Features, Profile)]
+    API -- Aufbau --> OSM[Overpass]
     API -. Phase 4 .-> TG[(TigerGraph)]
 ```
 
@@ -58,8 +67,9 @@ flowchart LR
   Tool-Aufrufe in API-Aufrufe und kürzt Antworten auf eine für Agenten brauchbare Größe.
 - **API:** bleibt die einzige Stelle mit Fachlogik, Kontingenten und Zugriffsrechten.
   Dashboard und Agenten sehen dieselben Daten.
-- **Speicher in Phase 1:** Postgres. Features und Zell-Aggregate reichen für Zählen, Umkreis
-  und Bewertung. TigerGraph kommt erst dazu, wenn Graph-Analysen (Cluster, ähnliche Orte)
+- **Speicher:** eine relationale Datenbank, SQLite in der Demo, Postgres vorgesehen für den Betrieb (noch nicht erprobt). Die
+  Features mit ihrer H3-Zelle reichen für Zählen, Umkreis, Bewertung und die Modelle für
+  Angebot und Nachfrage. TigerGraph kommt erst dazu, wenn Graph-Analysen (Cluster, ähnliche Orte)
   gebraucht werden.
 
 ## 5. Arbeitsablauf eines Agenten
@@ -67,85 +77,114 @@ flowchart LR
 1. **Erkunden:** Welche Themen und Tags gibt es? (`geoqb_search_tags`)
 2. **Zusammenstellen:** Stapel für ein Gebiet anlegen, Schichten hinzufügen.
 3. **Aufbauen:** Die API lädt die Daten im Hintergrund. Der Agent fragt den Status ab.
-4. **Befragen:** Zellen, Umgebung eines Punktes, Bewertung, Vergleich.
+4. **Befragen:** Zellen, Umgebung eines Punktes, Bewertung, Vergleich von Profilen,
+   Angebot und Nachfrage, Marktanteile.
 5. **Aufräumen:** Stapel löschen oder für Menschen im Dashboard stehen lassen.
 
-## 6. Werkzeuge des MCP-Servers (Version 1)
+## 6. Werkzeuge des MCP-Servers
 
 Bewusst wenige Werkzeuge mit strukturierten Parametern. Freie Abfragesprachen (GSQL, SPARQL,
-Overpass QL) gibt es für Agenten in Version 1 nicht.
+Overpass QL) gibt es für Agenten nicht. Der Server hat 17 Werkzeuge; jedes ist ein oder zwei
+Aufrufe der API. Die vollständige Beschreibung steht in
+[`geoqb-mcp/README.md`](../geoqb-mcp/README.md).
 
 ### Erkunden
 
 | Werkzeug | Zweck | API |
 |----------|-------|-----|
-| `geoqb_search_tags(topic)` | Liefert passende OSM-Tags zu einem Thema, etwa „Gesundheit“ → `amenity=hospital`, `amenity=pharmacy`. Quelle ist ein gepflegter Katalog auf Basis der pyGeoQB-Profile (Environment, Leisure, Lifestyle, Services, Transport). | neu |
+| `geoqb_search_tags(query, topic)` | Liefert fertige Schicht-Definitionen zu einem Thema, etwa „Bibliothek“ → `amenity=library`, mit Vorschlägen für Polarität, Reichweite und Anzahl. Sucht deutsch und englisch. | `GET /catalog/tags` |
 
 ### Zusammenstellen und aufbauen
 
 | Werkzeug | Zweck | API |
 |----------|-------|-----|
-| `geoqb_create_stack(name, center, radius_km, resolution)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten. | `POST /workspaces`, erweitert um Gebiet |
-| `geoqb_add_layer(stack_id, name, tags, polarity, weight)` | Fügt eine Schicht hinzu und startet den Aufbau. | `POST /workspaces/{id}/layers`, vorhanden, Ingestion neu |
-| `geoqb_get_stack(stack_id)` | Zeigt Schichten mit Status, Anzahl der Features und Fehlermeldung. Damit wartet der Agent auf den Aufbau. | `GET /workspaces/{id}/layers`, vorhanden |
-| `geoqb_list_stacks()` | Zeigt die eigenen Stapel. | `GET /workspaces`, vorhanden |
-| `geoqb_remove_layer`, `geoqb_delete_stack` | Entfernt eigene Schichten oder Stapel. | vorhanden |
+| `geoqb_create_stack(name, center_lat, center_lon, radius_km, resolution)` | Legt einen Stapel für ein Gebiet an. Gebiet und Auflösung gelten für alle Schichten; die Daten werden 2 km über das Gebiet hinaus geladen. | `POST /workspaces` |
+| `geoqb_add_layer(stack_id, name, tags, polarity, weight, reach_m, max_count, value_tag)` | Fügt eine Schicht aus OpenStreetMap hinzu und startet den Aufbau. | `POST /workspaces/{id}/layers` |
+| `geoqb_upload_layer(stack_id, name, features, value_unit, source)` | Fügt eine Schicht aus eigenen Punkten mit Werten hinzu, vor allem für Nachfrage (Einwohner). Sofort fertig. | `POST /workspaces/{id}/layers/upload` |
+| `geoqb_get_stack(stack_id, wait_seconds)` | Zeigt Schichten mit Status, Anzahl der Objekte und Fehlermeldung; wartet auf Wunsch bis zu 120 s auf den Aufbau. | `GET /workspaces/{id}`, `GET /workspaces/{id}/layers` |
+| `geoqb_list_stacks()` | Zeigt die eigenen Stapel. | `GET /workspaces` |
+| `geoqb_remove_layer`, `geoqb_delete_stack` | Entfernt eigene Schichten oder Stapel. | `DELETE …` |
 
 ### Befragen
 
 | Werkzeug | Frage, die es beantwortet | API |
 |----------|---------------------------|-----|
-| `geoqb_describe_location(stack_id, lat, lon, ring)` | „Was liegt hier im Umkreis?“ Liefert je Schicht Anzahl und nächste Entfernung. | neu |
-| `geoqb_score_locations(stack_id, locations, weights?)` | „Wie gut ist dieser Ort, wie schneiden diese Orte im Vergleich ab?“ Gewichtete Bewertung aus positiven und negativen Schichten, mit Aufschlüsselung je Schicht. | neu |
-| `geoqb_top_cells(stack_id, limit, weights?)` | „Wo ist es am besten oder am schlechtesten?“ Liefert die bestbewerteten Zellen mit Koordinaten. | neu |
-| `geoqb_layer_stats(stack_id, layer_id?)` | „Wie viel ist da und wie ist es verteilt?“ Anzahl Features, belegte Zellen, Abdeckung. | neu |
+| `geoqb_layer_stats(stack_id)` | „Wie viel ist da und wie ist es verteilt?“ Anzahl Objekte, belegte Zellen, Abdeckung. | `GET …/query/stats` |
+| `geoqb_top_cells(stack_id, limit, order, reach_m, profile, layer_id)` | „Wo ist es am besten oder am schlechtesten?“ Bestbewertete Zellen mit Koordinaten und Beitrag jeder Schicht. | `GET …/query/top-cells` |
+| `geoqb_describe_location(stack_id, lat, lon, radius_m)` | „Was liegt hier im Umkreis?“ Je Schicht Anzahl, nächste Entfernung und die drei nächsten Orte. | `POST …/query/describe` |
+| `geoqb_score_locations(stack_id, locations, reach_m, profile, weights)` | „Wie gut sind diese Orte im Vergleich?“ Bewertung mit Aufschlüsselung je Schicht. | `POST …/query/score` |
 
-Jede Antwort enthält Datenquelle, Abrufzeitpunkt und den OSM-Lizenzhinweis, damit der Agent
-seine Aussagen belegen kann.
+### Profile
 
-## 7. Nötige Erweiterungen der API
+| Werkzeug | Zweck | API |
+|----------|-------|-----|
+| `geoqb_set_profile(stack_id, name, weights, description)` | Legt ein Profil an oder ersetzt es: Gewichte von −10 bis 10 je Schicht. | `PUT …/profiles/{name}` |
+| `geoqb_list_profiles(stack_id)` | Zeigt die Profile eines Stapels. | `GET …/profiles` |
+| `geoqb_compare_profiles(stack_id, profile_a, profile_b, limit, reach_m)` | „Wo sind sich zwei Gruppen uneinig?“ Ähnlichkeit der Bewertungen und die Zellen mit dem größten Unterschied. | `GET …/query/compare-profiles` |
 
-1. **API-Keys:** Erzeugen, Widerrufen und Prüfen auf Basis des vorhandenen Modells `APIKey`.
-   Ein Key gehört zu einem Benutzer und erbt dessen Kontingent.
-2. **Ingestion:** Overpass-Abfrage aus Tags und Gebiet, H3-Indexierung, Ablage der Features
-   und der Zähler je Zelle in Postgres. Bewusst ohne die schweren pyGeoQB-Abhängigkeiten.
-3. **Gebiet am Workspace:** Mittelpunkt, Radius und Auflösung, damit alle Schichten eines
-   Stapels deckungsgleich sind.
-4. **Polarität und Gewicht am Layer.**
-5. **Abfrage-Endpunkte:** die vier aus Abschnitt 6. Jeder Aufruf zählt gegen das vorhandene
-   Abfrage-Kontingent (`check_query_quota` existiert bereits, wird aber nicht aufgerufen).
-6. **Tag-Katalog:** statische, versionierte Liste, über einen Endpunkt lesbar.
+### Angebot und Nachfrage
+
+| Werkzeug | Frage, die es beantwortet | API |
+|----------|---------------------------|-----|
+| `geoqb_supply_demand(stack_id, supply_layer_id, demand_layer_id, catchment_m, decay, limit)` | „Reicht das Angebot für die Nachfrage, und wo fehlt es?“ Two-Step Floating Catchment Area (2SFCA). | `POST …/query/supply-demand` |
+| `geoqb_market_shares(stack_id, store_layer_id, demand_layer_id, candidate, locations, alpha, beta, max_distance_m, limit)` | „Wer gewinnt welchen Anteil, und was gewänne ein neuer Standort?“ Huff-Modell. | `POST …/query/huff` |
+
+Jede Antwort enthält Datenquelle, Abrufzeitpunkt und den OSM-Lizenzhinweis (`provenance`),
+damit der Agent seine Aussagen belegen kann. Wie die Werte berechnet werden, steht in
+[Methods](METHODS.md) (englisch).
+
+## 7. Erweiterungen der API
+
+Alle in Phase 1 geplanten Erweiterungen sind umgesetzt; dazu kamen Profile, Modelle für
+Angebot und Nachfrage und eigene Schichten.
+
+| Erweiterung | Stand |
+|---|---|
+| API-Keys | Umgesetzt. Erzeugen, Auflisten, Widerrufen; Übergabe als `X-API-Key` oder als Bearer-Token mit Präfix `gqb_`. Ein Key gehört zu einem Benutzer und teilt dessen Kontingent. |
+| Ingestion | Umgesetzt. Overpass-Abfrage aus Tags und Gebiet, H3-Indexierung, Ablage der Objekte in der Datenbank. Ohne pyGeoQB-Abhängigkeiten. |
+| Gebiet am Workspace | Umgesetzt. Mittelpunkt, Radius (höchstens 25 km) und Auflösung; Daten mit 2 km Rand. |
+| Polarität, Gewicht, Reichweite und Anzahl am Layer | Umgesetzt (`polarity`, `weight`, `reach_m`, `max_count`). |
+| Abfrage-Endpunkte | Umgesetzt: `describe`, `score`, `top-cells`, `stats`. Jeder Aufruf zählt gegen das Abfrage-Kontingent. |
+| Tag-Katalog | Umgesetzt. Statische Liste in `geoqb-api/app/catalog.py`, lesbar über `GET /catalog/tags`. |
+| Bewertung als Potential | Umgesetzt. Gauß-Abklingen bis zur Reichweite, die nächsten Objekte zählen abnehmend, Gewichte mit Vorzeichen. |
+| Profile | Umgesetzt. Benannte Gewichtssätze je Workspace, Vergleich zweier Profile Zelle für Zelle. |
+| Eigene Schichten und Werte | Umgesetzt. Hochladen von Punkten mit Werten; Werte aus OSM-Tags (`value_tag`). |
+| Angebot und Nachfrage, Wettbewerb | Umgesetzt. 2SFCA (`supply-demand`) und Huff-Modell (`huff`). |
 
 ## 8. Leitplanken
 
 | Risiko | Maßnahme |
 |--------|----------|
-| Ein Agent fordert riesige Gebiete an. | Obergrenze für den Radius, Vorschlag 25 km. Ablehnung mit klarer Meldung. |
-| Viele Agenten überlasten den öffentlichen Overpass-Dienst. | Zwischenspeicher je Tag und Gebiet, ein Abruf nach dem anderen, Wartezeit bei Drosselung. Für den Regelbetrieb eine eigene Overpass-Instanz einplanen. |
-| Antworten sprengen den Kontext des Agenten. | Feste Obergrenzen und Blättern in allen Listen. Standardmäßig Aggregate, keine Rohdaten. |
+| Ein Agent fordert riesige Gebiete an. | Obergrenze für den Radius von 25 km, Ablehnung mit klarer Meldung. Umgesetzt. |
+| Viele Agenten überlasten den öffentlichen Overpass-Dienst. | Zwischenspeicher je Tag und Gebiet für 24 Stunden, ein Abruf nach dem anderen je API-Prozess, mehrere Server der Reihe nach mit Wiederholung. Umgesetzt. Für den Regelbetrieb eine eigene Overpass-Instanz einplanen: die öffentlichen Server fallen oft aus. |
+| Antworten sprengen den Kontext des Agenten. | Feste Obergrenzen für alle Listen (`limit`), standardmäßig Aggregate statt Rohdaten. Blättern gibt es nicht. |
 | Ein Agent verändert fremde Daten. | Zugriff nur auf Stapel des eigenen Kontos, so wie die API es heute schon prüft. |
 | Kosten und Endlosschleifen. | Vorhandene Kontingente für Layer und Abfragen gelten auch für API-Keys. |
 | Agent wertet unvollständige Daten aus. | Abfragen auf Schichten, die noch aufgebaut werden, liefern einen eindeutigen Status statt leerer Ergebnisse. |
-| Falsche Schlüsse aus lückenhaften OSM-Daten. | `geoqb_layer_stats` zeigt die Abdeckung. Die Werkzeugbeschreibung weist darauf hin. |
+| Falsche Schlüsse aus lückenhaften OSM-Daten. | `geoqb_layer_stats` zeigt die Abdeckung. Die Werkzeugbeschreibungen weisen auf Lücken, Luftlinien und Annahmen hin. |
+| Falsche Schlüsse aus Annahmen. | Profilgewichte, Reichweiten und Huff-Exponenten sind nicht kalibriert. Antworten nennen die verwendeten Parameter und die Methode (`method`). |
 
 ## 9. Umsetzung in Phasen
 
-| Phase | Inhalt | Abnahme |
-|-------|--------|---------|
+| Phase | Inhalt | Stand |
+|-------|--------|-------|
 | 0 | API startet, Dashboard baut. | Erledigt. |
-| 1 | API abfragbar machen: Punkte 1 bis 6 aus Abschnitt 7. | Erledigt. Geprüft mit einem Lernort-Stapel für Erfurt gegen echte OpenStreetMap-Daten. |
-| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, lokal über stdio. | Erledigt. Geprüft über einen MCP-Client mit einem Stapel für Weimar. Der Durchlauf mit einem echten Agenten steht aus. |
-| 3 | Interne Demos mit Fachagenten. Erster Agent: Lernort-Analyse für Lernreisen, Rollenbeschreibung in `geoqb-mcp/agents/lernort-analyst.md`. | Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |
-| 4 | TigerGraph als zweiter Speicher, darauf Cluster und „Orte wie dieser“, außerdem Einmischen weiterer Daten wie Bevölkerungsdichte. | Neue Werkzeuge `geoqb_find_similar` und `geoqb_clusters`. |
+| 1 | API abfragbar machen: Abschnitt 7. | Erledigt. Geprüft mit einem Lernort-Stapel für Erfurt gegen echte OpenStreetMap-Daten. |
+| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, lokal über stdio. | Erledigt. 17 Werkzeuge. Geprüft über den MCP-Python-Client gegen die lokale Demo-API. |
+| 2a | Bewertung als Potential mit Profilen, Modelle für Angebot und Nachfrage (2SFCA) und Wettbewerb (Huff), eigene Schichten. | Erledigt. Durchlauf für Erfurt in `demo/analysis/` mit aufgezeichnetem Bericht. |
+| 2b | Demo mit einem Befehl: `demo/start.sh` startet die API auf SQLite, legt ein Demo-Konto mit API-Key an und verbindet einen Agenten über `.mcp.json`. | Erledigt. |
+| 3 | Interne Demos mit Fachagenten. Erster Agent: Lernort-Analyse für Lernreisen, Rollenbeschreibung in `geoqb-mcp/agents/lernort-analyst.md`. | Läuft. Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |
+| 4 | TigerGraph als zweiter Speicher, darauf Cluster und „Orte wie dieser“, außerdem Einmischen weiterer Daten wie Bevölkerungsdichte. | Offen. Neue Werkzeuge `geoqb_find_similar` und `geoqb_clusters`. |
 
 ## 10. Offene Entscheidungen
 
-1. **Speicher in Phase 1.** Empfehlung: Postgres, TigerGraph erst in Phase 4. Die Demos
-   hängen dann nicht an einer TigerGraph-Instanz.
-2. **Betrieb des MCP-Servers.** Empfehlung: zuerst lokal über stdio für die internen Demos.
+1. **Speicher.** Entschieden und umgesetzt: relationale Datenbank (SQLite in der Demo,
+   Postgres vorgesehen für den Betrieb), TigerGraph erst in Phase 4. Die Demos hängen nicht an einer
+   TigerGraph-Instanz.
+2. **Betrieb des MCP-Servers.** Umgesetzt: lokal über stdio für die internen Demos.
    Ein gehosteter Server über HTTP folgt, sobald mehrere Teams ihn nutzen.
-3. **Gebiet per Ortsname.** In Version 1 übergibt der Agent Koordinaten. Die Auflösung von
+3. **Gebiet per Ortsname.** Heute übergibt der Agent Koordinaten. Die Auflösung von
    Ortsnamen bräuchte einen Geocoding-Dienst und damit eine weitere externe Abhängigkeit.
 4. **Geteilte Schichten.** Sollen Agenten Schichten anderer Agenten wiederverwenden dürfen?
-   Version 1 teilt nur den Zwischenspeicher der Rohdaten, nicht die Stapel.
+   Heute teilen Konten nur den Zwischenspeicher der Rohdaten, nicht die Stapel.
 5. **Tag-Katalog.** Wer pflegt die Zuordnung von Themen zu Tags und der Polarität?

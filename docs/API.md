@@ -1,0 +1,197 @@
+# API
+
+The GeoQB REST API in `geoqb-api/`. This page covers authentication, quotas, errors and the
+list of endpoints. For a walk through every query with real output see
+[Getting started](GETTING_STARTED.md); for what the numbers mean see [Methods](METHODS.md).
+
+## Schema and interactive docs
+
+- `GET /openapi.json` returns the full OpenAPI schema, with every request and response field.
+  It is always served.
+- `/docs` (Swagger UI) and `/redoc` are only served when the API runs with `DEBUG=true`. The
+  demo (`demo/start.sh`) does not set it, so `/docs` returns 404 there unless you start the
+  demo with `DEBUG=true demo/start.sh` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
+  You can also load `/openapi.json` into any OpenAPI viewer.
+
+## Authentication
+
+All endpoints except `/health`, `/`, `/openapi.json`, signup and login need credentials. There
+are two kinds, and both act as the user who owns them.
+
+### Login token (people, the dashboard)
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "you@example.com", "password": "at-least-8-chars", "full_name": "Your Name"}'
+```
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "you@example.com", "password": "at-least-8-chars"}'
+```
+
+```json
+{"access_token": "eyJhbGciOiJIUzI1NiIs…", "token_type": "bearer"}
+```
+
+Send the token as `Authorization: Bearer <token>`. It expires after
+`ACCESS_TOKEN_EXPIRE_MINUTES` (30 by default). There is no refresh token; log in again.
+`POST /auth/logout` exists but does nothing on the server: the token stays valid until it
+expires.
+
+Signup creates an active account on the free plan right away. There is no e-mail
+verification and no password reset.
+
+### API key (scripts, agents)
+
+Create a key with a login token. The secret is shown once and stored only as a hash:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/api-keys \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name": "my-agent", "expires_in_days": 90}'
+```
+
+```json
+{"id": "…", "name": "my-agent", "is_active": true, "last_used_at": null,
+ "created_at": "…", "expires_at": "…", "key": "gqb_…"}
+```
+
+`expires_in_days` is optional (1 to 3650); without it the key does not expire. Send the key
+either way:
+
+```
+X-API-Key: gqb_…
+Authorization: Bearer gqb_…
+```
+
+A Bearer value that starts with `gqb_` is treated as an API key, anything else as a login
+token. `GET /api-keys` lists keys without secrets; `DELETE /api-keys/{id}` deletes a key, and
+it stops working at once.
+
+An API key has the full rights of its user, including creating further keys and deleting
+workspaces. Give each agent or script its own key so that you can revoke it alone.
+
+## Ownership
+
+Every workspace belongs to one user. A user only sees their own workspaces, layers, profiles
+and query results; another user's workspace id answers 404. There is no sharing between
+accounts.
+
+## Quotas
+
+Each account has a plan with two limits ([Configuration](CONFIGURATION.md#quotas)):
+
+- **Layers**: the number of layers that exist across all workspaces of the account. Creating
+  or uploading a layer beyond it answers 403. Deleting a layer frees a slot.
+- **Queries**: every request to a `/query/...` endpoint counts, also ones that fail later with
+  404 or 422 for a missing profile or layer. The count resets on the first day of each month
+  (UTC). Beyond the limit, queries answer 403.
+
+Listing, reading and changing workspaces, layers and profiles does not count. There is no
+endpoint that reports current usage.
+
+## Errors
+
+Errors are JSON with a `detail` field.
+
+| Status | When | `detail` |
+|---|---|---|
+| 400 | Signup with an e-mail that exists | `"Email already registered"` |
+| 401 | Wrong password, invalid or expired token, unknown or expired API key | `"Incorrect email or password"`, `"Could not validate credentials"` |
+| 403 | No credentials at all | `"Not authenticated"` |
+| 403 | Quota exceeded | `"Layer limit reached (5/5). …"`, `"Query limit reached (100/100 this month). …"` |
+| 404 | Workspace, layer, profile or key not found, or not yours; a query names a layer that is not built yet | e.g. `"Workspace not found"`, `"The supply layer was not found or is not built yet"` |
+| 409 | `reingest` on an uploaded layer | `"Uploaded layers cannot be re-ingested. Upload the data again."` |
+| 422 | Invalid input: field validation, tags with characters outside the allowed set, an area that is too large, a stack with more than 50 000 cells to rank, a demand layer without demand | a message, or for field validation a list of `{loc, msg, type}` plus the request `body` |
+| 500 | Database error | `"Database error occurred"` |
+
+A layer that cannot be built is **not** an HTTP error: creating it answers 201, and the layer
+later has `status: "failed"` and an `error_message` that names each Overpass server and what
+went wrong.
+
+## Responses of queries
+
+Every query answer has the same frame:
+
+| Field | Content |
+|---|---|
+| `workspace_id`, `workspace_name` | The stack |
+| (query-specific fields) | See below and [Methods](METHODS.md) |
+| `method` | For score, top-cells, compare-profiles, supply-demand and huff: a one-paragraph description of the method |
+| `layers_not_ready` | Layers that are pending, processing or failed and were left out |
+| `provenance` | Source, license and fetch time per layer ([Concepts](CONCEPTS.md#provenance)) |
+
+## Endpoints
+
+All paths below are relative to the API's base URL, for example `http://127.0.0.1:8000`.
+`{workspace_id}` is the id of a workspace (an agent's `stack_id`).
+
+The table is generated from the OpenAPI schema by
+[`docs/scripts/api_endpoints.py`](scripts/api_endpoints.py); do not edit it by hand. Run
+`geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check` to see whether it is
+current.
+
+<!-- BEGIN ENDPOINTS -->
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| `GET` | `/health` | no | Health check endpoint. |
+| `GET` | `/` | no | Root endpoint. |
+| `POST` | `/api/v1/auth/signup` | no | Create a new user account. |
+| `POST` | `/api/v1/auth/login` | no | Authenticate user and return access token. |
+| `GET` | `/api/v1/auth/me` | yes | Get current user information. |
+| `POST` | `/api/v1/auth/logout` | yes | Logout current user. |
+| `GET` | `/api/v1/workspaces` | yes | List all workspaces for the current user. |
+| `POST` | `/api/v1/workspaces` | yes | Create a new workspace. |
+| `GET` | `/api/v1/workspaces/{workspace_id}` | yes | Get workspace by ID. |
+| `PATCH` | `/api/v1/workspaces/{workspace_id}` | yes | Update workspace details. |
+| `DELETE` | `/api/v1/workspaces/{workspace_id}` | yes | Delete a workspace and all its layers. |
+| `GET` | `/api/v1/workspaces/{workspace_id}/layers` | yes | List all layers in a workspace. |
+| `POST` | `/api/v1/workspaces/{workspace_id}/layers` | yes | Create a new layer in a workspace. |
+| `POST` | `/api/v1/workspaces/{workspace_id}/layers/upload` | yes | Create a layer from your own points instead of OpenStreetMap. |
+| `GET` | `/api/v1/workspaces/{workspace_id}/layers/{layer_id}` | yes | Get layer details by ID. |
+| `PATCH` | `/api/v1/workspaces/{workspace_id}/layers/{layer_id}` | yes | Update layer details. |
+| `DELETE` | `/api/v1/workspaces/{workspace_id}/layers/{layer_id}` | yes | Delete a layer. |
+| `POST` | `/api/v1/workspaces/{workspace_id}/layers/{layer_id}/reingest` | yes | Trigger re-ingestion of layer data. |
+| `PUT` | `/api/v1/workspaces/{workspace_id}/profiles/{name}` | yes | Create or replace a profile: a named set of signed layer weights. |
+| `DELETE` | `/api/v1/workspaces/{workspace_id}/profiles/{name}` | yes | Delete a profile. |
+| `GET` | `/api/v1/workspaces/{workspace_id}/profiles` | yes | List the profiles of a workspace. |
+| `POST` | `/api/v1/workspaces/{workspace_id}/query/describe` | yes | What is around a point? |
+| `POST` | `/api/v1/workspaces/{workspace_id}/query/score` | yes | Score points between -1 and 1 and rank them. |
+| `GET` | `/api/v1/workspaces/{workspace_id}/query/top-cells` | yes | Where is it best, or worst? |
+| `GET` | `/api/v1/workspaces/{workspace_id}/query/compare-profiles` | yes | Where do two profiles disagree? |
+| `POST` | `/api/v1/workspaces/{workspace_id}/query/supply-demand` | yes | Is there enough supply for the demand, and where is it short? |
+| `POST` | `/api/v1/workspaces/{workspace_id}/query/huff` | yes | Who wins which share of the demand, and what would a new site capture? |
+| `GET` | `/api/v1/workspaces/{workspace_id}/query/stats` | yes | How much data is there, and how is it spread? |
+| `GET` | `/api/v1/api-keys` | yes | List the current user's API keys, without secrets. |
+| `POST` | `/api/v1/api-keys` | yes | Create an API key. |
+| `DELETE` | `/api/v1/api-keys/{key_id}` | yes | Revoke an API key. It stops working immediately. |
+| `GET` | `/api/v1/catalog/tags` | yes | Find ready-made layer definitions. |
+<!-- END ENDPOINTS -->
+
+## Query parameters at a glance
+
+Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/query.py`.
+
+| Query | Parameters |
+|---|---|
+| `POST …/query/describe` | `lat`, `lon`, `radius_m` (1000, ≤ 10 000) |
+| `POST …/query/score` | `locations` (1 to 50 of `{lat, lon, label}`), `reach_m` (1000, ≤ 10 000), `profile`, `weights` (`{layer_id: weight}`) |
+| `GET …/query/top-cells` | `limit` (10, ≤ 50), `order` (`best` or `worst`), `reach_m` (1000, ≤ 10 000), `profile`, `layer_id` |
+| `GET …/query/compare-profiles` | `profile_a`, `profile_b` (both required), `limit` (5, ≤ 25), `reach_m` (1000) |
+| `GET …/query/stats` | none |
+| `POST …/query/supply-demand` | `supply_layer_id`, `demand_layer_id`, `catchment_m` (1500, ≤ 10 000), `decay` (`gaussian` or `step`), `limit` (10, ≤ 50) |
+| `POST …/query/huff` | `store_layer_id`, `demand_layer_id`, `alpha` (1, 0 to 5), `beta` (2, 0 to 5), `max_distance_m` (5000, ≤ 10 000), `candidate` (`{lat, lon, attractiveness, label}`), `locations` (≤ 20), `limit` (10, ≤ 50) |
+
+Layer fields (`POST …/layers`): `name`, `layer_type` (any short text), `tags`, `bbox`
+(optional with a workspace area), `resolution` (9), `polarity` (`positive`), `weight` (1, 0 to
+100), `reach_m`, `max_count` (3, 1 to 5), `value_tag`.
+
+Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
+`{lat, lon, value, name}`), `value_unit`, `source`, `resolution`, `polarity`, `weight`,
+`reach_m`, `max_count`. The points may span at most about 54 km in each direction.
+
+Profile (`PUT …/profiles/{name}`): `weights` (`{layer_id: weight}`, −10 to 10, at least one),
+`description`. Layer ids must belong to the workspace.
