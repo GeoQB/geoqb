@@ -215,7 +215,13 @@ class OverpassCache(Base):
 
 
 class UsageEvent(Base):
-    """Usage tracking for billing and quotas."""
+    """
+    Usage tracking for billing and quotas.
+
+    Events of type example_created also mark an account's copy of an example
+    stack (resource_id is the workspace, metadata.example the example's id);
+    the API finds the copy through them. Keep them while the workspace exists.
+    """
 
     __tablename__ = "usage_events"
 

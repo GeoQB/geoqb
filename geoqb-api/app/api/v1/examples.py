@@ -39,22 +39,23 @@ EVENT = "example_created"
 
 
 def _copy_of(db: Session, user: User, example_id: str) -> Optional[Workspace]:
-    """The user's workspace of this example, if it still exists."""
-    events = (
-        db.query(UsageEvent)
-        .filter(UsageEvent.user_id == user.id, UsageEvent.event_type == EVENT)
-        .order_by(UsageEvent.created_at.desc())
+    """
+    The user's copy of this example, if it still exists. Should two set-ups
+    at the same moment have made two copies, the older one is the copy.
+    """
+    rows = (
+        db.query(UsageEvent, Workspace)
+        .join(Workspace, Workspace.id == UsageEvent.resource_id)
+        .filter(
+            UsageEvent.user_id == user.id,
+            UsageEvent.event_type == EVENT,
+            Workspace.user_id == user.id,
+        )
+        .order_by(UsageEvent.created_at, UsageEvent.id)
         .all()
     )
-    for event in events:
-        if (event.extra_metadata or {}).get("example") != example_id:
-            continue
-        workspace = (
-            db.query(Workspace)
-            .filter(Workspace.id == event.resource_id, Workspace.user_id == user.id)
-            .first()
-        )
-        if workspace is not None:
+    for event, workspace in rows:
+        if (event.extra_metadata or {}).get("example") == example_id:
             return workspace
     return None
 
@@ -89,7 +90,7 @@ def _describe(example: dict, workspace_id: Optional[str]) -> dict:
 
 
 def _remove(db: Session, workspace_id: str) -> None:
-    """Delete a workspace of an example that was not set up completely."""
+    """Delete a workspace that was made for an example but is not kept."""
     db.rollback()
     try:
         workspace = db.query(Workspace).filter(Workspace.id == workspace_id).first()
@@ -273,6 +274,15 @@ async def set_up_example(
         # The builds queued so far never run: an error answer drops them.
         _remove(db, created.id)
         raise
+
+    # Two set-ups at the same moment, for example on two API processes, both
+    # find no copy and both make one. The older copy stays; this one is removed
+    # again, and its queued builds find no layer and stop.
+    copy = _copy_of(db, current_user, example_id)
+    if copy is not None and copy.id != created.id:
+        _remove(db, created.id)
+        response.status_code = status.HTTP_200_OK
+        return _setup(db, example, copy, created=False)
 
     workspace = db.query(Workspace).filter(Workspace.id == created.id).first()
     return _setup(db, example, workspace, created=True)

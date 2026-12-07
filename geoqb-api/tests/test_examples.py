@@ -281,6 +281,44 @@ def test_set_up_again_after_deleting_it(client, auth_headers):
     assert second["workspace"]["id"] != first["workspace"]["id"]
 
 
+def test_simultaneous_set_ups_keep_one_copy(
+    client, auth_headers, test_db, fake_overpass, monkeypatch
+):
+    """
+    Two set-ups at the same moment, as on two API processes, both find no copy
+    and both make one. The one that finishes second sees the older copy,
+    removes its own and answers with the older one.
+    """
+    from app.api.v1 import examples as examples_api
+    from app.models import Layer
+    from app.services import quota
+
+    monkeypatch.setattr(quota.settings, "FREE_PLAN_LAYER_LIMIT", 50)
+    first = _set_up(client, auth_headers)
+
+    # The second request looked for a copy before the first one had made it
+    real_copy_of = examples_api._copy_of
+    lookups = []
+
+    def copy_not_made_yet(db, user, example_id):
+        lookups.append(example_id)
+        return None if len(lookups) == 1 else real_copy_of(db, user, example_id)
+
+    monkeypatch.setattr(examples_api, "_copy_of", copy_not_made_yet)
+    second = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert second["created"] is False
+    assert second["workspace"]["id"] == first["workspace"]["id"]
+    assert len(second["layers"]) == 4
+
+    workspaces = client.get("/api/v1/workspaces", headers=auth_headers).json()
+    assert [w["id"] for w in workspaces] == [first["workspace"]["id"]]
+    assert test_db.query(Layer).count() == 4
+    listed = client.get("/api/v1/examples", headers=auth_headers).json()
+    assert listed[0]["workspace_id"] == first["workspace"]["id"]
+    # The removed copy's builds found no layer: only the first copy's ran
+    assert len(fake_overpass) == 4
+
+
 def test_examples_are_per_account(client, auth_headers, test_db):
     mine = _set_up(client, auth_headers)
     other = _headers_for(test_db, "other@example.com")
