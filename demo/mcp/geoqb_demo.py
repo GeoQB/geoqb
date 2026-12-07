@@ -366,7 +366,11 @@ class Demo:
             {"stack_id": self.stack_id, "lat": lat, "lon": lon, "radius_m": 500},
         )
         self.calls += 1
-        layers = (data.structured_content or {}).get("layers", [])
+        if data.is_error:
+            return f"{lat:.4f}, {lon:.4f}"
+        # Not every answer carries structured content; the text always does
+        parsed = data.structured_content or json.loads(data.content[0].text)
+        layers = parsed.get("layers", [])
         for layer in layers:
             if layer["layer_id"] == self.id(stops_key):
                 for feature in layer["nearest"]:

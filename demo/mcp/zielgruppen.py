@@ -66,6 +66,22 @@ HOUSING_LIMIT = (
     "belastbare Aussage lädt man eigene Zahlen mit `geoqb_upload_layer` hoch."
 )
 
+# The catalog entry for parks also matches leisure=garden, which in practice is
+# mostly private gardens. The demos that mean public green space use this.
+PARKS = dict(
+    key="parks",
+    name="Parks",
+    tags={"leisure": "park"},
+    reach_m=800,
+    max_count=2,
+    why="nur öffentliche Parks; der Katalogeintrag zählt auch Gärten mit",
+)
+
+ON_STOP_NOTE = (
+    "Weil die Orte auf Haltestellen liegen, ist das ÖPNV-Potenzial überall "
+    "nahe 1 und unterscheidet sie nicht."
+)
+
 # Candidate points are named after a public transport stop next to them. The
 # coordinates are those of the stop in OpenStreetMap.
 STOP = {
@@ -228,7 +244,7 @@ LISTINGS = [
 ]
 LISTING_NOTE = (
     "Die drei Inserate sind angenommen. Ihre Koordinaten sind die einer "
-    "Haltestelle im jeweiligen Stadtteil."
+    "Haltestelle im jeweiligen Stadtteil. " + ON_STOP_NOTE
 )
 
 EVERYDAY = [
@@ -236,7 +252,7 @@ EVERYDAY = [
     dict(key="oepnv", name="ÖPNV-Haltestellen", catalog="public_transport", why="Anbindung"),
     dict(key="schulen", name="Schulen", catalog="schools", why="für Familien"),
     dict(key="kitas", name="Kitas", catalog="childcare", why="für Familien"),
-    dict(key="parks", name="Parks", catalog="parks", why="Erholung"),
+    {**PARKS, "why": PARKS["why"] + "; Erholung"},
     dict(key="gesundheit", name="Ärzte und Apotheken", catalog="healthcare", why="Versorgung"),
     dict(key="spiel", name="Spiel- und Sportplätze", catalog="playgrounds_and_sports", why="Freizeit"),
     dict(key="strassen", name="Autobahnen und Schnellstraßen", catalog="major_roads", polarity="negative", why="Lärm, zählt negativ"),
@@ -248,8 +264,9 @@ async def inserate(demo: Demo) -> None:
         demo,
         "Lagebeschreibung Inserate Erfurt",
         "Umgebungstexte und Lage-Score für Wohnungsinserate.",
-        "Für eine Lagebeschreibung reichen Schichten aus dem Katalog. Ich "
-        "übernehme Tags, Reichweite und max_count unverändert.",
+        "Für eine Lagebeschreibung reichen fast überall Schichten aus dem "
+        "Katalog. Nur Parks definiere ich selbst, weil der Katalogeintrag auch "
+        "Gärten mitzählt.",
         EVERYDAY,
     )
 
@@ -296,8 +313,7 @@ async def inserate(demo: Demo) -> None:
             "einer Schule.",
             "Die Zahlen zählen Einträge in OpenStreetMap, nicht Einrichtungen, wie "
             "man sie im Alltag zählt: Eine Haltestelle besteht aus mehreren "
-            "Einträgen (je Bahnsteig und Halteposition), und unter „Parks“ fallen "
-            "laut Schritt 3 überwiegend als Garten getaggte Flächen.",
+            "Einträgen (je Bahnsteig und Halteposition).",
         ],
     )
 
@@ -386,7 +402,7 @@ async def kaeuferprofile(demo: Demo) -> None:
 # -- 05 event and offsite planning ----------------------------------------------
 
 VENUES = [at("Messe"), at("egapark"), at("Stadtmuseum/Kaisersaal"), at("Zughafen Kulturbahnhof"), at("Thüringenhalle")]
-VENUE_NOTE = "Die Orte sind nach der Haltestelle benannt, deren Koordinaten sie tragen."
+VENUE_NOTE = "Die Orte sind nach der Haltestelle benannt, deren Koordinaten sie tragen. " + ON_STOP_NOTE
 
 
 async def veranstaltung(demo: Demo) -> None:
@@ -396,14 +412,14 @@ async def veranstaltung(demo: Demo) -> None:
         dict(key="cafes", name="Cafés", catalog="cafes", weight=0.5, why="Pausen"),
         dict(key="oepnv", name="ÖPNV-Haltestellen", catalog="public_transport", weight=1, why="Anreise in der Stadt"),
         dict(key="bahnhof", name="Bahnhöfe", tags={"railway": "station"}, reach_m=3000, max_count=1, weight=1, why="Anreise von außerhalb; einer reicht, darf weiter weg sein"),
-        dict(key="parks", name="Parks", catalog="parks", weight=0.5, why="Programm im Freien"),
+        {**PARKS, "weight": 0.5},
     ]
     await compose(
         demo,
         "Tagungsorte Erfurt",
         "Welcher Veranstaltungsort hat Unterkunft, Essen und Anreise in Laufweite?",
         "Restaurants und Bahnhöfe stehen nicht im Katalog, ich definiere sie "
-        "selbst. Für Bahnhöfe setze ich eine große Reichweite und max_count 1: "
+        "selbst; bei Parks lasse ich die Gärten des Katalogeintrags weg. Für Bahnhöfe setze ich eine große Reichweite und max_count 1: "
         "Einer genügt.",
         specs,
     )
@@ -466,19 +482,19 @@ async def buero(demo: Demo) -> None:
         dict(key="kitas", name="Kitas", catalog="childcare", why="Eltern im Team"),
         dict(key="lebensmittel", name="Lebensmittel", catalog="groceries", weight=0.5, why="Einkauf auf dem Heimweg"),
         dict(key="fitness", name="Fitnessstudios", tags={"leisure": "fitness_centre"}, reach_m=1000, max_count=2, weight=0.5, why="Ausgleich"),
-        dict(key="parks", name="Parks", catalog="parks", weight=0.5, why="Pause im Grünen"),
+        {**PARKS, "weight": 0.5},
     ]
     await compose(
         demo,
         "Bürostandort Erfurt",
         "Welche von vier Adressen passt zu unserem Team?",
-        "Drei Schichten definiere ich selbst (Bahnhöfe, Restaurants, "
-        "Fitnessstudios), der Rest kommt aus dem Katalog.",
+        "Vier Schichten definiere ich selbst (Bahnhöfe, Restaurants, "
+        "Fitnessstudios, Parks ohne Gärten), der Rest kommt aus dem Katalog.",
         specs,
     )
 
     step(4, "Vier Adressen mit den Standardgewichten")
-    note("Die Adressen sind angenommen; ihre Koordinaten sind die der genannten Haltestelle.")
+    note("Die Adressen sind angenommen; ihre Koordinaten sind die der genannten Haltestelle. " + ON_STOP_NOTE)
     data = await score(demo, OFFICES)
     potential_matrix(demo, data, [s["key"] for s in specs])
     best_candidate = data["locations"][0]
@@ -544,7 +560,13 @@ async def gaps(demo: Demo, catchment_m: float, decay: str, limit: int, shown: st
 
 
 def summary_table(summary: dict, labels: Dict[str, str]) -> None:
-    table(["Kennzahl", "Wert"], [[label, summary.get(key)] for key, label in labels.items()])
+    rows = []
+    for key, label in labels.items():
+        value = summary.get(key)
+        if key.startswith("share_") and value is not None:
+            value = f"{value * 100:.1f} %"
+        rows.append([label, value])
+    table(["Kennzahl", "Wert"], rows)
 
 
 async def einzelhandel(demo: Demo) -> None:
@@ -656,16 +678,14 @@ async def kita(demo: Demo) -> None:
     data = await gaps(demo, 1000, "gaussian", 30)
     summary = data["summary"]
     summary_table(summary, {"facilities": "Kitas", "total_capacity": "Summe der Kapazität", "demand_cells": "Zellen mit Nachfrage", "total_demand": "Nachfrage gesamt (Gebäude × Geschosse)", "share_of_demand_without_access": "Anteil der Nachfrage ohne Kita in 1000 m"})
-    if summary["total_capacity"] <= summary["facilities"]:
+    mean_capacity = summary["total_capacity"] / summary["facilities"]
+    if mean_capacity < 10:
         note(
-            "Die Summe der Kapazität ist nicht größer als die Zahl der Kitas: Das "
-            "Tag `capacity` ist praktisch nirgends eingetragen, jede Kita zählt als 1."
-        )
-    else:
-        note(
-            f"Im Mittel {summary['total_capacity'] / summary['facilities']:.1f} je Kita. "
-            "Kitas ohne das Tag `capacity` zählen als 1, große und kleine "
-            "Einrichtungen sind also nur dort unterscheidbar, wo es eingetragen ist."
+            f"Summe der Kapazität {summary['total_capacity']} bei "
+            f"{summary['facilities']} Kitas: Das Tag `capacity` ist kaum gepflegt, "
+            "fast jede Kita zählt als 1. Die Auswertung vergleicht also im "
+            "Wesentlichen die Zahl der Einrichtungen mit der Nachfrage, nicht "
+            "die Zahl der Plätze."
         )
 
     step(5, "Wo ist es knapp, wo gut?")

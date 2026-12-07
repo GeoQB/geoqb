@@ -18,6 +18,7 @@ from app.schemas import (
 )
 from app.services import query as query_service
 from app.services import spatial_models
+from app.services.geo import haversine_m
 from app.services.quota import check_query_quota
 
 router = APIRouter(tags=["query"])
@@ -377,6 +378,19 @@ def _layer_index(indexes, layer_id: str, role: str):
 def _demand(workspace: Workspace, indexes, demand_index):
     resolution = query_service.stack_resolution(workspace, indexes)
     cells = spatial_models.aggregate_demand(demand_index, resolution)
+    # Layers are loaded with a margin around the area so that supply near the
+    # edge is complete. Demand in that margin is left out: its own supply
+    # farther out is not loaded, so it would wrongly count as underserved.
+    if workspace.center_lat is not None and workspace.radius_km is not None:
+        radius_m = workspace.radius_km * 1000
+        cells = [
+            cell
+            for cell in cells
+            if haversine_m(
+                workspace.center_lat, workspace.center_lon, cell.lat, cell.lon
+            )
+            <= radius_m
+        ]
     if not cells:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
