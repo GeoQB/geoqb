@@ -112,11 +112,13 @@ def test_layer_answers_say_when_a_build_stopped(
     was last changed before this process started waits for a build that no
     longer runs; the answers say so. A build of this process does not count.
     """
-    from datetime import datetime
+    from datetime import datetime, timezone
 
     from app.models import LayerStatus
 
     url = f"/api/v1/workspaces/{test_workspace.id}/layers"
+    # The API's times are UTC without a time zone
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     def stopped(layer_status, updated_at):
         test_layer.status = layer_status
@@ -133,8 +135,8 @@ def test_layer_answers_say_when_a_build_stopped(
     assert stopped(LayerStatus.PENDING, before_start) is True
     assert stopped(LayerStatus.PROCESSING, before_start) is True
     # Queued or building in this process
-    assert stopped(LayerStatus.PENDING, datetime.utcnow()) is False
-    assert stopped(LayerStatus.PROCESSING, datetime.utcnow()) is False
+    assert stopped(LayerStatus.PENDING, now) is False
+    assert stopped(LayerStatus.PROCESSING, now) is False
     # Not waiting for a build at all
     assert stopped(LayerStatus.COMPLETED, before_start) is False
     assert stopped(LayerStatus.FAILED, before_start) is False
