@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/lib/store'
 import { User, Mail, Lock, Save, AlertCircle, CheckCircle2 } from 'lucide-react'
 
 export default function SettingsPage() {
+  const router = useRouter()
   const { user } = useAuthStore()
   const [activeTab, setActiveTab] = useState('profile')
   const [saved, setSaved] = useState(false)
@@ -143,7 +145,7 @@ export default function SettingsPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => window.location.href = '/dashboard/billing'}
+                        onClick={() => router.push('/dashboard/billing')}
                         className="text-blue-400 hover:text-blue-300 text-sm font-medium"
                       >
                         Upgrade →

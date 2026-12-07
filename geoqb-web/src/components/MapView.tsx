@@ -46,7 +46,6 @@ export default function MapView({
   const overlays = useRef<LayerGroup | null>(null)
   const leaflet = useRef<typeof import('leaflet') | null>(null)
   const pick = useRef(onPick)
-  pick.current = onPick
   const fitted = useRef('')
 
   const draw = () => {
@@ -116,7 +115,12 @@ export default function MapView({
     }
   }
   const drawRef = useRef(draw)
-  drawRef.current = draw
+  // Refs may not be written during render. This effect runs before the ones below, so they
+  // and the Leaflet click handler always use the current callbacks.
+  useEffect(() => {
+    pick.current = onPick
+    drawRef.current = draw
+  })
 
   useEffect(() => {
     let cancelled = false
