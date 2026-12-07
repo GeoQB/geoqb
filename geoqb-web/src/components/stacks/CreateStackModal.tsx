@@ -10,11 +10,12 @@ import { Field, Notice, buttonPrimary, buttonSecondary, inputClass } from '@/com
 
 const MapView = dynamic(() => import('@/components/MapView'), { ssr: false })
 
-// Edge length of one hexagon, to make the resolution tangible
+// Width of one hexagon (twice its edge), to make the resolution tangible. The uses are
+// those of docs/CONCEPTS.md; the API accepts 7 to 10.
 const RESOLUTIONS = [
-  { value: 8, label: '8 · coarse, cells ~920 m' },
-  { value: 9, label: '9 · neighbourhood, cells ~350 m' },
-  { value: 10, label: '10 · fine, cells ~130 m' },
+  { value: 8, label: '8 · regions and small towns, cells ~920 m' },
+  { value: 9, label: '9 · cities, cells ~350 m (default)' },
+  { value: 10, label: '10 · neighborhoods, cells ~130 m' },
 ]
 
 export default function CreateStackModal({
@@ -115,7 +116,7 @@ export default function CreateStackModal({
 
           <Field
             label="Area"
-            help="Click the map to set the center, then choose the radius. Layers load data up to 2 km beyond it, so that scores at the edge are not too low."
+            help="Click the map to set the center, then choose the radius. Layers load the square around it, at least 2 km beyond the circle, so that scores at the edge are not too low."
             error={centerError}
           >
             <MapView
