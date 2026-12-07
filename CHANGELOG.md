@@ -148,6 +148,11 @@ Changes since the last state of `main` (merge of pull request #6).
   `@deck.gl/layers`, `mapbox-gl`, `react-map-gl`, `recharts` and `date-fns`, and the CSS
   rules for Mapbox GL. The maps use Leaflet.
 
+### Security
+
+- The release checklist in [RELEASING](RELEASING.md) includes a check for credentials in
+  images, PDFs and archives, which secret scanners do not read.
+
 ### Notes for upgrading
 
 - There are no database migrations. Databases created before the first changes on this list

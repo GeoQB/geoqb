@@ -41,4 +41,5 @@ What the API does today, so that you can judge where to run it:
   these values anywhere else. `demo/.data/` and `.mcp.json` are ignored by git.
 - The values in `.env.example`, `docker-compose.dev.yml` and `k8s/secrets.yaml.example` are
   placeholders for local development; replace them for any shared deployment.
-- pyGeoQB keeps its service credentials in `pyGeoQB/env/env.sh`, which is ignored by git.
+- pyGeoQB keeps its service credentials in `pyGeoQB/env/env.sh`, which is ignored by git. Do
+  not commit it.

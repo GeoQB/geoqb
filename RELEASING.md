@@ -64,6 +64,12 @@ Before:
 - [ ] The endpoint table is current:
       `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`.
 - [ ] No broken links or anchors in Markdown files: `python3 docs/scripts/check_links.py`.
+- [ ] No credentials in the repository or its history. Secret scanners read text, not
+      images, PDFs or archives: open every such file that is new since the previous release
+      (for the first release, all of them) and look at what it shows. This lists them:
+      `git ls-files '*.png' '*.jpg' '*.jpeg' '*.gif' '*.pdf' '*.xcf' '*.zip' '*.gz' '*.ipynb' '*.docx' '*.xlsx' '*.pptx'`.
+      Scan the text files and the history with a secret scanner such as gitleaks. Deleting a
+      file does not remove it from the history: revoke every credential that was ever pushed.
 - [ ] [Methods](docs/METHODS.md) still matches `geoqb-api/app/services/`.
 - [ ] Version set in all places listed under the proposed scheme.
 - [ ] [CHANGELOG](CHANGELOG.md): move the `[Unreleased]` entries under the new version with
