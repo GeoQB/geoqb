@@ -13,6 +13,21 @@ from app.services.geo import cell_of
 OSM_SOURCE = "OpenStreetMap via Overpass API"
 OSM_LICENSE = "Open Database License (ODbL), © OpenStreetMap contributors"
 
+# Builds run as background tasks of the API process that queued them, and die
+# with it. A layer that is still pending or processing and was last changed
+# before this process started was queued by an earlier process: nothing builds
+# it any more. (With several API processes, one started later than another
+# cannot tell the other's builds from stopped ones.)
+PROCESS_STARTED_AT = datetime.utcnow()
+
+
+def build_stopped(layer: Layer) -> bool:
+    """True if the layer waits for a build that no longer runs."""
+    return (
+        layer.status in (LayerStatus.PENDING, LayerStatus.PROCESSING)
+        and layer.updated_at < PROCESS_STARTED_AT
+    )
+
 
 def feature_value(tags: Optional[dict], value_tag: Optional[str]) -> float:
     """

@@ -457,6 +457,65 @@ def test_set_up_again_rebuilds_failed_layers(
     assert len(layers) == 4
 
 
+def test_set_up_again_restarts_stopped_builds(
+    client, auth_headers, test_db, fake_overpass
+):
+    """
+    Builds die with the API process. Layers left pending or processing by an
+    earlier process are built again; a build of this process is left alone.
+    """
+    from datetime import datetime
+
+    from app.models import Layer, LayerStatus
+
+    data = _set_up(client, auth_headers)
+    assert len(fake_overpass) == 4
+    layers = {
+        layer.name: layer
+        for layer in test_db.query(Layer).filter(
+            Layer.workspace_id == data["workspace"]["id"]
+        )
+    }
+    before_start = datetime(2026, 1, 1)
+    stopped = ["Libraries", "Cafés"]
+    layers["Libraries"].status = LayerStatus.PROCESSING
+    layers["Libraries"].updated_at = before_start
+    layers["Cafés"].status = LayerStatus.PENDING
+    layers["Cafés"].updated_at = before_start
+    # Queued by this process: still running, so not stopped
+    layers["Community centers and social spaces"].status = LayerStatus.PROCESSING
+    test_db.commit()
+
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert again["created"] is False
+    statuses = {layer["name"]: layer["status"] for layer in again["layers"]}
+    assert [name for name in stopped if statuses[name] == "pending"] == stopped
+    assert statuses["Community centers and social spaces"] == "processing"
+    assert len(fake_overpass) == 6
+
+    base = f"/api/v1/workspaces/{data['workspace']['id']}"
+    statuses = {
+        layer["name"]: layer["status"]
+        for layer in client.get(f"{base}/layers", headers=auth_headers).json()
+    }
+    assert statuses["Libraries"] == statuses["Cafés"] == "completed"
+    assert statuses["Community centers and social spaces"] == "processing"
+
+
+def test_set_up_again_restores_nothing_else(client, auth_headers, test_db):
+    """Deleted layers and a deleted profile stay deleted: the copy is the user's."""
+    data = _set_up(client, auth_headers)
+    base = f"/api/v1/workspaces/{data['workspace']['id']}"
+    libraries = next(layer for layer in data["layers"] if layer["name"] == "Libraries")
+    client.delete(f"{base}/layers/{libraries['id']}", headers=auth_headers)
+    client.delete(f"{base}/profiles/lernreise", headers=auth_headers)
+
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert again["created"] is False
+    assert len(again["layers"]) == 3
+    assert again["profiles"] == []
+
+
 def test_example_without_layer_limit(client, auth_headers, test_user, test_db):
     from app.models import UserPlan
 

@@ -28,6 +28,7 @@ from app.schemas import (
     WorkspaceCreate,
     WorkspaceResponse,
 )
+from app.services.ingestion import build_stopped
 from app.services.quota import layer_usage
 
 router = APIRouter(prefix="/examples", tags=["examples"])
@@ -161,9 +162,10 @@ async def set_up_example(
     The layers are built from OpenStreetMap in the background, as for any new
     layer, and count against the layer quota; the example needs room for all
     of them. If you already have the example, nothing is created and the
-    answer (200 instead of 201) is your copy; layers of it whose build failed
-    are built again. To start over, delete the stack and set up the example
-    again.
+    answer (200 instead of 201) is your copy; layers of it whose build failed,
+    or stopped because the API was stopped, are built again. Deleted layers and
+    a changed or deleted profile are not restored: to start over, delete the
+    stack and set up the example again.
     """
     example = examples.get(example_id)
     if example is None:
@@ -178,20 +180,18 @@ async def set_up_example(
     copy = _copy_of(db, current_user, example_id)
     if copy is not None:
         # Nothing new is created, but layers whose build failed (usually a busy
-        # Overpass server) are built again, so asking again repairs the example.
-        failed = (
+        # Overpass server) or stopped (the API was stopped during the build) are
+        # built again. Deleted layers and a changed profile stay as they are.
+        layers = (
             db.query(Layer)
-            .filter(
-                Layer.workspace_id == copy.id,
-                Layer.status == LayerStatus.FAILED,
-                Layer.layer_type != "upload",
-            )
+            .filter(Layer.workspace_id == copy.id, Layer.layer_type != "upload")
             .all()
         )
-        for layer in failed:
-            await layers_api.reingest_layer(
-                copy.id, layer.id, background_tasks, current_user, db
-            )
+        for layer in layers:
+            if layer.status == LayerStatus.FAILED or build_stopped(layer):
+                await layers_api.reingest_layer(
+                    copy.id, layer.id, background_tasks, current_user, db
+                )
         response.status_code = status.HTTP_200_OK
         return _setup(db, example, copy, created=False)
 
