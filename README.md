@@ -1,205 +1,115 @@
 # GeoQB
 
-**Data-as-code for multi-layer geospatial knowledge graphs.**
+**Layer stacks for questions about places, built from OpenStreetMap, usable by people and AI
+agents.**
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-alpha-orange.svg)](#project-status)
-[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![Status](https://img.shields.io/badge/status-preview-orange.svg)](#status)
 
-GeoQB turns open geodata into graph layers you can define, version, combine and analyse.
-You describe a layer as a query (SPARQL or Overpass QL), GeoQB fetches the data, indexes it on
-an [H3](https://h3geo.org/) hexagon grid and loads it into [TigerGraph](https://www.tigergraph.com/),
-where layers from different sources line up on the same cells.
+GeoQB combines layers of open geodata on a shared [H3](https://h3geo.org/) hexagon grid and
+answers questions about places: *What is around this address? Where in this city is it best
+for families, and where for students? Where is a pharmacy missing? What would a new
+supermarket here take from the others?*
 
-What [Terraform](https://www.terraform.io/) is for cloud infrastructure, GeoQB aims to be for
-graph data: _write, plan, apply_ for data layers.
+You describe a **stack** for an area and add **layers** such as libraries, bus stops or major
+roads, picked from a catalog or defined by OpenStreetMap tags. GeoQB fetches the data, places
+it on the grid and answers queries with three models: a distance-weighted potential score
+with profiles for different groups of people, a two-step floating catchment area for supply
+and demand, and a Huff model for market shares. Every answer says where its data comes from.
 
-![GeoQB](pyGeoQB/docs/images/temp_logo.png)
+An AI agent can do all of this on its own through the GeoQB MCP server.
 
-## Why GeoQB
+## Status
 
-Answering a question such as _"how sustainable is life at this address?"_ means combining
-transport, healthcare, education, leisure, land use and population data. Each source has its
-own data model, and joining them is usually a one-off engineering project.
-
-GeoQB makes the join systematic:
-
-- **A layer is a query.** Each layer is a small, declarative definition that can be reviewed and version-controlled.
-- **H3 cells are the join key.** Every fact is attached to a hexagon cell, so layers from unrelated sources become comparable without custom mapping code.
-- **The graph is the analysis model.** Layers live side by side in one property graph, ready for graph algorithms and machine learning.
-
-![Architecture overview](pyGeoQB/docs/images/Architecture-Overview-pyGeoQB.png)
-
-## What you can do with it
-
-- Build layer stacks for a location from OpenStreetMap (via [Sophox](https://sophox.org/) SPARQL or the Overpass API)
-- Blend in further data, for example Data for Good population density or Kafka topics
-- Calculate an impact score for a location from positive and negative layers
-- Extract layers from TigerGraph and run Node2Vec embeddings and clustering on them
-- Plot results as maps, cluster charts and word clouds
-
-![Cluster analysis](pyGeoQB/docs/graph-images/clusters-mixed-and-separated.png)
-
-_Clusters found in a multi-layer graph: some aspects of a region mix, others stay separate._
-
-## Project status
-
-GeoQB is **alpha software**. It started at the
-[Graph for All hackathon](https://devpost.com/software/geoqb) and was presented at the
-Knowledge Graph Conference 2022. There is no tagged release yet.
+GeoQB is a **preview**. There is no tagged release yet.
 
 | Component | Path | Status |
-|-----------|------|--------|
-| Python library and CLI | [`pyGeoQB/`](pyGeoQB/) | Working prototype. Runs from a source checkout, not yet published on PyPI. |
-| Sample workspace | [`workspace/`](workspace/), [geoqb-playground](https://github.com/GeoQB/geoqb-playground) | Example data for German cities. |
-| REST API | [`geoqb-api/`](geoqb-api/) | Preview. Builds layers from OpenStreetMap on an H3 grid and answers location queries. API keys for agents and scripts. |
-| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. Lets AI agents build and query layer stacks through the API. |
-| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Sign-up, workspaces and layer management against the API. |
-| Deployment (Docker, Kubernetes, Terraform) | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/) | Drafts, not yet verified end to end. |
+|---|---|---|
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas. 69 tests. |
+| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
+| Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis for Erfurt. Guides in German. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Accounts, workspaces and layers; no queries yet; the billing page is a mock. |
+| Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
+| pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
+| Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
 
 ## Quick start
 
-You need Python 3.8+, a TigerGraph Cloud instance ([free tier](https://tgcloud.io/)) and a
-local folder to use as your workspace. The setup script uses Homebrew; on Linux, install
-`curl` with your package manager first.
+You need Linux or macOS, Python 3.9 to 3.12 and internet access.
 
 ```bash
 git clone https://github.com/GeoQB/geoqb.git
-cd geoqb/pyGeoQB
+cd geoqb
+demo/start.sh
 ```
 
-Create the virtual environment `env1` and install the dependencies:
+The script installs the API and the MCP server into two virtual environments, starts the API
+at `http://127.0.0.1:8000` with a local SQLite database, creates a demo account with an API
+key and writes `.mcp.json`. Then:
 
-```bash
-script/bootstrap.sh env1
-```
+- **Ask an agent.** Start an MCP-capable agent such as Claude Code in the repository root. It
+  finds the GeoQB tools. Ask, for example, "Build a stack for Erfurt with libraries, cafés and
+  public transport and show me the best places."
+- **Use curl.** [Getting started](docs/GETTING_STARTED.md) builds a stack and runs every query
+  step by step, with real output.
+- **Run the analysis demo.** `geoqb-api/.venv/bin/python demo/analysis/run_demo.py` builds ten
+  layers for Erfurt and runs all three models (about five minutes the first time; see
+  [`demo/analysis/`](demo/analysis/), in German).
+- **Open the dashboard.** See [`geoqb-web/`](geoqb-web/).
 
-Create `env/env.sh` with your workspace path and service credentials. The file is ignored by
-git. The full list of variables is in the [setup guide](pyGeoQB/docs/QUICKSTART.md); the
-minimum is:
+`demo/start.sh stop` stops the API. OpenStreetMap data comes from public Overpass servers,
+which are often slow or down; [Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass)
+shows what to do.
 
-```bash
-#!/bin/bash
-source $1/bin/activate
+## What you can do
 
-# must end with /
-export GEOQB_WORKSPACE=/path/to/your/workspace/
+| Question | Query | Method |
+|---|---|---|
+| What is around this point? | `describe` | Counts and nearest places per layer |
+| How good are these places, for whom? | `score`, `top-cells`, `compare-profiles` | Gravity-based potential with a Gaussian decay, signed layer weights and profiles |
+| Is there enough supply, where is it short? | `supply-demand` | Two-step floating catchment area (Luo & Wang 2003) |
+| Who wins which share, what would a new site capture? | `huff` | Huff model (Huff 1963) |
+| How much data is there? | `stats` | Feature counts and coverage per layer |
 
-export overpass_endpoint="https://overpass.kumi.systems/api/interpreter"
-export sophox_endpoint="https://sophox.org:443/sparql"
-
-export TG_URL=https://<your-instance>.i.tgcloud.io/
-export TG_USERNAME=...
-export TG_PASSWORD=...
-export TG_SECRET_ALIAS=...
-export TG_SECRET=...
-```
-
-Load the CLI aliases:
-
-```bash
-source script/set_aliases.sh env1
-```
-
-Then build your first layer stack:
-
-```bash
-gqws init
-```
-
-```bash
-gql create Erfurt
-```
-
-```bash
-gql ingest Erfurt
-```
-
-```bash
-gql calc-impact-score Erfurt
-```
-
-To explore without setting up TigerGraph first, point `GEOQB_WORKSPACE` at a clone of the
-[geoqb-playground](https://github.com/GeoQB/geoqb-playground) repository and run `gql ls`.
-
-## Command line tools
-
-| Tool | Purpose | Commands |
-|------|---------|----------|
-| `gqws` | Manage the workspace | `ls`, `init`, `describe`, `clear`, `delete` |
-| `gql` | Manage and process layers | `ls`, `create`, `rm`, `ingest`, `extract`, `extract-all`, `calc-impact-score`, `clusters` |
-| `gqblend` | Blend additional data into layers | `ls`, `asset`, `topic`, `init`, `clear` |
-
-Every tool takes the command as its first argument, for example `gql ls` or `gqws ls -f raw`.
-
-## Examples
-
-The scripts in [`pyGeoQB/examples/`](pyGeoQB/examples/) walk through a full workflow. Run them
-from the `pyGeoQB` folder, for example:
-
-```bash
-source env/env.sh env1; python3 examples/test_szenario_1a.py
-```
-
-| Script | What it shows |
-|--------|---------------|
-| `test_szenario_0.py` | Set up the graph schema in TigerGraph |
-| `test_szenario_1.py`, `test_szenario_1a.py` | Load OpenStreetMap layers from Sophox |
-| `test_szenario_1d.py` | Extract layers from the graph |
-| `test_szenario_2_graph_analysis.py` | Node2Vec embeddings and clustering |
-| `test_szenario_5_calc_impact_score.py` | Impact score for a location |
-
-There is also a notebook: [GeoQB Layer Factory](pyGeoQB/notebooks/GeoQB%20Layer%20Factory.ipynb).
-
-## Repository layout
-
-```
-pyGeoQB/
-  geoanalysis/geoqb/   core library: layers, H3, TigerGraph, OSM, Kafka, plots, graph analysis
-  geoanalysis/gsql/    GSQL queries
-  examples/            CLI tools and example workflows
-  notebooks/           Jupyter notebooks
-  docs/                setup guide, concept papers and diagrams
-workspace/             sample workspace
-geoqb-api/             REST API (preview)
-geoqb-mcp/             MCP server for AI agents (preview)
-geoqb-web/             web dashboard (preview)
-```
+Demand (people) usually comes from your own data, uploaded as a layer of points with values.
+Results rest on straight-line distances and on assumptions such as profile weights; read
+[Methods](docs/METHODS.md) before you draw conclusions.
 
 ## Documentation
 
-- [Setup guide](pyGeoQB/docs/QUICKSTART.md)
-- [Concepts and project story](pyGeoQB/README.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Module reference](docs/MODULES.md)
-- [Agent-based operations](docs/AGENT_OPERATIONS.md) (German)
+| | |
+|---|---|
+| [Getting started](docs/GETTING_STARTED.md) | Run the demo, build and query a stack with curl, an agent and the dashboard |
+| [Concepts](docs/CONCEPTS.md) | Stacks, layers, H3 cells, catalog, profiles, provenance |
+| [Methods](docs/METHODS.md) | How results are computed, their limits, references |
+| [API](docs/API.md) | Authentication, quotas, errors, endpoints |
+| [Agents](docs/AGENTS.md) | How agents use GeoQB through MCP |
+| [Configuration](docs/CONFIGURATION.md) | Every setting with its default |
+| [Architecture](docs/ARCHITECTURE.md) | Components, data flow, storage, relation to pyGeoQB |
+| [Deployment](docs/DEPLOYMENT.md) | State of the deployment drafts |
+| [Development](docs/DEVELOPMENT.md) | Layout, tests, lint, catalog entries |
+| [All documents](docs/README.md) | Index with audience and language |
 
-## Built with
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Releasing](RELEASING.md) ·
+[Security](SECURITY.md)
 
-[TigerGraph](https://www.tigergraph.com/) ·
-[H3](https://h3geo.org/) ·
-[OpenStreetMap](https://www.openstreetmap.org/) ·
-[Wikidata](https://www.wikidata.org/) ·
-[Data for Good](https://dataforgood.facebook.com/) ·
-[Apache Kafka](https://kafka.apache.org/) ·
-[NetworkX](https://networkx.org/) ·
-[node2vec](https://github.com/eliorc/node2vec)
+## History
 
-OpenStreetMap data is © OpenStreetMap contributors and available under the
-[Open Database License](https://www.openstreetmap.org/copyright).
-
-## Contributing
-
-Bug reports, layer definitions, examples and documentation fixes are welcome. Please open an
-[issue](https://github.com/GeoQB/geoqb/issues) to discuss larger changes before you send a
-pull request.
-
-## Acknowledgments
-
-GeoQB was inspired by the
+GeoQB started at the [Graph for All hackathon](https://devpost.com/software/geoqb) in 2022 and
+was presented at the Knowledge Graph Conference 2022. The original library,
+[pyGeoQB](pyGeoQB/), defined layers as SPARQL or Overpass queries, indexed them on H3 and
+analyzed them as a multi-layer graph in TigerGraph. The current API keeps the core idea,
+layers that line up on a shared grid, without the graph database. It was inspired by the
 [Google Data Commons sustainability work](https://blog.google/outreach-initiatives/sustainability/data-commons-sustainability/)
 and by Terraform's declarative workflow. Created by Mirko Kämpf and contributors.
 
-## License
+## License and data
 
-[Apache License 2.0](LICENSE)
+The code is licensed under the [Apache License 2.0](LICENSE).
+
+Data from OpenStreetMap is © OpenStreetMap contributors and available under the
+[Open Database License (ODbL)](https://www.openstreetmap.org/copyright). This applies to every
+layer GeoQB builds, to every result derived from it and to the sample data in
+[`workspace/`](workspace/) and the recorded demo reports. When you show or publish results,
+credit "© OpenStreetMap contributors". Each API answer names the source and license of its
+layers in its `provenance` block.
