@@ -35,9 +35,9 @@ The Google [data-commons-sustainability initiative](https://blog-google.cdn.ampp
   * [How to run the examples?](#how-to-run-the-examples)
     + [0. Setup the graph database with OSM-Graph structure.](#0-setup-the-graph-database-with-osm-graph-structure)
     + [1. Populate the graph database with OSM data from Sophox.](#1-populate-the-graph-database-with-osm-data-from-sophox)
-    + [2. Load the graph layers from our cloud based OSM data graph.](#2-load-the-graph-layers-from-our-cloud-based-osm-data-graph)
-    + [3. Additional data enrichent.](#3-additional-data-enrichent)
-    + [4. Populate the graph database with OSM data from Open-Streetmap-API.](#4-populate-the-graph-database-with-osm-data-from-open-streetmap-api)
+    + [2. Load the graph layers from your TigerGraph graph.](#2-load-the-graph-layers-from-your-tigergraph-graph)
+    + [3. Additional data enrichment.](#3-additional-data-enrichment)
+    + [4. Load layers from the Overpass API (experimental).](#4-load-layers-from-the-overpass-api-experimental)
     + [X. Apply the Node2Vec algorithm.](#x-apply-the-node2vec-algorithm)
 - [How to manage a workspace?](#how-to-manage-a-workspace)
 - [Analysis Results](#analysis-results)
@@ -367,41 +367,74 @@ and run `gql ls`.
 <!-- TOC --><a name="how-to-run-the-examples"></a>
 ## How to run the examples?
 
+These are the 2022 demo scripts. They hard-code the graph name `OSMLayers_Demo6a`, their
+places and some settings, so read and edit them before you run them. Run them from the
+`pyGeoQB` folder.
+
 <!-- TOC --><a name="0-setup-the-graph-database-with-osm-graph-structure"></a>
 ### 0. Setup the graph database with OSM-Graph structure.
-```
-source env/env.sh env1; python3 examples/test_szenario_0.py
-```
+
+pyGeoQB does not create the graph. Its schema and queries exist only as a TigerGraph
+GraphStudio export, `graph_studio_solution/export_952978104.tar.gz` (TigerGraph 3.5, April
+2022). It defines the graph `OSMLayers_Demo6a` with all vertex and edge types, including
+`fact` and `observed_at` for population data, and the queries `loadLayer`, `loadAll` and
+`osm_tag_histogram`. Keep the graph name: the queries in `geoanalysis/gsql/` and the scripts
+use it. The export also holds other graphs and files of TigerGraph (see
+[Third-party files](#third-party-files)). Importing it into a current TigerGraph was not
+tried. Nothing in pyGeoQB installs the queries (`geoqb_tg.installQueries` only prints
+"W.I.P."), and `gql extract`, `calc-impact-score`, `clusters` and `gqblend` need them.
+
+`examples/test_szenario_0.py`, listed here in 2022, sets nothing up: it lists the graphs and
+counts the H3 cells per resolution. Its calls that would create a schema are commented out,
+and that schema would lack `fact` and `observed_at`. As it is, it cannot import pyGeoQB:
+line 12 adds `/` to the module path instead of `./`.
 
 <!-- TOC --><a name="1-populate-the-graph-database-with-osm-data-from-sophox"></a>
 ### 1. Populate the graph database with OSM data from Sophox.
 ```
 source env/env.sh env1; python3 examples/test_szenario_1.py
-source env/env.sh env1; python3 examples/test_szenario_1a.py
 ```
 
-`test_szenario_1.py` loads the raw OSM layers; `test_szenario_1a.py` reads them from the
-workspace on disk and pushes them into TigerGraph.
+`test_szenario_1.py` loads the demo layer stack for Erfurt from Sophox and pushes it into
+TigerGraph. The push reads the node and link files that `gql create` writes, so run
+`gql create Erfurt` first; otherwise the script stops with `FileNotFoundError`.
+`test_szenario_1a.py`, also listed here in 2022, loads nothing: it reads the metadata of
+earlier Wismar layers (`md/Wi*_MD.json`), and its push into TigerGraph is commented out.
 
-<!-- TOC --><a name="2-load-the-graph-layers-from-our-cloud-based-osm-data-graph"></a>
-### 2. Load the graph layers from our cloud based OSM data graph.
+<!-- TOC --><a name="2-load-the-graph-layers-from-your-tigergraph-graph"></a>
+### 2. Load the graph layers from your TigerGraph graph.
 ```
 source env/env.sh env1; python3 examples/test_szenario_1d.py
 ```
 
-<!-- TOC --><a name="3-additional-data-enrichent"></a>
-### 3. Additional data enrichent.
-ZIP codes by location name and Data for Good population data linked to H3 cells:
+Reads the positive and negative layers of the stacks `Helmershausen` and `Chorin` (`locs`,
+line 73) from TigerGraph into `workspace/sample1d/` below the current folder, and blends
+population data into their cells, which needs the downloaded population file (see
+[Preparation](#preparation)). Set `locs` to the places you loaded.
+
+<!-- TOC --><a name="3-additional-data-enrichment"></a>
+### 3. Additional data enrichment.
 ```
 source env/env.sh env1; python3 examples/experimental/test_szenario_2.py
 ```
 
-<!-- TOC --><a name="4-populate-the-graph-database-with-osm-data-from-open-streetmap-api"></a>
-### 4. Populate the graph database with OSM data from Open-Streetmap-API.
-Loads raw data layers and profiles them in the staging area:
+Meant to show ZIP codes by location name and Data for Good population data on H3 cells. It
+does not run: the postcode list it reads is not included (see
+[Third-party files](#third-party-files)), and its population step merges on a column `Id`
+that its input lacks (`KeyError`). It also needs the downloaded population file.
+
+<!-- TOC --><a name="4-load-layers-from-the-overpass-api-experimental"></a>
+### 4. Load layers from the Overpass API (experimental).
 ```
 source env/env.sh env1; python3 examples/experimental/test_szenario_3.py
 ```
+
+Queries ten amenity types for all of Germany from Overpass and writes metadata, raw responses
+and plots to `./workspace/`; it ignores `GEOQB_WORKSPACE` and does not touch TigerGraph. It
+does not run as it is: line 9 adds `../../../` to the module path, so it cannot import
+pyGeoQB from the `pyGeoQB` folder, and it does not create the folders it writes to. The
+Overpass server it uses answered with an error in December 2026 (see
+[Setup today](#setup-today)).
 
 <!-- TOC --><a name="x-apply-the-node2vec-algorithm"></a>
 ### X. Apply the Node2Vec algorithm.
@@ -409,8 +442,15 @@ source env/env.sh env1; python3 examples/experimental/test_szenario_3.py
 source env/env.sh env1; python3 examples/test_szenario_2_graph_analysis.py
 ```
 
-The impact score of a location is computed by `examples/test_szenario_5_calc_impact_score.py`
-and by `gql calc-impact-score`.
+Exports the whole graph (query `loadAll`), computes Node2Vec embeddings and k-means clusters
+and draws word clouds. The script ignores `TG_URL`, `TG_USERNAME` and `TG_PASSWORD` and
+connects to the 2022 project host built into `geoqb_tg.initTG`; pass `hostname`, `username`
+and `password` in line 65 as the other scripts do. `gql clusters` runs the same analysis with
+the settings from `env.sh`.
+
+The impact score of a location is computed by `gql calc-impact-score` and by
+`examples/test_szenario_5_calc_impact_score.py`, which uses the location Bonn (`locs`,
+line 81). Both fail with pandas 2 or later (see [Setup today](#setup-today)).
 
 <!-- TOC --><a name="how-to-manage-a-workspace"></a>
 # How to manage a workspace?

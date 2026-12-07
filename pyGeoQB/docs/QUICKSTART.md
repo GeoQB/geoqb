@@ -48,13 +48,14 @@ cd geoqb/pyGeoQB
 script/bootstrap.sh env1
 ```
 
-In order to load all sensitive custom parameters in your **env.sh** file, we use the following command:
+To check your **env.sh** file, load it and connect to TigerGraph:
 
 ```
 source env/env.sh env1; python3 examples/test_szenario_1a.py
 ```
 
-This line will execute the **test_szenario1a** which is provided in the **examples** folder.
+`test_szenario_1a.py` creates the workspace folders, connects to TigerGraph and prints the
+connection, including an API token that is valid for an hour. It loads no data.
 
 ## Step 6 : Use the CLI for working with your multi-layer graph
 
