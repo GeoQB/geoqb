@@ -104,6 +104,42 @@ def test_reingest_layer(client, auth_headers, test_workspace, test_layer):
     assert data["feature_count"] == 0
 
 
+def test_layer_answers_say_when_a_build_stopped(
+    client, auth_headers, test_db, test_workspace, test_layer
+):
+    """
+    Builds die with the API process. A layer still pending or processing that
+    was last changed before this process started waits for a build that no
+    longer runs; the answers say so. A build of this process does not count.
+    """
+    from datetime import datetime
+
+    from app.models import LayerStatus
+
+    url = f"/api/v1/workspaces/{test_workspace.id}/layers"
+
+    def stopped(layer_status, updated_at):
+        test_layer.status = layer_status
+        test_db.commit()
+        # On its own: with the status, the update would set it to now
+        test_layer.updated_at = updated_at
+        test_db.commit()
+        listed = client.get(url, headers=auth_headers).json()
+        one = client.get(f"{url}/{test_layer.id}", headers=auth_headers).json()
+        assert listed[0]["build_stopped"] == one["build_stopped"]
+        return one["build_stopped"]
+
+    before_start = datetime(2026, 1, 1)
+    assert stopped(LayerStatus.PENDING, before_start) is True
+    assert stopped(LayerStatus.PROCESSING, before_start) is True
+    # Queued or building in this process
+    assert stopped(LayerStatus.PENDING, datetime.utcnow()) is False
+    assert stopped(LayerStatus.PROCESSING, datetime.utcnow()) is False
+    # Not waiting for a build at all
+    assert stopped(LayerStatus.COMPLETED, before_start) is False
+    assert stopped(LayerStatus.FAILED, before_start) is False
+
+
 # ---------------------------------------------------------------------------
 # Changing a layer
 # ---------------------------------------------------------------------------

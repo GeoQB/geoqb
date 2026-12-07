@@ -22,7 +22,10 @@ PROCESS_STARTED_AT = datetime.utcnow()
 
 
 def build_stopped(layer: Layer) -> bool:
-    """True if the layer waits for a build that no longer runs."""
+    """
+    True if the layer waits for a build that no longer runs. Takes a layer or
+    a layer answer (LayerResponse), which reports it as build_stopped.
+    """
     return (
         layer.status in (LayerStatus.PENDING, LayerStatus.PROCESSING)
         and layer.updated_at < PROCESS_STARTED_AT

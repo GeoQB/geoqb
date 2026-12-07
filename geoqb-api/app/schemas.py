@@ -7,9 +7,12 @@ from pydantic import (
     EmailStr,
     Field,
     FiniteFloat,
+    computed_field,
     model_validator,
     validator,
 )
+
+from app.services import ingestion
 
 # ============================================================================
 # Authentication Schemas
@@ -241,6 +244,16 @@ class LayerResponse(BaseModel):
     metadata: Optional[Dict[str, Any]] = Field(None, validation_alias="extra_metadata")
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def build_stopped(self) -> bool:
+        """
+        True if the layer is pending or processing but its build no longer
+        runs: the API process that was to build it has stopped. Rebuild it
+        with POST .../reingest.
+        """
+        return ingestion.build_stopped(self)
 
     class Config:
         from_attributes = True
