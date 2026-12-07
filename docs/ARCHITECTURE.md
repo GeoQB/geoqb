@@ -8,8 +8,8 @@ How the parts of GeoQB fit together and how data flows from OpenStreetMap to an 
 flowchart LR
     Agent[AI agent] -- MCP over stdio --> MCP[geoqb-mcp]
     MCP -- REST, API key --> API[geoqb-api]
-    Browser -- HTTP --> Web[geoqb-web]
-    Web -- REST, login token --> API
+    Browser -- loads pages --> Web[geoqb-web]
+    Browser -- REST, login token --> API
     Script[curl, scripts, demo] -- REST, API key --> API
     API --> DB[(SQLite or PostgreSQL)]
     API -- Overpass QL --> OSM[Public Overpass servers]
@@ -25,6 +25,11 @@ flowchart LR
 
 The API, the dashboard and the agents all see the same data: whatever an agent builds appears
 in the dashboard of the account that owns the key.
+
+The dashboard server only delivers the pages. They run in the browser, and their JavaScript
+calls the API directly, with the login token kept in the browser's local storage. The API must
+therefore be reachable at `NEXT_PUBLIC_API_URL` from the users' machines, and the dashboard's
+origin must be listed in `CORS_ORIGINS` ([Configuration](CONFIGURATION.md#dashboard-geoqb-web)).
 
 ## Data flow
 
@@ -52,7 +57,7 @@ sequenceDiagram
 ```
 
 1. **Stack.** A workspace with an area fixes center, radius and H3 resolution for its layers.
-2. **Layer definition.** A layer stores its tags, bounding box (area plus 2 km margin),
+2. **Layer.** A layer of the stack stores its tags, bounding box (area plus 2 km margin),
    resolution and scoring parameters. Creating it returns at once with status `pending`.
 3. **Building.** A FastAPI background task in the API process fetches the objects from
    Overpass, reduces each to a point, computes its H3 cell and value and stores it as a
@@ -78,10 +83,10 @@ PostgreSQL in the draft Docker setup. Tables (`geoqb-api/app/models.py`):
 | `layers` | Definition, status, error, metadata including provenance |
 | `layer_features` | One row per feature: OSM type and id, name, position, H3 cell, value, tags |
 | `profiles` | Named weight sets per workspace |
-| `overpass_cache` | Raw Overpass answers per tag set and bounding box |
+| `overpass_cache` | Overpass answers reduced to points (OSM type and id, name, position, tags), one row per tag set and bounding box, with the fetch time |
 | `layer_assets` | Layer definitions in a user's library: tags and counting settings without an area, with a version |
 | `layer_asset_uses` | Which layer was built from which version of which definition |
-| `usage_events` | Created layers and executed queries, for quotas |
+| `usage_events` | One row per created layer, layer preview and executed query. Only `query_executed` rows count, for the monthly query quota; the layer quota counts the existing rows in `layers` |
 
 Tables are created at startup with `create_all`. There are no migrations; see
 [Development](DEVELOPMENT.md#database-schema-and-migrations).
@@ -102,6 +107,11 @@ Some columns are leftovers of an earlier plan and are not used: `workspaces.tige
 - **Previews block a request.** `POST /layer-preview` asks Overpass inside the HTTP request
   and waits for the same lock as building, so a preview of uncached tags can take minutes.
 - **Shared public data source.** Build times and failures depend on public Overpass servers.
+- **The Overpass cache only grows.** An answer older than `OVERPASS_CACHE_TTL_HOURS` (24 h) is
+  fetched again when it is next used, but no row of `overpass_cache` is ever deleted. Every new
+  tag set or area adds one, previews included, and a row for a large layer can hold
+  megabytes: 3.3 MB for the 14 378 residential buildings of the Erfurt demo stack. A shared
+  deployment needs a periodic cleanup.
 
 ## What pyGeoQB is and is not
 
