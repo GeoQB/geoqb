@@ -30,8 +30,9 @@ What the API does today, so that you can judge where to run it:
   per tag set and area and reused by every account for 24 hours (`OVERPASS_CACHE_TTL_HOURS`),
   so `from_cache` and `fetched_at` in previews and layer metadata show whether, and when,
   another account loaded the same tags for the same area within that time.
-- **Signup is open** and needs no e-mail verification. There is no password reset, no rate
-  limiting of logins and no account lockout.
+- **Signup is open** and needs no e-mail verification. It answers "Email already registered"
+  for an address that has an account, so anyone can find out which addresses do. There is no
+  password reset, no rate limiting of logins and no account lockout.
 - **Passwords, e-mail addresses and accounts cannot be changed or deleted**, neither in the API
   nor in the dashboard, and GeoQB has no tool for operators to do it either. A user whose
   password leaked cannot change it; the only way is a direct change to the `users` table of the

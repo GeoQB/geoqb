@@ -575,6 +575,10 @@ which comes from third parties:
 |---|---|---|
 | `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
 
+Some diagrams in `docs/images/`, for example `img_2.png` and `Last screen.png`, show
+TigerGraph's logo. No permission to use it is recorded, and the Apache License does not
+cover it.
+
 The population data that the `data4good` module reads is not stored here; it has to be
 downloaded by hand from HDX into the workspace folder (see [Preparation](#preparation)). It is
 licensed under CC BY 4.0; the credit it needs is in

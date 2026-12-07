@@ -131,7 +131,9 @@ layer GeoQB builds, to every result derived from it, to the OpenStreetMap-derive
 in [`workspace/`](workspace/) and to the recorded demo reports. When you show or publish
 results, credit "© OpenStreetMap contributors". Each query answer names, in its `provenance`
 block, the source and license of the layers it used; for uploaded layers it shows the source
-given at upload and no license.
+given at upload and no license. The dashboard screenshots in
+[`docs/images/ui/`](docs/images/ui/) show map tiles from openstreetmap.org, © OpenStreetMap
+contributors ([copyright and license](https://www.openstreetmap.org/copyright)).
 
 [`workspace/`](workspace/) also holds population values from Meta's Data for Good program
 (HDX dataset
@@ -141,7 +143,7 @@ and how pyGeoQB changed the values, are in
 [`workspace/README.md`](workspace/README.md#sources-and-licenses).
 
 [`pyGeoQB/`](pyGeoQB/) also holds a TigerGraph GraphStudio export that contains source files of
-TigerGraph and files without a recorded origin.
+TigerGraph and files without a recorded origin, and diagrams that show TigerGraph's logo.
 [Third-party files](pyGeoQB/README.md#third-party-files) in its README describes it, together
 with the third-party files that were removed because no permission to share them was
 recorded.

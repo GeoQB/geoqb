@@ -109,8 +109,8 @@ Before:
       [SECURITY](SECURITY.md#reporting-a-vulnerability) opens a form. It was off in December
       2026.
 - [ ] The repository variable `GEOQB_DEPLOY` is not `true`, unless the release is meant to be
-      deployed. When it is, a merge to `main` that changes `geoqb-api/` or `geoqb-web/` runs
-      the build and deploy jobs: images to `gcr.io`, deployment to GKE
+      deployed. When it is, a merge to `main` that changes `geoqb-api/`, `geoqb-web/` or their
+      workflow files runs the build and deploy jobs: images to `gcr.io`, deployment to GKE
       ([Deployment](docs/DEPLOYMENT.md#ci-workflows-githubworkflows)).
 
 Release:
