@@ -53,6 +53,9 @@ Changes since the last state of `main` (merge of pull request #6).
 - **Docker demo.** `demo/docker-compose.yml` builds and starts the API with the demo scripts
   and the MCP server (`demo/docker/Dockerfile`) and the dashboard; `docker exec geoqb-demo
   geoqb-demo …` runs the demos and connects an agent. Only Docker is needed.
+- **README hero image** (`docs/images/hero.png`, source `docs/images/hero.svg`), drawn from
+  real GeoQB output: four OpenStreetMap layers for central Erfurt and the potential score of
+  the profile Lernreise on H3 resolution 9.
 
 ### Changed
 
