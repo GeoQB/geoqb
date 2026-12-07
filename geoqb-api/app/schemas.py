@@ -540,6 +540,70 @@ class ProfileResponse(BaseModel):
 
 
 # ============================================================================
+# Example Schemas
+# ============================================================================
+
+
+class ExampleLayer(BaseModel):
+    """A layer of an example: a catalog entry with its settings."""
+
+    catalog_id: str
+    name: str
+    # Why the layer is part of the example
+    role: str
+    tags: Dict[str, str]
+    polarity: str
+    reach_m: Optional[float]
+    max_count: int
+
+
+class ExampleProfile(BaseModel):
+    """A profile of an example, with weights by catalog id."""
+
+    name: str
+    description: str
+    weights: Dict[str, float]
+
+
+class ExampleQuestion(BaseModel):
+    """A question the example answers, and the query with its arguments."""
+
+    question: str
+    # stats, top-cells, describe or score
+    query: str
+    arguments: Dict[str, Any]
+
+
+class ExampleResponse(BaseModel):
+    """A ready-made stack that can be set up in your account."""
+
+    id: str
+    name: str
+    summary: str
+    description: str
+    center_lat: float
+    center_lon: float
+    radius_km: float
+    resolution: int
+    layers: List[ExampleLayer]
+    profiles: List[ExampleProfile]
+    questions: List[ExampleQuestion]
+    # Your copy of the example, or null
+    workspace_id: Optional[str] = None
+
+
+class ExampleSetupResponse(BaseModel):
+    """The stack of an example in your account."""
+
+    # False when the account already had the example; nothing was created then
+    created: bool
+    example: ExampleResponse
+    workspace: WorkspaceResponse
+    layers: List[LayerResponse]
+    profiles: List[ProfileResponse]
+
+
+# ============================================================================
 # Analysis Schemas
 # ============================================================================
 

@@ -214,6 +214,8 @@ current.
 | `DELETE` | `/api/v1/layer-assets/{asset_id}` | yes | Remove a definition from the library. Layers built from it stay. |
 | `POST` | `/api/v1/layer-assets/{asset_id}/layers` | yes | Build a layer from an asset in a workspace. |
 | `POST` | `/api/v1/layer-assets/{asset_id}/apply/{workspace_id}/{layer_id}` | yes | Bring a layer up to the asset's current definition. |
+| `GET` | `/api/v1/examples` | yes | Ready-made example stacks that you can set up in your account. |
+| `POST` | `/api/v1/examples/{example_id}` | yes | Set up an example in your account: a stack with its layers and profiles. |
 <!-- END ENDPOINTS -->
 
 ## Query parameters at a glance

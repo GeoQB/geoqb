@@ -1,0 +1,318 @@
+"""Tests for the example stacks that any account can set up on request."""
+
+import uuid
+
+from fastapi import status
+
+from app import catalog, examples
+from app.config import get_settings
+from app.services import overpass
+from app.services.geo import bbox_from_center
+
+EXAMPLE = "learning-places-erfurt"
+URL = f"/api/v1/examples/{EXAMPLE}"
+
+
+def _set_up(client, headers, expected=status.HTTP_201_CREATED):
+    response = client.post(URL, headers=headers)
+    assert response.status_code == expected, response.text
+    return response.json()
+
+
+def _headers_for(test_db, email):
+    """Log-in headers for a second account."""
+    from app.auth import create_access_token, get_password_hash
+    from app.models import User
+
+    user = User(
+        id=str(uuid.uuid4()),
+        email=email,
+        password_hash=get_password_hash("otherpass123"),
+        full_name="Other",
+    )
+    test_db.add(user)
+    test_db.commit()
+    return {"Authorization": f"Bearer {create_access_token({'sub': user.id})}"}
+
+
+def _add_layers(test_db, workspace, count):
+    """Layers that take up room in the account's quota."""
+    from app.models import Layer, LayerStatus
+
+    for i in range(count):
+        test_db.add(
+            Layer(
+                id=str(uuid.uuid4()),
+                workspace_id=workspace.id,
+                name=f"Layer {i}",
+                layer_type="amenity",
+                tags={"amenity": "test"},
+                bbox=[50.0, 8.0, 50.2, 8.3],
+                resolution=9,
+                status=LayerStatus.COMPLETED,
+            )
+        )
+    test_db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Definitions
+# ---------------------------------------------------------------------------
+
+
+def test_example_definitions_are_valid():
+    settings = get_settings()
+    entries = {entry["id"] for entry in catalog.CATALOG}
+    for example in examples.EXAMPLES:
+        layer_ids = [item["catalog_id"] for item in example["layers"]]
+        assert set(layer_ids) <= entries
+        assert len(set(layer_ids)) == len(layer_ids)
+        # Fits the free plan with the default limit, with room to spare
+        assert len(layer_ids) < settings.FREE_PLAN_LAYER_LIMIT
+        assert example["area"]["radius_km"] <= settings.MAX_RADIUS_KM
+        names = [profile["name"] for profile in example["profiles"]]
+        for profile in example["profiles"]:
+            assert set(profile["weights"]) <= set(layer_ids)
+            assert all(-10 <= w <= 10 for w in profile["weights"].values())
+        for question in example["questions"]:
+            assert question["query"] in ("stats", "top-cells", "describe", "score")
+            profile = question["arguments"].get("profile")
+            assert profile is None or profile in names
+
+
+# ---------------------------------------------------------------------------
+# Listing
+# ---------------------------------------------------------------------------
+
+
+def test_list_examples(client, auth_headers):
+    response = client.get("/api/v1/examples", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    example = response.json()[0]
+    assert example["id"] == EXAMPLE
+    assert example["name"] == "Learning places in Erfurt"
+    assert example["workspace_id"] is None
+    assert [layer["catalog_id"] for layer in example["layers"]] == [
+        "community_spaces",
+        "libraries",
+        "public_transport",
+        "cafes",
+    ]
+    assert example["layers"][1]["tags"] == {"amenity": "library"}
+    assert example["profiles"][0]["weights"]["community_spaces"] == 9
+
+
+def test_examples_need_login(client):
+    assert client.get("/api/v1/examples").status_code == status.HTTP_403_FORBIDDEN
+    assert client.post(URL).status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_unknown_example(client, auth_headers):
+    response = client.post("/api/v1/examples/nope", headers=auth_headers)
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert EXAMPLE in response.json()["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Setting up
+# ---------------------------------------------------------------------------
+
+
+def test_set_up_example_builds_a_stack(client, auth_headers, fake_overpass):
+    data = _set_up(client, auth_headers)
+    assert data["created"] is True
+    workspace = data["workspace"]
+    assert workspace["name"] == "Learning places in Erfurt"
+    assert workspace["description"].startswith("Where in the center of Erfurt")
+    assert (workspace["center_lat"], workspace["center_lon"]) == (50.9787, 11.0328)
+    assert workspace["radius_km"] == 2.0
+    assert workspace["resolution"] == 9
+    assert workspace["layer_count"] == 4
+    assert data["example"]["workspace_id"] == workspace["id"]
+
+    # The layers carry the catalog's settings and were queued for building
+    by_name = {layer["name"]: layer for layer in data["layers"]}
+    libraries = by_name["Libraries"]
+    assert libraries["tags"] == {"amenity": "library"}
+    assert (libraries["reach_m"], libraries["max_count"]) == (1500, 2)
+    assert libraries["weight"] == 1.0
+    assert len(fake_overpass) == 4
+    expected_bbox = bbox_from_center(50.9787, 11.0328, 2.0 + 2.0)
+    assert all(call["bbox"] == expected_bbox for call in fake_overpass)
+
+    # The background builds ran in the test client
+    base = f"/api/v1/workspaces/{workspace['id']}"
+    layers = client.get(f"{base}/layers", headers=auth_headers).json()
+    assert [layer["status"] for layer in layers] == ["completed"] * 4
+
+    # The profile refers to the new layers
+    profiles = client.get(f"{base}/profiles", headers=auth_headers).json()
+    assert [profile["name"] for profile in profiles] == ["lernreise"]
+    ids = {layer["name"]: layer["id"] for layer in layers}
+    assert profiles[0]["weights"] == {
+        ids["Community centers and social spaces"]: 9,
+        ids["Libraries"]: 8,
+        ids["Public transport stops and stations"]: 6,
+        ids["Cafés"]: 4,
+    }
+
+    listed = client.get("/api/v1/examples", headers=auth_headers).json()
+    assert listed[0]["workspace_id"] == workspace["id"]
+
+
+def test_example_answers_its_questions(client, auth_headers):
+    data = _set_up(client, auth_headers)
+    base = f"/api/v1/workspaces/{data['workspace']['id']}/query"
+    for question in data["example"]["questions"]:
+        query, arguments = question["query"], question["arguments"]
+        if query in ("stats", "top-cells"):
+            response = client.get(
+                f"{base}/{query}", params=arguments, headers=auth_headers
+            )
+        else:
+            response = client.post(
+                f"{base}/{query}", json=arguments, headers=auth_headers
+            )
+        assert response.status_code == status.HTTP_200_OK, question["question"]
+        assert response.json()["layers_not_ready"] == []
+
+
+def test_set_up_again_returns_the_copy(client, auth_headers, fake_overpass):
+    first = _set_up(client, auth_headers)
+    client.patch(
+        f"/api/v1/workspaces/{first['workspace']['id']}",
+        headers=auth_headers,
+        json={"name": "Our learning journey"},
+    )
+
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert again["created"] is False
+    assert again["workspace"]["id"] == first["workspace"]["id"]
+    assert again["workspace"]["name"] == "Our learning journey"
+    assert len(again["layers"]) == 4
+    # Nothing new was built or counted
+    assert len(fake_overpass) == 4
+    assert len(client.get("/api/v1/workspaces", headers=auth_headers).json()) == 1
+
+
+def test_set_up_again_at_the_layer_limit(
+    client, auth_headers, test_workspace, test_db, monkeypatch
+):
+    """Asking again creates nothing, so a full account still gets its copy."""
+    from app.services import quota
+
+    monkeypatch.setattr(quota.settings, "FREE_PLAN_LAYER_LIMIT", 5)
+    first = _set_up(client, auth_headers)
+    _add_layers(test_db, test_workspace, 1)
+
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert again["workspace"]["id"] == first["workspace"]["id"]
+
+
+def test_set_up_again_after_deleting_it(client, auth_headers):
+    first = _set_up(client, auth_headers)
+    response = client.delete(
+        f"/api/v1/workspaces/{first['workspace']['id']}", headers=auth_headers
+    )
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    listed = client.get("/api/v1/examples", headers=auth_headers).json()
+    assert listed[0]["workspace_id"] is None
+
+    second = _set_up(client, auth_headers)
+    assert second["created"] is True
+    assert second["workspace"]["id"] != first["workspace"]["id"]
+
+
+def test_examples_are_per_account(client, auth_headers, test_db):
+    mine = _set_up(client, auth_headers)
+    other = _headers_for(test_db, "other@example.com")
+
+    listed = client.get("/api/v1/examples", headers=other).json()
+    assert listed[0]["workspace_id"] is None
+    theirs = _set_up(client, other)
+    assert theirs["workspace"]["id"] != mine["workspace"]["id"]
+    response = client.get(
+        f"/api/v1/workspaces/{mine['workspace']['id']}", headers=other
+    )
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_example_needs_room_for_all_its_layers(
+    client, auth_headers, test_workspace, test_db, fake_overpass, monkeypatch
+):
+    from app.models import Layer
+    from app.services import quota
+
+    monkeypatch.setattr(quota.settings, "FREE_PLAN_LAYER_LIMIT", 5)
+    _add_layers(test_db, test_workspace, 2)
+
+    response = client.post(URL, headers=auth_headers)
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["detail"] == (
+        "The example needs 4 layers, but your plan allows 5 and 2 are in use. "
+        "Delete layers or stacks you no longer need, then try again."
+    )
+    # Nothing was created or fetched
+    assert len(client.get("/api/v1/workspaces", headers=auth_headers).json()) == 1
+    assert fake_overpass == []
+
+    # With one layer fewer it fits exactly
+    client.delete(
+        f"/api/v1/workspaces/{test_workspace.id}/layers/"
+        + test_db.query(Layer).first().id,
+        headers=auth_headers,
+    )
+    assert _set_up(client, auth_headers)["created"] is True
+
+
+def test_half_built_example_is_removed(client, auth_headers, monkeypatch):
+    """If a layer cannot be created after all, no partial example is left."""
+    from app.api.v1 import layers as layers_api
+
+    calls = []
+
+    def quota_runs_out(db, user):
+        calls.append(1)
+        if len(calls) == 3:
+            return False, "Layer limit reached (5/5)."
+        return True, ""
+
+    monkeypatch.setattr(layers_api, "check_layer_quota", quota_runs_out)
+    response = client.post(URL, headers=auth_headers)
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert client.get("/api/v1/workspaces", headers=auth_headers).json() == []
+    listed = client.get("/api/v1/examples", headers=auth_headers).json()
+    assert listed[0]["workspace_id"] is None
+
+
+def test_set_up_again_rebuilds_failed_layers(
+    client, auth_headers, fake_overpass, monkeypatch
+):
+    def broken_fetch(tags, bbox, db):
+        raise overpass.OverpassError("No Overpass server could answer the request.")
+
+    working_fetch = overpass.fetch_osm_features
+    monkeypatch.setattr(overpass, "fetch_osm_features", broken_fetch)
+    data = _set_up(client, auth_headers)
+    base = f"/api/v1/workspaces/{data['workspace']['id']}"
+    layers = client.get(f"{base}/layers", headers=auth_headers).json()
+    assert {layer["status"] for layer in layers} == {"failed"}
+    assert "Overpass" in layers[0]["error_message"]
+
+    # Overpass answers again: asking again builds the failed layers and adds none
+    monkeypatch.setattr(overpass, "fetch_osm_features", working_fetch)
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert again["created"] is False
+    assert {layer["status"] for layer in again["layers"]} == {"pending"}
+    assert len(fake_overpass) == 4
+    layers = client.get(f"{base}/layers", headers=auth_headers).json()
+    assert {layer["status"] for layer in layers} == {"completed"}
+    assert len(layers) == 4
+
+
+def test_example_without_layer_limit(client, auth_headers, test_user, test_db):
+    from app.models import UserPlan
+
+    test_user.plan = UserPlan.ENTERPRISE
+    test_db.commit()
+    assert _set_up(client, auth_headers)["created"] is True
