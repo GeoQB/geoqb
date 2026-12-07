@@ -48,7 +48,9 @@ def create_asset(client, auth_headers, **overrides):
 # ---------------------------------------------------------------------------
 
 
-def test_preview_summarizes_without_storing_a_layer(client, auth_headers, stack):
+def test_preview_summarizes_without_storing_a_layer(
+    client, auth_headers, stack, test_db
+):
     response = client.post(
         "/api/v1/layer-preview",
         headers=auth_headers,
@@ -75,6 +77,13 @@ def test_preview_summarizes_without_storing_a_layer(client, auth_headers, stack)
         f"/api/v1/workspaces/{stack['id']}/layers", headers=auth_headers
     ).json()
     assert layers == []
+
+    # A usage event is stored, which is not a query and not a layer
+    from app.models import UsageEvent
+
+    events = [event.event_type for event in test_db.query(UsageEvent)]
+    assert events.count("layer_previewed") == 1
+    assert "query_executed" not in events
 
 
 def test_preview_asks_for_the_same_area_as_a_build(

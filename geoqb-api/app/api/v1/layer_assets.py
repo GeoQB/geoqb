@@ -142,17 +142,19 @@ def preview_layer(
     db: Session = Depends(get_db),
 ):
     """
-    What would a layer with these tags contain? Nothing is built or stored.
+    What would a layer with these tags contain? Nothing is built.
 
     Give the area as **workspace_id** (the workspace must have an area) or as
     **bbox**. The answer has the number of features, how many H3 cells they
     fall into, the most frequent tag values, a sample of features and a
     thinned-out list of points for a map.
 
-    A preview does not count against the layer quota. It sends the same
-    Overpass request as a build and shares its cache, so building the layer
-    afterwards does not ask Overpass again. The first preview of a tag set can
-    take as long as a build; later ones answer at once.
+    A preview does not count against the layer or the query quota. It sends the
+    same Overpass request as a build and stores the answer in the shared cache,
+    so building the layer afterwards does not ask Overpass again. The first
+    preview of a tag set can take as long as a build; later ones answer at once.
+    Each preview is also stored as a usage event (layer_previewed) with the
+    user, the workspace and the tags.
     """
     _check_tags(data.tags)
 
