@@ -61,9 +61,10 @@ What the API does today, so that you can judge where to run it:
 
 ## Handling credentials
 
-- Keep the API's settings in `geoqb-api/.env` or the environment. Git ignores `.env` files of
-  every name except the `*.example` templates, SQLite databases (`*.db`) and dumps in
-  `backups/`. Use a long random `SECRET_KEY` for anything beyond a local demo.
+- Keep the API's settings in `geoqb-api/.env` or the environment. Git ignores SQLite
+  databases (`*.db`, `*.db-journal`), dumps in `backups/` and `.env` files of every name
+  except the `*.example` templates. Use a long random `SECRET_KEY` for anything beyond a local
+  demo.
 - The demo (`demo/start.sh`) uses a fixed `SECRET_KEY` and a fixed demo password, both public
   in this repository, and stores an API key in `demo/.data/api-key` and `.mcp.json`. Anyone who
   can reach the demo API can therefore use the demo account. The API listens only on
