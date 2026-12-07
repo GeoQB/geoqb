@@ -22,7 +22,7 @@ The design, the idea of a layer definition as a reusable asset and the screens a
 | Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("differs from library", "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query) |
 | Layer library | `/dashboard/layers` | Your saved layer definitions and the catalog, searchable in English and German; build a definition in a stack with one click |
 | Layer editor | `/dashboard/layers/edit` | Define tags, value tag, polarity, weight, reach and `max_count`, with checks as you type, a decay curve for the reach, and a preview of what the tags find in a stack's area (counts, coverage, examples, map). Save to the library, or save and build. |
-| Settings | `/dashboard/settings` | Shows the account. Saving the profile and changing the password are not implemented. |
+| Settings | `/dashboard/settings` | **Design preview.** Shows name, e-mail and plan. Profile and password changes, two-factor authentication and notifications are not implemented, in the dashboard or in the API; the forms are disabled and the page says so. |
 | Billing | `/dashboard/billing` | **Design preview.** Plans and prices are not real and there is no billing backend; the page says so. |
 
 Not there yet: profiles, any query or analysis screen, uploads, an agent activity view and
