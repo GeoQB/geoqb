@@ -92,6 +92,30 @@ def test_catalog_search(client, auth_headers):
     assert response.json()["count"] >= 5
 
 
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("Bibliotheken", ["libraries"]),
+        ("Stadtbibliothek", ["libraries"]),
+        ("Haltestellen", ["public_transport"]),
+        ("Universitäten", ["higher_education"]),
+        ("Hotels", ["accommodation"]),
+        ("Musikhochschule", ["higher_education"]),
+        ("bibli", ["libraries"]),
+        ("public_transport", ["public_transport"]),
+        # A keyword inside a longer word is not enough
+        ("parking", []),
+        ("Parkplatz", []),
+        ("Sparkasse", []),
+        ("Barrierefreiheit", []),
+    ],
+)
+def test_catalog_search_prefers_whole_words(query, expected):
+    from app.catalog import search
+
+    assert [entry["id"] for entry in search(query)] == expected
+
+
 def test_catalog_entries_are_valid_layer_definitions():
     from app.catalog import CATALOG
 

@@ -6,7 +6,9 @@ is a ready-made layer definition; "polarity", "reach_m" and "max_count" are
 suggestions for scoring.
 """
 
-from typing import List, Optional
+import re
+import unicodedata
+from typing import List, Optional, Set
 
 CATALOG = [
     # Learning places
@@ -282,29 +284,86 @@ CATALOG += [
 ]
 
 
+# Plural endings, German and English, tried when a word is not found as it is
+_PLURAL_ENDINGS = ("en", "er", "es", "n", "e", "s")
+
+
+def _fold(text: str) -> str:
+    """Lower case without accents: "Universität" and "universitat" are equal."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def _forms(word: str) -> Set[str]:
+    """A word as it is and without a plural ending: "hotels" gives "hotel"."""
+    forms = {word}
+    for ending in _PLURAL_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            forms.add(word[: -len(ending)])
+    return forms
+
+
+def _names(entry: dict) -> Set[str]:
+    """The words that name an entry: id, topic, keywords and tag values."""
+    names = {entry["id"], entry["topic"], *entry["keywords"]}
+    for value in entry["tags"].values():
+        names.update(value.split("|"))
+    return {_fold(name) for name in names}
+
+
+def _keyword_ends(word: str, entries: List[dict]) -> Set[str]:
+    """
+    Ids of the entries whose keyword ends the word, as in "Stadtbibliothek".
+
+    Only the longest such keyword counts: "Musikhochschule" is a "hochschule",
+    not a "schule".
+    """
+    found = [
+        (len(keyword), entry["id"])
+        for entry in entries
+        for keyword in map(_fold, entry["keywords"])
+        if " " not in keyword and word.endswith(keyword)
+    ]
+    longest = max((length for length, _ in found), default=0)
+    return {entry_id for length, entry_id in found if length == longest}
+
+
 def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dict]:
     """
     Find catalog entries.
 
+    First the whole query is looked up, then each of its words, in singular or
+    plural, among the entries' ids, topics, keywords and tag values. Only when
+    neither finds an entry, parts of words count: the query as part of a label,
+    id, keyword or tag value ("bibli"), or a keyword at the end of a word of the
+    query ("Stadtbibliothek"). So "Parkplatz" and "Sparkasse" do not find parks.
+
     Args:
-        query: Free text matched against label, topic, keywords and tag values.
+        query: Free text in English or German.
         topic: Restrict to one topic.
     """
     entries = CATALOG
     if topic:
         entries = [e for e in entries if e["topic"] == topic.lower()]
-    if query:
-        needle = query.lower().strip()
-        entries = [
-            e
-            for e in entries
-            if needle in e["label"].lower()
-            or needle in e["topic"]
-            or needle in e["id"]
-            or any(needle in keyword or keyword in needle for keyword in e["keywords"])
-            or any(needle in value for value in e["tags"].values())
-        ]
-    return entries
+    needle = _fold(query or "").strip()
+    if not needle:
+        return entries
+
+    words = re.findall(r"[^\W_]+", needle)
+    word_forms = set().union(*(_forms(word) for word in words))
+    for forms in (_forms(needle), word_forms):
+        found = [e for e in entries if forms & _names(e)]
+        if found:
+            return found
+
+    ends = set().union(*(_keyword_ends(form, entries) for form in word_forms))
+    return [
+        e
+        for e in entries
+        if e["id"] in ends
+        or needle in _fold(e["label"])
+        or any(needle in name for name in _names(e))
+    ]
 
 
 def topics() -> List[str]:
