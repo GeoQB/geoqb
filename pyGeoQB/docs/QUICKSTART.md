@@ -59,7 +59,8 @@ source env/env.sh env1; python3 examples/test_szenario_1a.py
 ```
 
 `test_szenario_1a.py` creates the workspace folders, connects to TigerGraph and prints the
-connection, including an API token that is valid for an hour. It loads no data.
+connection and that it received an API token, valid for an hour; the token itself is not
+printed. It loads no data.
 
 ## Step 6 : Use the CLI for working with your multi-layer graph
 

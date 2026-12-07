@@ -306,8 +306,7 @@ dataset
 [Germany: High Resolution Population Density Maps + Demographic Estimates](https://data.humdata.org/dataset/germany-high-resolution-population-density-maps-demographic-estimates)
 (HDX lists it as `population_deu.csv.zip`, about 267 MB) and save it as
 `<GEOQB_WORKSPACE>/stage/data4good/population_deu_2019-07-01.csv.zip`; create the folder
-first. The link in the `data4good` module still worked in December 2026. Do not run `gqws ls`
-afterwards: it empties the file (see [How to use the CLI?](#how-to-use-the-cli)).
+first. The link in the `data4good` module still worked in December 2026.
 
 <!-- TOC --><a name="how-to-use-the-cli"></a>
 ## How to use the CLI?
@@ -348,10 +347,10 @@ Known problems, found by reading the code; the commands were not run for this re
   error. `Yes!` empties the population file and prints a `wget` command to download it again;
   on a new workspace, where `stage/data4good/` does not exist yet, it ends with an error
   instead. The workspace folders are created either way.
-- `gqws ls` opens the population file `stage/data4good/population_deu_2019-07-01.csv.zip` for
-  writing: it fails while that folder does not exist, and once it does, it empties the file.
-  Do not run it after downloading the file. `gqws ls -f raw` and `-f stage` print only the
-  workspace path.
+- `gqws ls -f raw` and `-f stage` print only the workspace path. `gqws ls` without `-f` lists
+  the layers and describes the population download without opening the file; until December
+  2026 it opened `stage/data4good/population_deu_2019-07-01.csv.zip` for writing, which emptied
+  it.
 - `gql calc-impact-score` fails with pandas 2 or later (see [Setup today](#setup-today)).
 - `gqblend topic` is a demo: it reads one message from a Kafka topic whose name starts with
   `GQ` and blends its fields `temp`, `p` and `dp` into the layer stack `Aue`, whatever you
