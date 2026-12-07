@@ -27,6 +27,13 @@ API_KEY = os.environ.get("GEOQB_API_KEY", "")
 INSTRUCTIONS = """\
 GeoQB answers questions about places by combining layers of OpenStreetMap data.
 
+When the user asks for an example, a demo or a place to start,
+geoqb_set_up_example creates a ready-made stack in the account and says
+which questions it answers; geoqb_list_examples lists the examples. Then
+continue with step 4. If a layer of the example fails to build, call
+geoqb_set_up_example again: it builds the failed layers again and keeps the
+profile.
+
 Typical workflow:
 1. geoqb_search_tags: find layer definitions for the topic.
 2. geoqb_create_stack: create a stack for an area (center and radius).
@@ -162,6 +169,84 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
     """
     params = {k: v for k, v in {"q": query, "topic": topic}.items() if v}
     return _call("GET", "/catalog/tags", params=params)
+
+
+# ---------------------------------------------------------------------------
+# Examples
+# ---------------------------------------------------------------------------
+
+
+def _example_summary(example: dict) -> dict:
+    return {
+        "example_id": example["id"],
+        "name": example["name"],
+        "summary": example["summary"],
+        "description": example["description"],
+        "area": {
+            "center_lat": example["center_lat"],
+            "center_lon": example["center_lon"],
+            "radius_km": example["radius_km"],
+            "resolution": example["resolution"],
+        },
+        "layers": [
+            {
+                "name": layer["name"],
+                "catalog_id": layer["catalog_id"],
+                "role": layer["role"],
+            }
+            for layer in example["layers"]
+        ],
+        "profiles": example["profiles"],
+        "questions": example["questions"],
+        "stack_id": example["workspace_id"],
+    }
+
+
+@mcp.tool()
+def geoqb_list_examples() -> dict:
+    """List ready-made example stacks that can be set up in your account.
+
+    Each example says what it shows, which layers and profiles it creates and
+    which questions it answers. stack_id is your copy of the example, or null
+    if you have none; geoqb_set_up_example creates it.
+    """
+    return {"examples": [_example_summary(e) for e in _call("GET", "/examples")]}
+
+
+@mcp.tool()
+def geoqb_set_up_example(example_id: str = "learning-places-erfurt") -> dict:
+    """Set up a ready-made example stack in your account, as a starting point.
+
+    Use it when the user asks for an example, a demo or a place to start. The
+    example "learning-places-erfurt" is a stack for 2 km around the old town
+    of Erfurt with community centers, libraries, public transport and cafés,
+    and the profile "lernreise", for a team that looks for places and people
+    for a learning journey. If the account already has the example, nothing
+    is created and its stack is returned (created: false); layers of it whose
+    build failed are built again, so calling this again repairs the example.
+    To start over, delete the stack with geoqb_delete_stack first.
+
+    The layers build in the background, from seconds to a few minutes, and
+    count against the layer quota. If there is no room for its layers, tell
+    the user and let them choose what to delete; do not delete stacks or
+    layers on your own. Call geoqb_get_stack with wait_seconds before asking
+    questions. example.questions lists what the example answers, each with a
+    query and its arguments: "stats" is geoqb_layer_stats, "top-cells"
+    geoqb_top_cells, "describe" geoqb_describe_location and "score"
+    geoqb_score_locations. Pass the arguments together with the stack_id.
+
+    Args:
+        example_id: An example from geoqb_list_examples.
+    """
+    data = _call("POST", f"/examples/{example_id}")
+    stack = _stack_summary(data["workspace"])
+    stack["layers"] = [_layer_summary(layer) for layer in data["layers"]]
+    stack["profiles"] = data["profiles"]
+    return {
+        "created": data["created"],
+        "example": _example_summary(data["example"]),
+        "stack": stack,
+    }
 
 
 # ---------------------------------------------------------------------------
