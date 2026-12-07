@@ -17,9 +17,12 @@ from app.models import OverpassCache
 settings = get_settings()
 
 # Tags end up inside an Overpass QL string, so only a conservative character set is
-# allowed. "|" separates alternative values, e.g. {"amenity": "school|kindergarten"}.
-_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_:\-]{1,64}$")
-_VALUE_PATTERN = re.compile(r"^[A-Za-z0-9_:\-|*]{1,255}$")
+# allowed. A value is "*" (any value) or plain values separated by "|", e.g.
+# {"amenity": "school|kindergarten"}; a "*" inside a value would match literally.
+_KEY_PATTERN = re.compile(r"[A-Za-z0-9_:\-]{1,64}")
+_PLAIN_VALUE = r"[A-Za-z0-9_:\-]+"
+_VALUE_PATTERN = re.compile(rf"\*|{_PLAIN_VALUE}(\|{_PLAIN_VALUE})*")
+_MAX_VALUE_LENGTH = 255
 
 
 # One Overpass request at a time per process: public servers ban clients that
@@ -35,9 +38,9 @@ class OverpassError(Exception):
 def validate_tags(tags: Dict[str, str]) -> None:
     """Reject tag keys or values that are not plain OSM identifiers."""
     for key, value in tags.items():
-        if not _KEY_PATTERN.match(key):
+        if not _KEY_PATTERN.fullmatch(key):
             raise ValueError(f"Invalid OSM tag key: {key!r}")
-        if not _VALUE_PATTERN.match(value):
+        if len(value) > _MAX_VALUE_LENGTH or not _VALUE_PATTERN.fullmatch(value):
             raise ValueError(f"Invalid OSM tag value for {key!r}: {value!r}")
 
 

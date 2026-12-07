@@ -212,6 +212,39 @@ def test_tags_that_could_alter_the_query_are_rejected(
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
+@pytest.mark.parametrize(
+    "value, accepted",
+    [
+        ("library", True),
+        ("school|kindergarten", True),
+        ("*", True),
+        ("building:levels-x_1", True),
+        # "*" means any value only on its own; inside a value it would match
+        # literally and quietly find nothing
+        ("school*", False),
+        ("school|*", False),
+        # Empty alternatives
+        ("school|", False),
+        ("|school", False),
+        ("school||college", False),
+        # Characters OpenStreetMap values may have but the query must not get
+        ("Deutsche Post AG", False),
+        ("coffee_shop;cake", False),
+        ("Stadtbücherei", False),
+        ("library\n", False),
+        ("a" * 256, False),
+    ],
+)
+def test_tag_values(value, accepted):
+    if accepted:
+        overpass.validate_tags({"amenity": value})
+    else:
+        with pytest.raises(ValueError):
+            overpass.validate_tags({"amenity": value})
+    with pytest.raises(ValueError):
+        overpass.validate_tags({"amenity\n": "library"})
+
+
 def test_failed_fetch_marks_layer_as_failed(client, auth_headers, monkeypatch):
     def broken_fetch(tags, bbox, db):
         raise overpass.OverpassError("Overpass is rate limiting requests.")
