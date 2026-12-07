@@ -8,7 +8,7 @@ suggestions for scoring.
 
 import re
 import unicodedata
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Tuple
 
 CATALOG = [
     # Learning places
@@ -325,21 +325,16 @@ def _names(entry: dict) -> Set[str]:
 _MIN_LEADING_KEYWORD = 5
 
 
-def _compound(word: str, entries: List[dict]) -> Set[str]:
+def _compound(word: str, keywords: List[Tuple[str, str]]) -> Set[str]:
     """
     Ids of the entries a compound word belongs to.
 
-    The keyword at the end of the word counts first, as in "Stadtbibliothek";
-    only the longest one, so "Musikhochschule" is a "hochschule", not a
-    "schule". Without one, a keyword of at least five letters at the start
-    counts, as in "Industriegebiet".
+    keywords holds (folded keyword, entry id) pairs. The keyword at the end of
+    the word counts first, as in "Stadtbibliothek"; only the longest one, so
+    "Musikhochschule" is a "hochschule", not a "schule". Without one, a keyword
+    of at least five letters at the start counts, as in "Industriegebiet".
     """
-    keywords = [
-        (keyword, entry["id"])
-        for entry in entries
-        for keyword in map(_fold, entry["keywords"])
-        if " " not in keyword and keyword != word
-    ]
+    keywords = [(k, i) for k, i in keywords if k != word]
     for found in (
         [(k, i) for k, i in keywords if word.endswith(k)],
         [
@@ -378,21 +373,29 @@ def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dic
     if not needle:
         return entries
 
-    found = [e for e in entries if _forms(needle) & _names(e)]
+    # Fold every name once per search, not once per word of the query
+    names = {e["id"]: _names(e) for e in entries}
+    found = [e for e in entries if _forms(needle) & names[e["id"]]]
     if found:
         return found
 
+    keywords = [
+        (keyword, e["id"])
+        for e in entries
+        for keyword in map(_fold, e["keywords"])
+        if " " not in keyword
+    ]
     ids: Set[str] = set()
-    for word in re.findall(r"[^\W_]+", needle):
+    for word in set(re.findall(r"[^\W_]+", needle)):
         forms = _forms(word)
-        named = {e["id"] for e in entries if forms & _names(e)}
-        ids |= named or set().union(*(_compound(form, entries) for form in forms))
+        named = {e["id"] for e in entries if forms & names[e["id"]]}
+        ids |= named or set().union(*(_compound(form, keywords) for form in forms))
     return [
         e
         for e in entries
         if e["id"] in ids
         or needle in _fold(e["label"])
-        or any(needle in name for name in _names(e))
+        or any(needle in name for name in names[e["id"]])
     ]
 
 

@@ -92,6 +92,22 @@ def test_catalog_search(client, auth_headers):
     assert response.json()["count"] >= 5
 
 
+def test_catalog_search_refuses_long_queries(client, auth_headers):
+    # Each word of a query is looked up on its own: the limit keeps a request cheap
+    query = "Bibliothek " * 9 + "x"
+    assert len(query) == 100
+    response = client.get(
+        "/api/v1/catalog/tags", params={"q": query}, headers=auth_headers
+    )
+    assert response.status_code == status.HTTP_200_OK
+    assert [entry["id"] for entry in response.json()["entries"]] == ["libraries"]
+
+    response = client.get(
+        "/api/v1/catalog/tags", params={"q": query + "y"}, headers=auth_headers
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
 @pytest.mark.parametrize(
     "query, expected",
     [
