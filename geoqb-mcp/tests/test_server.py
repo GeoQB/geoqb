@@ -44,12 +44,63 @@ API_WORKSPACE = {
 }
 
 
+EXAMPLE_ID = "learning-places-erfurt"
+
+# An example as GET /examples returns it, shortened to two layers
+API_EXAMPLE = {
+    "id": EXAMPLE_ID,
+    "name": "Learning places in Erfurt",
+    "summary": "Where in the center of Erfurt does a team find places to visit?",
+    "description": "A team plans a learning journey to Erfurt.",
+    "center_lat": 50.9787,
+    "center_lon": 11.0328,
+    "radius_km": 2.0,
+    "resolution": 9,
+    "layers": [
+        {
+            "catalog_id": "libraries",
+            "name": "Libraries",
+            "role": "Places of learning open to everyone.",
+            "tags": {"amenity": "library"},
+            "polarity": "positive",
+            "reach_m": 1500.0,
+            "max_count": 2,
+        },
+        {
+            "catalog_id": "cafes",
+            "name": "Cafés",
+            "role": "Where the team can sit down between visits.",
+            "tags": {"amenity": "cafe"},
+            "polarity": "positive",
+            "reach_m": 500.0,
+            "max_count": 3,
+        },
+    ],
+    "profiles": [
+        {
+            "name": "lernreise",
+            "description": "A team that plans learning journeys.",
+            "weights": {"libraries": 8.0, "cafes": 4.0},
+        }
+    ],
+    "questions": [
+        {
+            "question": "Where are the best places for the team?",
+            "query": "top-cells",
+            "arguments": {"profile": "lernreise", "limit": 5},
+        }
+    ],
+    "workspace_id": None,
+}
+
+
 class FakeAPI:
     """Records the calls and answers with fixed layers."""
 
     def __init__(self, layers=()):
         self.calls = []
         self.layers = list(layers)
+        self.example_copy = None
 
     def __call__(self, method: str, path: str, **kwargs):
         self.calls.append((method, path, kwargs))
@@ -60,6 +111,25 @@ class FakeAPI:
             return self.layers
         if method == "GET" and path == f"/workspaces/{STACK_ID}":
             return API_WORKSPACE
+        if method == "GET" and path == "/examples":
+            return [dict(API_EXAMPLE, workspace_id=self.example_copy)]
+        if method == "POST" and path == f"/examples/{EXAMPLE_ID}":
+            created = self.example_copy is None
+            self.example_copy = STACK_ID
+            return {
+                "created": created,
+                "example": dict(API_EXAMPLE, workspace_id=STACK_ID),
+                "workspace": API_WORKSPACE,
+                "layers": self.layers,
+                "profiles": [
+                    {
+                        "name": "lernreise",
+                        "description": "A team that plans learning journeys.",
+                        "weights": {"lib-1": 8.0, "cafe-1": 4.0},
+                        "updated_at": "2026-12-07T12:00:00",
+                    }
+                ],
+            }
         raise AssertionError(f"unexpected call {method} {path}")
 
 
@@ -148,3 +218,54 @@ def test_get_stack_shows_layers_that_wait_for_a_rebuild(fake_api):
 
     marks = {layer["layer_id"]: layer["needs_rebuild"] for layer in stack["layers"]}
     assert marks == {"a": True, "b": False, "c": False}
+
+
+def test_list_examples_shows_the_copy_and_the_keys_of_the_weights(fake_api):
+    listed = server.geoqb_list_examples()["examples"]
+
+    assert fake_api.calls[0][:2] == ("GET", "/examples")
+    example = listed[0]
+    assert example["example_id"] == EXAMPLE_ID
+    assert example["stack_id"] is None
+    assert example["area"]["radius_km"] == 2.0
+    assert example["layers"][0] == {
+        "name": "Libraries",
+        "catalog_id": "libraries",
+        "role": "Places of learning open to everyone.",
+    }
+    # The definition weighs layers by catalog id, not by layer id
+    assert example["profiles"][0]["weights_by_catalog_id"] == {
+        "libraries": 8.0,
+        "cafes": 4.0,
+    }
+    assert example["questions"][0]["query"] == "top-cells"
+
+
+def test_set_up_example_returns_the_stack_with_its_layers(fake_api):
+    fake_api.layers = [
+        api_layer("lib-1", status="pending", name="Libraries"),
+        api_layer("cafe-1", status="pending", name="Cafés"),
+    ]
+
+    first = server.geoqb_set_up_example()
+
+    assert fake_api.calls[0][:2] == ("POST", f"/examples/{EXAMPLE_ID}")
+    assert first["created"] is True
+    assert first["example"]["stack_id"] == STACK_ID
+    stack = first["stack"]
+    assert stack["stack_id"] == STACK_ID
+    assert [layer["layer_id"] for layer in stack["layers"]] == ["lib-1", "cafe-1"]
+    assert {layer["status"] for layer in stack["layers"]} == {"pending"}
+    # The stack's profile weighs its layers by layer id
+    assert stack["profiles"][0]["weights"] == {"lib-1": 8.0, "cafe-1": 4.0}
+
+    again = server.geoqb_set_up_example(EXAMPLE_ID)
+    assert again["created"] is False
+    assert server.geoqb_list_examples()["examples"][0]["stack_id"] == STACK_ID
+
+
+def test_example_tools_are_offered_to_agents():
+    tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
+    assert "geoqb_list_examples" in tools
+    properties = tools["geoqb_set_up_example"].input_schema["properties"]
+    assert properties["example_id"]["default"] == EXAMPLE_ID

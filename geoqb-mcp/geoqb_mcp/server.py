@@ -30,9 +30,11 @@ GeoQB answers questions about places by combining layers of OpenStreetMap data.
 When the user asks for an example, a demo or a place to start,
 geoqb_set_up_example creates a ready-made stack in the account and says
 which questions it answers; geoqb_list_examples lists the examples. Then
-continue with step 4. If a layer of the example fails to build, call
-geoqb_set_up_example again: it builds the failed layers again and keeps the
-profile.
+continue with step 4. If a layer of the example failed to build, or its
+build stopped because the API was restarted, call geoqb_set_up_example
+again: it builds those layers again. It does not add back deleted layers or
+restore a changed or deleted profile; to start over, delete the stack with
+geoqb_delete_stack and call it again.
 
 Typical workflow:
 1. geoqb_search_tags: find layer definitions for the topic.
@@ -196,7 +198,16 @@ def _example_summary(example: dict) -> dict:
             }
             for layer in example["layers"]
         ],
-        "profiles": example["profiles"],
+        # The definition's weights refer to the layers by catalog id; a stack's
+        # profiles refer to its layers by layer id.
+        "profiles": [
+            {
+                "name": profile["name"],
+                "description": profile["description"],
+                "weights_by_catalog_id": profile["weights"],
+            }
+            for profile in example["profiles"]
+        ],
         "questions": example["questions"],
         "stack_id": example["workspace_id"],
     }
@@ -207,8 +218,9 @@ def geoqb_list_examples() -> dict:
     """List ready-made example stacks that can be set up in your account.
 
     Each example says what it shows, which layers and profiles it creates and
-    which questions it answers. stack_id is your copy of the example, or null
-    if you have none; geoqb_set_up_example creates it.
+    which questions it answers. A profile's weights_by_catalog_id refer to the
+    layers by catalog_id. stack_id is your copy of the example, or null if you
+    have none; geoqb_set_up_example creates it.
     """
     return {"examples": [_example_summary(e) for e in _call("GET", "/examples")]}
 
@@ -222,9 +234,11 @@ def geoqb_set_up_example(example_id: str = "learning-places-erfurt") -> dict:
     of Erfurt with community centers, libraries, public transport and cafés,
     and the profile "lernreise", for a team that looks for places and people
     for a learning journey. If the account already has the example, nothing
-    is created and its stack is returned (created: false); layers of it whose
-    build failed are built again, so calling this again repairs the example.
-    To start over, delete the stack with geoqb_delete_stack first.
+    is created and its stack is returned (created: false). Layers of it whose
+    build failed, or stopped because the API was restarted, are built again.
+    Deleted layers are not added back, and a changed or deleted profile is not
+    restored: to start over, delete the stack with geoqb_delete_stack and call
+    this again.
 
     The layers build in the background, from seconds to a few minutes, and
     count against the layer quota. If there is no room for its layers, tell
@@ -234,6 +248,9 @@ def geoqb_set_up_example(example_id: str = "learning-places-erfurt") -> dict:
     query and its arguments: "stats" is geoqb_layer_stats, "top-cells"
     geoqb_top_cells, "describe" geoqb_describe_location and "score"
     geoqb_score_locations. Pass the arguments together with the stack_id.
+    example.profiles gives the example's weights by catalog id;
+    stack.profiles are the stack's profiles, with weights by layer id as
+    geoqb_set_profile takes them.
 
     Args:
         example_id: An example from geoqb_list_examples.

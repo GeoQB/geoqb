@@ -18,7 +18,7 @@ How agents use GeoQB is described in [Agents](../docs/AGENTS.md); what the numbe
 |------|---------|
 | `geoqb_search_tags` | Find ready-made layer definitions for a topic |
 | `geoqb_list_examples` | Ready-made example stacks, their questions and your copy |
-| `geoqb_set_up_example` | Set up the example stack in your account, or rebuild the failed layers of your copy |
+| `geoqb_set_up_example` | Set up the example stack in your account, or rebuild the layers of your copy whose build failed or stopped |
 | `geoqb_create_stack` | Create a stack for an area (center, radius and an H3 resolution from 7 to 10) |
 | `geoqb_add_layer` | Add a layer and start building it |
 | `geoqb_get_stack` | Show layers, build status and `needs_rebuild`, optionally wait for the build |
@@ -148,10 +148,10 @@ The tests replace the API with a fake, so they need no running API. In `geoqb-mc
   ([Getting started](../docs/GETTING_STARTED.md#5-supply-demand-and-competition)) and give the
   agent the layer id.
 - There is no tool to change a stack or a layer, rebuild a layer in place (`reingest`; only
-  `geoqb_set_up_example` rebuilds the failed layers of the example), delete a profile, use the
-  layer library or the preview (`/layer-assets`, `/layer-preview`), or manage API keys; use the
-  API for those. A layer that is removed and added again gets a new id: set the profiles that
-  used it again (`geoqb_set_profile`), or it has weight 0 there.
+  `geoqb_set_up_example` rebuilds the example's layers whose build failed or stopped), delete a
+  profile, use the layer library or the preview (`/layer-assets`, `/layer-preview`), or manage
+  API keys; use the API for those. A layer that is removed and added again gets a new id: set
+  the profiles that used it again (`geoqb_set_profile`), or it has weight 0 there.
 
 OpenStreetMap data is © OpenStreetMap contributors and available under the
 [Open Database License](https://www.openstreetmap.org/copyright).
