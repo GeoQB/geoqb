@@ -75,7 +75,7 @@ def ingest_layer_task(layer_id: str, db: Session):
         layer.status = LayerStatus.COMPLETED
         layer.feature_count = feature_count
         layer.ingestion_completed_at = datetime.utcnow()
-        layer.metadata = {
+        layer.extra_metadata = {
             "osm_features": feature_count,
             "h3_resolution": layer.resolution,
             "bbox": layer.bbox

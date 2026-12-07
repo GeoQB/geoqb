@@ -5,6 +5,7 @@ A FastAPI application providing spatial knowledge graph services.
 """
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -52,7 +53,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     """Handle validation errors."""
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors(), "body": exc.body},
+        # Custom validators put the raised exception into the error context,
+        # which the plain JSON encoder cannot serialize.
+        content=jsonable_encoder(
+            {"detail": exc.errors(), "body": exc.body},
+            custom_encoder={Exception: str},
+        ),
     )
 
 

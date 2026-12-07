@@ -12,7 +12,7 @@ from app.schemas import LayerCreate, LayerUpdate, LayerResponse, UsageEventCreat
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
 
-router = APIRouter(prefix="/layers", tags=["layers"])
+router = APIRouter(tags=["layers"])
 
 
 @router.post("/{workspace_id}/layers", response_model=LayerResponse, status_code=status.HTTP_201_CREATED)

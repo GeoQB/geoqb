@@ -98,7 +98,7 @@ class Layer(Base):
     ingestion_started_at = Column(DateTime, nullable=True)
     ingestion_completed_at = Column(DateTime, nullable=True)
 
-    metadata = Column(JSON, nullable=True)  # Additional metadata
+    extra_metadata = Column("metadata", JSON, nullable=True)  # Additional metadata
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -118,7 +118,7 @@ class UsageEvent(Base):
     resource_id = Column(String(255), nullable=True)  # Layer ID, workspace ID, etc.
 
     quantity = Column(Integer, default=1, nullable=False)
-    metadata = Column(JSON, nullable=True)
+    extra_metadata = Column("metadata", JSON, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 

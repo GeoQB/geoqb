@@ -1,4 +1,14 @@
 """Pytest configuration and fixtures."""
+import os
+
+# Settings are read at import time, so provide test values before importing the app.
+os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production-use-0123456789")
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+os.environ.setdefault("TIGERGRAPH_HOST", "localhost")
+os.environ.setdefault("TIGERGRAPH_USERNAME", "tigergraph")
+os.environ.setdefault("TIGERGRAPH_PASSWORD", "tigergraph")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

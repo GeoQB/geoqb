@@ -229,7 +229,7 @@ export default function BillingPage() {
           <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-6">
             <h3 className="text-lg font-semibold text-white mb-2">What happens if I exceed my limits?</h3>
             <p className="text-gray-400 text-sm">
-              You'll receive notifications as you approach your limits. You can upgrade anytime to avoid interruption.
+              You&apos;ll receive notifications as you approach your limits. You can upgrade anytime to avoid interruption.
             </p>
           </div>
         </div>

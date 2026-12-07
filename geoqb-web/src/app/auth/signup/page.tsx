@@ -261,7 +261,7 @@ export default function SignupPage() {
 
         {/* Features */}
         <div className="mt-8 bg-gray-800/30 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <h3 className="text-white font-semibold mb-3">What's included in free plan:</h3>
+          <h3 className="text-white font-semibold mb-3">What&apos;s included in free plan:</h3>
           <ul className="space-y-2 text-sm text-gray-300">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-green-400" />

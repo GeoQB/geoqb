@@ -139,7 +139,7 @@ class LayerResponse(BaseModel):
     feature_count: int
     ingestion_started_at: Optional[datetime]
     ingestion_completed_at: Optional[datetime]
-    metadata: Optional[Dict[str, Any]]
+    metadata: Optional[Dict[str, Any]] = Field(None, validation_alias="extra_metadata")
     created_at: datetime
     updated_at: datetime
 

@@ -56,7 +56,7 @@ export default function DashboardPage() {
           Welcome back, {user?.full_name}!
         </h1>
         <p className="text-gray-400">
-          Here's an overview of your spatial knowledge graphs
+          Here&apos;s an overview of your spatial knowledge graphs
         </p>
       </div>
 

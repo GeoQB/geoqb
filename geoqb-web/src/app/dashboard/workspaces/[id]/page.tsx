@@ -15,13 +15,13 @@ import {
   Loader2
 } from 'lucide-react'
 import Link from 'next/link'
-import { workspaceApi, layerApi, Layer } from '@/lib/api'
+import { workspaceApi, layerApi, Layer, LayerCreateData } from '@/lib/api'
 
 export default function WorkspaceDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [showCreateModal, setShowCreateModal] = useState(false)
-  const [newLayer, setNewLayer] = useState({
+  const [newLayer, setNewLayer] = useState<LayerCreateData>({
     name: '',
     layer_type: 'amenity',
     tags: { amenity: 'hospital' },
