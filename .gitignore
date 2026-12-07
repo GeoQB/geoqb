@@ -135,8 +135,15 @@ dmypy.json
 # local virtualenvs
 pyGeoQB/env1/
 
-# local env files
+# local env files: every .env.* except the *.example templates
 .env.local
+.env.*
+!.env*.example
+
+# Local databases and dumps: they hold accounts with password and API-key hashes
+*.db
+*.db-journal
+backups/
 
 # Local demo: database, API key and generated agent config
 demo/.data/
