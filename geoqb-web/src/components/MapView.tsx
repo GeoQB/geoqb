@@ -101,15 +101,15 @@ export default function MapView({
     for (const [index, [lat, lon]] of (points ?? []).entries()) {
       const label = pointLabels?.[index]
       if (label) {
-        // Labelled points are few (ranked places), so a marker each is cheap
+        // Labelled points are few (ranked places), so a marker each is cheap. The
+        // label is set as text, never as HTML.
+        const badge = document.createElement('span')
+        badge.textContent = label
+        badge.style.cssText = `display:flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:9999px;background:${pointColor};color:#111827;font:700 11px/1 sans-serif;box-shadow:0 0 0 1.5px #78350f`
         L.marker([lat, lon], {
           interactive: false,
           keyboard: false,
-          icon: L.divIcon({
-            className: '',
-            iconSize: [20, 20],
-            html: `<span style="display:flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:9999px;background:${pointColor};color:#111827;font:700 11px/1 sans-serif;box-shadow:0 0 0 1.5px #78350f">${label}</span>`,
-          }),
+          icon: L.divIcon({ className: '', iconSize: [20, 20], html: badge }),
         }).addTo(overlays.current)
         continue
       }

@@ -6,9 +6,10 @@ import Link from 'next/link'
 import { workspaceApi, layerApi } from '@/lib/api'
 import { useAuthStore } from '@/lib/store'
 import {
+  ExampleBadge,
   ExampleQuickAction,
   SetUpExampleButton,
-  useExamples,
+  useExampleCopies,
 } from '@/components/examples/SetUpExample'
 
 export default function DashboardPage() {
@@ -20,9 +21,7 @@ export default function DashboardPage() {
   })
 
   // The account's copy of an example is marked; without one, the example is offered
-  const { data: examples } = useExamples()
-  const exampleIds = new Set((examples ?? []).map((e) => e.workspace_id).filter(Boolean))
-  const offerExample = examples !== undefined && examples.length > 0 && !examples[0].workspace_id
+  const examples = useExampleCopies()
 
   // Get total layer count across all workspaces
   const totalLayers = workspaces?.reduce((sum, ws) => sum + ws.layer_count, 0) || 0
@@ -63,65 +62,69 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {/* Stats Grid: three columns only from lg, where "Professional" fits a tile next to
-          the sidebar */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        {stats.map((stat) => {
-          const Icon = stat.icon
-          return (
-            <div
-              key={stat.name}
-              className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6 hover:border-blue-500/50 transition"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                  <Icon className={`w-6 h-6 ${stat.color}`} />
+      {/* Below lg the counters stack, so the quick actions come first: they are what a
+          new account needs */}
+      <div className="flex flex-col">
+        {/* Stats Grid: three columns only from lg, where "Professional" fits a tile next to
+            the sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {stats.map((stat) => {
+            const Icon = stat.icon
+            return (
+              <div
+                key={stat.name}
+                className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6 hover:border-blue-500/50 transition"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className={`p-3 rounded-lg ${stat.bgColor}`}>
+                    <Icon className={`w-6 h-6 ${stat.color}`} />
+                  </div>
                 </div>
+                <p className="text-gray-400 text-sm mb-1">{stat.name}</p>
+                <p className="text-2xl font-bold text-white capitalize [overflow-wrap:anywhere]">
+                  {stat.value}
+                </p>
               </div>
-              <p className="text-gray-400 text-sm mb-1">{stat.name}</p>
-              <p className="text-2xl font-bold text-white capitalize [overflow-wrap:anywhere]">
-                {stat.value}
-              </p>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <Link
-          href="/dashboard/workspaces"
-          className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
-              <p className="text-blue-100">
-                Start a new project and organize your spatial layers
-              </p>
+        {/* Quick Actions */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 max-lg:order-first">
+          <Link
+            href="/dashboard/workspaces"
+            className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
+                <p className="text-blue-100">
+                  Start a new project and organize your spatial layers
+                </p>
+              </div>
+              <Plus className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
             </div>
-            <Plus className="w-8 h-8 shrink-0 text-white group-hover:scale-110 transition-transform" />
-          </div>
-        </Link>
+          </Link>
 
-        <ExampleQuickAction />
+          <ExampleQuickAction />
 
-        <a
-          href="https://github.com/GeoQB/geoqb/tree/main/docs"
-          target="_blank"
-          rel="noreferrer"
-          className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
-              <p className="text-purple-100">
-                Learn how to build and query layer stacks (on GitHub)
-              </p>
+          <a
+            href="https://github.com/GeoQB/geoqb/tree/main/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
+                <p className="text-purple-100">
+                  Learn how to build and query layer stacks (on GitHub)
+                </p>
+              </div>
+              <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
             </div>
-            <Activity className="w-8 h-8 shrink-0 text-white group-hover:scale-110 transition-transform" />
-          </div>
-        </a>
+          </a>
+        </div>
       </div>
 
       {/* Recent Workspaces */}
@@ -151,11 +154,7 @@ export default function DashboardPage() {
                 <div className="flex items-start justify-between mb-2">
                   <h3 className="text-white font-semibold group-hover:text-blue-400 transition">
                     {workspace.name}
-                    {exampleIds.has(workspace.id) && (
-                      <span className="ml-2 align-middle px-2 py-0.5 rounded-full text-xs font-medium text-sky-200 bg-sky-500/15">
-                        Example
-                      </span>
-                    )}
+                    {examples.isCopy(workspace.id) && <ExampleBadge />}
                   </h3>
                   <span className="flex-shrink-0 whitespace-nowrap text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
                     {workspace.layer_count} layers
@@ -180,7 +179,7 @@ export default function DashboardPage() {
             </h3>
             <p className="text-gray-500 mb-6">
               Create your first stack: an area plus the layers that give a question its context.
-              {offerExample && ' Or set up the example to start from a ready-made one.'}
+              {examples.offer && ' Or set up the example to start from a ready-made one.'}
             </p>
             <div className="flex flex-wrap items-start justify-center gap-3">
               <Link

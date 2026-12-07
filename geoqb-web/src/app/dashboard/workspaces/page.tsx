@@ -8,7 +8,11 @@ import { useRouter } from 'next/navigation'
 import { workspaceApi } from '@/lib/api'
 import CreateStackModal from '@/components/stacks/CreateStackModal'
 import { Notice } from '@/components/layers/ui'
-import { SetUpExampleButton, useExamples } from '@/components/examples/SetUpExample'
+import {
+  ExampleBadge,
+  SetUpExampleButton,
+  useExampleCopies,
+} from '@/components/examples/SetUpExample'
 
 export default function WorkspacesPage() {
   const queryClient = useQueryClient()
@@ -28,13 +32,13 @@ export default function WorkspacesPage() {
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       // A deleted example can be set up again
       queryClient.invalidateQueries({ queryKey: ['examples'] })
+      // A failed set-up said what to delete; that message is out of date now
+      setExampleError(null)
     },
   })
 
   // The account's copy of an example is marked; without one, the example is offered
-  const { data: examples } = useExamples()
-  const exampleIds = new Set((examples ?? []).map((e) => e.workspace_id).filter(Boolean))
-  const offerExample = examples !== undefined && examples.length > 0 && !examples[0].workspace_id
+  const examples = useExampleCopies()
 
   const filteredWorkspaces = workspaces?.filter((ws) =>
     ws.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -106,11 +110,7 @@ export default function WorkspacesPage() {
                 >
                   <h3 className="text-xl font-semibold text-white group-hover:text-blue-400 transition mb-2">
                     {workspace.name}
-                    {exampleIds.has(workspace.id) && (
-                      <span className="ml-2 align-middle px-2 py-0.5 rounded-full text-xs font-medium text-sky-200 bg-sky-500/15">
-                        Example
-                      </span>
-                    )}
+                    {examples.isCopy(workspace.id) && <ExampleBadge />}
                   </h3>
                   {workspace.description && (
                     <p className="text-sm text-gray-400 line-clamp-2">
@@ -120,7 +120,7 @@ export default function WorkspacesPage() {
                 </Link>
                 <button
                   onClick={() => {
-                    const question = exampleIds.has(workspace.id)
+                    const question = examples.isCopy(workspace.id)
                       ? 'Delete the example stack and its layers? You can set it up again at any time.'
                       : 'Are you sure you want to delete this stack and all its layers?'
                     if (confirm(question)) {
@@ -165,7 +165,7 @@ export default function WorkspacesPage() {
             {searchTerm
               ? 'Try a different search term'
               : 'Create your first stack: choose an area, then add layers from the library.'}
-            {!searchTerm && offerExample && ' Or set up the example to start from a ready-made one.'}
+            {!searchTerm && examples.offer && ' Or set up the example to start from a ready-made one.'}
           </p>
           {!searchTerm && (
             <div className="flex flex-wrap items-start justify-center gap-3">

@@ -22,7 +22,6 @@ import {
   LayerStats,
   assetApi,
   errorMessage,
-  exampleApi,
   layerApi,
   profileApi,
   statsApi,
@@ -31,7 +30,7 @@ import {
 } from '@/lib/api'
 import { sameTags } from '@/lib/layerDefinition'
 import ExampleGuide from '@/components/examples/ExampleGuide'
-import { useExamples } from '@/components/examples/SetUpExample'
+import { useExamples, useSetUpExample } from '@/components/examples/SetUpExample'
 import { isBuilding, needsRebuild } from '@/components/layers/BuildStatus'
 import { applyQuestion, libraryState } from '@/lib/layerDefinition'
 import {
@@ -141,12 +140,9 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
     onSuccess: refresh,
     onError,
   })
-  // Asking for the example again builds its failed layers again
-  const retryExample = useMutation({
-    mutationFn: (exampleId: string) => exampleApi.setUp(exampleId),
-    onSuccess: refresh,
-    onError,
-  })
+  // Asking for the example again builds its failed and stopped layers again. Should
+  // the copy have been deleted meanwhile, it sets the example up anew and opens it.
+  const retryExample = useSetUpExample()
 
   if (isLoading) {
     return (
@@ -234,7 +230,7 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
           retrying={retryExample.isPending}
           onShowStats={showStats}
           onShowBest={() => (bestRequested ? loadBest() : setBestRequested(true))}
-          onRetry={() => retryExample.mutate(example.id)}
+          onRetry={() => retryExample.setUp(example.id, { onError })}
         />
       )}
 
