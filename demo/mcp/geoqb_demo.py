@@ -348,9 +348,9 @@ class Demo:
             ],
         )
         note(
-            "Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird "
-            "mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb "
-            "sehen."
+            "Die Objektzahlen umfassen einen Rand von mindestens 2 km um das "
+            "Gebiet (in den Ecken mehr). Er wird mitgeladen, damit Orte am Rand "
+            "auch Einrichtungen knapp außerhalb sehen."
         )
         return {layer["layer_id"]: layer for layer in data["layers"]}
 

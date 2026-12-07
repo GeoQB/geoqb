@@ -65,11 +65,12 @@ HOUSING_LIMIT = (
     "(sonst 1). Das sind keine Einwohner, Haushalte oder Kunden. Für eine "
     "belastbare Aussage lädt man eigene Zahlen mit `geoqb_upload_layer` hoch."
 )
-# The API loads layers 2 km beyond the area, but supply-demand and market
+# The API loads layers at least 2 km beyond the area, but supply-demand and market
 # shares count demand only inside it (see docs/METHODS.md, "Edge of the data").
 EDGE_LIMIT = (
-    "Rand des Gebiets: Angebot wird bis 2 km über das Gebiet hinaus geladen, "
-    f"Nachfrage zählt nur innerhalb der {RADIUS_KM} km um das Zentrum. "
+    "Rand des Gebiets: Angebot wird mindestens 2 km über das Gebiet hinaus "
+    f"geladen (in den Ecken mehr), Nachfrage zählt nur innerhalb der {RADIUS_KM} "
+    "km um das Zentrum. "
     "Einrichtungen und Kandidaten am Rand bekommen deshalb zu wenig Nachfrage "
     "zugerechnet, und Zellen am Rand wirken besser versorgt, als sie sind."
 )
@@ -185,8 +186,9 @@ async def vertrieb(demo: Demo) -> None:
         "Wo häufen sich Arztpraxen, Zahnärzte und Apotheken für Vertriebsbesuche?",
         "Der Vertrieb will Praxen, Zahnärzte und Apotheken getrennt zählen. Der "
         "Katalog hat Ärzte (`doctors`) und Apotheken (`pharmacies`), aber keine "
-        "Zahnärzte; die definiere ich selbst. Damit alle drei gleich zählen, "
-        "setze ich für alle 800 m Reichweite und max_count 3.",
+        "Zahnärzte; die definiere ich selbst. Damit alle drei nach denselben "
+        "Regeln zählen, setze ich für alle 800 m Reichweite und max_count 3; "
+        "Apotheken gewichte ich halb.",
         [
             dict(key="praxen", name="Arztpraxen", catalog="doctors", reach_m=800, max_count=3, weight=1, why="Hauptzielgruppe"),
             dict(key="zahn", name="Zahnarztpraxen", tags={"amenity": "dentist"}, reach_m=800, max_count=3, weight=1, why="zweite Zielgruppe"),

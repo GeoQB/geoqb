@@ -96,8 +96,9 @@ PROFILES = {
 }
 
 
-# The API loads layers this far beyond the area (AREA_BUFFER_KM, 2 km by
-# default). Supply-demand and huff count demand only inside the area.
+# The API loads layers at least this far beyond the area (AREA_BUFFER_KM, 2 km
+# by default; more in the corners of the loaded square). Supply-demand and huff
+# count demand only inside the area.
 MARGIN_KM = 2
 
 # The new supermarket site is picked among this many of the worst supplied cells
@@ -396,9 +397,9 @@ def report_supply_demand(out, c: httpx.Client, stack_id: str, layers: dict) -> N
     )
     summary = data["summary"]
     out.append(
-        f"Angebot: Apotheken im Gebiet und im {MARGIN_KM} km breiten Rand darum, "
-        "jede mit Kapazität 1. Nachfrage: Wohngeschosse im Gebiet als Näherung "
-        "für Bevölkerung. Einzugsbereich 1.000 m, Gauß-Abklingen.\n"
+        f"Angebot: Apotheken im Gebiet und im mindestens {MARGIN_KM} km breiten "
+        "Rand darum, jede mit Kapazität 1. Nachfrage: Wohngeschosse im Gebiet als "
+        "Näherung für Bevölkerung. Einzugsbereich 1.000 m, Gauß-Abklingen.\n"
     )
     out.append(
         f"- {summary['facilities']} Apotheken für {summary['total_demand']:.0f} "
@@ -476,8 +477,8 @@ def report_huff(out, c: httpx.Client, stack_id: str, layers: dict) -> None:
         "Alle Supermärkte gelten als gleich attraktiv (Attraktivität 1), weil "
         "OpenStreetMap keine Verkaufsflächen liefert. Entfernungsexponent 2, "
         "betrachtet werden Märkte bis 3.000 m. Die Exponenten sind Annahmen. "
-        f"Supermärkte zählen im Gebiet und im {MARGIN_KM} km breiten Rand, "
-        "Nachfrage nur im Gebiet.\n"
+        f"Supermärkte zählen im Gebiet und im mindestens {MARGIN_KM} km breiten "
+        "Rand, Nachfrage nur im Gebiet.\n"
     )
     out.append(
         f"{summary['stores']} Supermärkte, {summary['total_demand']:.0f} Wohngeschosse. "
@@ -573,9 +574,10 @@ def main() -> None:
         "- Nachfrage ist eine Näherung: Wohngebäude, gewichtet mit ihrer Geschosszahl, "
         "wo OpenStreetMap sie kennt, sonst mit 1. Das sind keine Einwohnerzahlen.\n"
         "- Entfernungen sind Luftlinien, keine Wege.\n"
-        f"- Rand des Gebiets: Angebot zählt bis {MARGIN_KM} km über das Gebiet "
-        f"hinaus, Nachfrage nur innerhalb der {STACK['radius_km']} km um das "
-        "Zentrum. Einrichtungen und Standorte am Rand bekommen deshalb zu wenig "
+        f"- Rand des Gebiets: Angebot zählt mindestens {MARGIN_KM} km über das "
+        "Gebiet hinaus (in den Ecken mehr), Nachfrage nur innerhalb der "
+        f"{STACK['radius_km']} km um das Zentrum. Einrichtungen und Standorte "
+        "am Rand bekommen deshalb zu wenig "
         "Nachfrage zugerechnet, und Zellen am Rand wirken besser versorgt, als "
         "sie sind.\n"
         "- Die Profilgewichte und die Huff-Exponenten sind Annahmen und nicht an "
