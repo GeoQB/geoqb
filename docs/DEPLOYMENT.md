@@ -41,10 +41,9 @@ Known problems *(not run)*:
 
 - Redis is started but nothing uses it. The API's TigerGraph, SendGrid and Redis variables are
   set only because the settings class requires some of them.
-- The API container mounts `./pyGeoQB`, which the API does not use.
 - The `version: '3.8'` line is obsolete for current Docker Compose.
 - `DEBUG: "True"` is set, so `/docs` works here, unlike in the demo, and the API logs every SQL
-  statement.
+  statement, without parameter values.
 - The PostgreSQL password is written in the file, and Redis has no password. Since December
   2026 all four ports (PostgreSQL 5432, Redis 6379, API 8000, dashboard 3000) are published on
   `127.0.0.1` only, as `docker compose config` shows; before, they were open on every network
@@ -69,7 +68,9 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 - nginx adds its own `Access-Control-Allow-Origin: *` on top of the API's CORS headers, does
   not allow `PATCH` or the `X-API-Key` header, and proxies `/docs`, which is off because
   `DEBUG` is false.
-- `SECRET_KEY` and the database password fall back to fixed placeholder values when not set.
+- `SECRET_KEY` and `POSTGRES_PASSWORD` must be set, in the environment or the `.env` next to
+  the compose file; `docker compose` stops with an error that names the missing one. Until
+  December 2026 both fell back to fixed placeholder values.
 - Redis is started but unused.
 
 ## Dockerfiles

@@ -55,9 +55,8 @@ changes, such as adding a catalog entry or an endpoint.
       need nothing; they are created at startup.
 - [ ] Documentation updated, and an entry under `[Unreleased]` in [CHANGELOG](CHANGELOG.md)
 - [ ] Nothing secret or local committed: no `.env` files, `demo/.data/`, `.mcp.json`, local
-      databases such as `geoqb-api/geoqb.db` or dumps in `backups/` (git does not ignore
-      these two), API keys, screenshots that show any of these, `node_modules/` or virtual
-      environments
+      databases such as `geoqb-api/geoqb.db` or dumps in `backups/`, API keys, screenshots
+      that show any of these, `node_modules/` or virtual environments
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) as in the
 existing history: `feat: …`, `fix: …`, `docs: …`, `chore: …`, `style: …`, optionally with a

@@ -45,10 +45,11 @@ What the API does today, so that you can judge where to run it:
 - **CORS** allows only the origins in `CORS_ORIGINS`. The API does not check the `Host`
   header.
 - **`DEBUG=true`** turns on the interactive API docs (`/docs`, `/redoc`) and also logs every
-  SQL statement with its parameter values: e-mail addresses at login, e-mail addresses and
-  password hashes at signup, uploaded points. Use it only on your own machine, never on a shared
-  deployment. `docker-compose.dev.yml` turns it on. If the demo API runs with `DEBUG=true`,
-  these values end up in `demo/.data/api.log`. `/openapi.json` is always public.
+  SQL statement, without its parameter values: e-mail addresses, password hashes and uploaded
+  points are hidden in the log and in database error messages. Use it only on your own
+  machine, never on a shared deployment. `docker-compose.dev.yml` turns it on. If the demo API
+  runs with `DEBUG=true`, the statements end up in `demo/.data/api.log`. `/openapi.json` is
+  always public.
 
 ## Security properties of the dashboard
 
@@ -60,19 +61,18 @@ What the API does today, so that you can judge where to run it:
 
 ## Handling credentials
 
-- Keep the API's settings in `geoqb-api/.env` or the environment. Git ignores files named
-  `.env` and `.env.local`, but not other names such as `.env.production` or `.env.prod`. Use a
-  long random `SECRET_KEY` for anything beyond a local demo.
+- Keep the API's settings in `geoqb-api/.env` or the environment. Git ignores `.env` files of
+  every name except the `*.example` templates, SQLite databases (`*.db`) and dumps in
+  `backups/`. Use a long random `SECRET_KEY` for anything beyond a local demo.
 - The demo (`demo/start.sh`) uses a fixed `SECRET_KEY` and a fixed demo password, both public
   in this repository, and stores an API key in `demo/.data/api-key` and `.mcp.json`. Anyone who
   can reach the demo API can therefore use the demo account. The API listens only on
   `127.0.0.1`: that keeps other machines out, but not other users of the same machine, and
   because the API does not check the `Host` header, a web page could reach it through DNS
-  rebinding in a browser that does not block this. `demo/.data/api-key` and `.mcp.json` are
-  readable only by you (mode 600); the database `demo/.data/geoqb-demo.db` and the log
-  `demo/.data/api.log` get your default permissions, usually readable by all local users. Run
-  the demo on a machine you use alone, upload no data that is not public, and do not reuse its
-  values anywhere else. `demo/.data/` and `.mcp.json` are ignored by git.
+  rebinding in a browser that does not block this. `.mcp.json` is readable only by you
+  (mode 600), and `demo/start.sh` makes `demo/.data/` (database, log and key) readable only by
+  you (mode 700). Run the demo on a machine you use alone, upload no data that is not public,
+  and do not reuse its values anywhere else. `demo/.data/` and `.mcp.json` are ignored by git.
 - The Docker demo (`docker compose up` in the repository root; the services are in
   `demo/docker-compose.yml`) creates a random `SECRET_KEY` for its data volume and publishes
   its ports on `127.0.0.1` only. It uses the same public demo password.
@@ -81,8 +81,8 @@ What the API does today, so that you can judge where to run it:
   a fixed `SECRET_KEY`) and the dashboard (3000) on `127.0.0.1` only: other machines cannot
   reach them, but every user of that machine can. `make create-user` adds the account
   `test@example.com` with the password written in the `Makefile`.
-  `docker-compose.prod.yml` falls back to known values for `SECRET_KEY` and the database
-  password when no `.env` sets them. `.env.example`, `geoqb-api/.env.example` and
+  `docker-compose.prod.yml` stops unless `SECRET_KEY` and `POSTGRES_PASSWORD` are set, in the
+  environment or a `.env` next to it. `.env.example`, `geoqb-api/.env.example` and
   `k8s/secrets.yaml.example` contain placeholders. Replace all of these values for any shared
   deployment.
 - pyGeoQB keeps its service credentials in `pyGeoQB/env/env.sh`, which is ignored by git. Do

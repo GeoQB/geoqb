@@ -37,7 +37,7 @@ The API does not start without these.
 | `APP_NAME` | `GeoQB API` | Title in `/openapi.json` and `/health` |
 | `APP_VERSION` | `1.0.0` | Version in `/openapi.json`, `/health` and `/`. See [RELEASING](../RELEASING.md#where-versions-live). |
 | `ENVIRONMENT` | `development` | Reported by `/health`; changes nothing else |
-| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement with its parameter values (e-mail addresses, password hashes at signup, uploaded points); see [SECURITY](../SECURITY.md#security-properties-of-the-api). `/openapi.json` is served either way; `GET /` says which. |
+| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement, without its parameter values; see [SECURITY](../SECURITY.md#security-properties-of-the-api). `/openapi.json` is served either way; `GET /` says which. |
 | `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints except `/health`, `/` and `/openapi.json`. The dashboard, the MCP server and the demo scripts use `/api/v1` literally, so leave it unchanged. |
 | `ALGORITHM` | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a login token |

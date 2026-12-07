@@ -78,8 +78,8 @@ curl -s http://127.0.0.1:8000/health
 The schema of every endpoint is at `http://127.0.0.1:8000/openapi.json`. The interactive
 docs at `/docs` are off in the demo. To get them, restart the API in debug mode with
 `demo/start.sh stop && DEBUG=true demo/start.sh`; `DEBUG=true demo/start.sh` alone does not
-restart a running API. In debug mode the API also writes every SQL statement to
-`demo/.data/api.log` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
+restart a running API. In debug mode the API also writes every SQL statement, without its
+parameter values, to `demo/.data/api.log` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
 
 ## 2. Build a stack with curl
 
