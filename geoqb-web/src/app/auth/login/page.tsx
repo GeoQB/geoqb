@@ -117,12 +117,12 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* The API has no password reset yet, so there is nothing to link to. */}
+            {/* The API cannot reset or change a password, so there is nothing to link to. */}
             <p
               className="text-right text-sm text-gray-400"
-              title="There is no password reset yet. Ask whoever runs this GeoQB server."
+              title="Neither the dashboard nor the API can reset or change a password. Whoever runs this GeoQB server can only replace it directly in the database."
             >
-              Forgot it? Ask your admin.
+              Forgot it? There is no password reset yet.
             </p>
 
             <button
