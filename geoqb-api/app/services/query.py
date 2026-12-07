@@ -79,18 +79,24 @@ def load_stack(
 
 def provenance(indexes: List[LayerIndex]) -> dict:
     """Where the data behind an answer comes from."""
-    return {
-        "source": OSM_SOURCE,
-        "license": OSM_LICENSE,
-        "layers": [
+    layers = []
+    for index in indexes:
+        metadata = index.layer.extra_metadata or {}
+        layers.append(
             {
                 "layer_id": index.layer.id,
                 "name": index.layer.name,
                 "tags": index.layer.tags,
-                "fetched_at": (index.layer.extra_metadata or {}).get("fetched_at"),
+                "source": metadata.get("source", OSM_SOURCE),
+                "license": metadata.get("license", OSM_LICENSE),
+                "fetched_at": metadata.get("fetched_at"),
             }
-            for index in indexes
-        ],
+        )
+    uses_osm = any(layer["source"] == OSM_SOURCE for layer in layers)
+    return {
+        "source": OSM_SOURCE if uses_osm else None,
+        "license": OSM_LICENSE if uses_osm else None,
+        "layers": layers,
     }
 
 
@@ -100,7 +106,11 @@ def _feature_summary(distance: float, feature: LayerFeature) -> dict:
         "distance_m": round(distance),
         "lat": feature.lat,
         "lon": feature.lon,
-        "osm_url": f"https://www.openstreetmap.org/{feature.osm_type}/{feature.osm_id}",
+        "osm_url": (
+            f"https://www.openstreetmap.org/{feature.osm_type}/{feature.osm_id}"
+            if feature.osm_type != "upload"
+            else None
+        ),
     }
 
 

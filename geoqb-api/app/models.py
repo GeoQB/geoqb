@@ -136,6 +136,8 @@ class Layer(Base):
     reach_m = Column(Float, nullable=True)
     # How many of the nearest features count in a score
     max_count = Column(Integer, default=3, nullable=False)
+    # OSM tag whose number becomes the value of a feature, e.g. "capacity"
+    value_tag = Column(String(64), nullable=True)
 
     status = Column(SQLEnum(LayerStatus), default=LayerStatus.PENDING, nullable=False)
     error_message = Column(Text, nullable=True)
@@ -194,6 +196,8 @@ class LayerFeature(Base):
     lat = Column(Float, nullable=False)
     lon = Column(Float, nullable=False)
     h3_index = Column(String(16), nullable=False, index=True)
+    # Size of the feature: capacity, attractiveness or number of people
+    value = Column(Float, default=1.0, nullable=False)
     tags = Column(JSON, nullable=True)
 
     layer = relationship("Layer", back_populates="features")

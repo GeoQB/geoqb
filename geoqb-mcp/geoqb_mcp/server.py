@@ -34,6 +34,10 @@ Typical workflow:
 6. To see an area through the eyes of different groups, define profiles with
    geoqb_set_profile and use them in geoqb_top_cells, geoqb_score_locations
    and geoqb_compare_profiles.
+7. For questions about enough supply or about competition you need a demand
+   layer (people per place), usually from geoqb_upload_layer. Then use
+   geoqb_supply_demand (is there enough, where is it short) or
+   geoqb_market_shares (who wins the demand, what would a new site capture).
 
 A layer with status "failed" has an error_message; adding it again usually helps
 when the data source was overloaded. Layers that are not completed are left out
@@ -191,6 +195,7 @@ def geoqb_add_layer(
     weight: float = 1.0,
     reach_m: Optional[float] = None,
     max_count: int = 3,
+    value_tag: Optional[str] = None,
 ) -> dict:
     """Add a layer to a stack and start building it from OpenStreetMap.
 
@@ -212,6 +217,9 @@ def geoqb_add_layer(
             given in a query applies.
         max_count: How many of the nearest places count in a score, 1 to 5.
             Use 1 when one is enough (a hospital), more when choice matters.
+        value_tag: OpenStreetMap tag whose number is the size of a place, e.g.
+            "beds" or "capacity". Only needed for geoqb_supply_demand and
+            geoqb_market_shares; places without the tag count as 1.
     """
     layer = _call(
         "POST",
@@ -224,6 +232,7 @@ def geoqb_add_layer(
             "weight": weight,
             "reach_m": reach_m,
             "max_count": max_count,
+            "value_tag": value_tag,
         },
     )
     return _layer_summary(layer)
@@ -378,6 +387,144 @@ def geoqb_score_locations(
     if profile:
         body["profile"] = profile
     return _call("POST", f"/workspaces/{stack_id}/query/score", json=body)
+
+
+# ---------------------------------------------------------------------------
+# Supply and demand
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def geoqb_upload_layer(
+    stack_id: str,
+    name: str,
+    features: List[Dict[str, Any]],
+    value_unit: Optional[str] = None,
+    source: Optional[str] = None,
+) -> dict:
+    """Add a layer from your own points instead of OpenStreetMap.
+
+    Use it for what OpenStreetMap does not know, above all demand: residents
+    per block, pupils, customers. The layer is ready at once.
+
+    Args:
+        stack_id: The stack to add the layer to.
+        name: What the layer shows, e.g. "Residents".
+        features: Up to 50000 points, each {"lat": ..., "lon": ..., "value": ...,
+            "name": ...}. value is the size of the point (people, capacity);
+            it defaults to 1.
+        value_unit: What the values count, e.g. "residents".
+        source: Where the data comes from. Shown in the provenance of answers.
+    """
+    layer = _call(
+        "POST",
+        f"/workspaces/{stack_id}/layers/upload",
+        json={
+            "name": name,
+            "features": features,
+            "value_unit": value_unit,
+            "source": source,
+        },
+    )
+    return _layer_summary(layer)
+
+
+@mcp.tool()
+def geoqb_supply_demand(
+    stack_id: str,
+    supply_layer_id: str,
+    demand_layer_id: str,
+    catchment_m: float = 1500,
+    decay: str = "gaussian",
+    limit: int = 10,
+) -> dict:
+    """Is there enough supply for the demand, and where is it short?
+
+    Two-step floating catchment area (2SFCA), the standard method for access
+    to doctors, schools or childcare. It relates the capacity of facilities to
+    the people who can reach them, so a facility that many people share counts
+    for less.
+
+    Args:
+        stack_id: The stack to use.
+        supply_layer_id: Layer of facilities. The value of a facility is its
+            capacity (1 if unknown, so the result is "facilities per person").
+        demand_layer_id: Layer of demand. The value of a point is the number
+            of people there.
+        catchment_m: How far people travel to a facility, at most 10000.
+        decay: "gaussian" lets nearer facilities count more, "step" counts
+            everything inside the catchment equally.
+        limit: Number of cells and facilities to return per list.
+
+    Returns a summary (overall capacity per person, share of demand with no
+    facility in reach), the most underserved and best served cells, and the
+    facilities under most pressure. accessibility is capacity per unit of
+    demand: multiply by 1000 for "per 1000 people".
+    """
+    return _call(
+        "POST",
+        f"/workspaces/{stack_id}/query/supply-demand",
+        json={
+            "supply_layer_id": supply_layer_id,
+            "demand_layer_id": demand_layer_id,
+            "catchment_m": catchment_m,
+            "decay": decay,
+            "limit": limit,
+        },
+    )
+
+
+@mcp.tool()
+def geoqb_market_shares(
+    stack_id: str,
+    store_layer_id: str,
+    demand_layer_id: str,
+    candidate: Optional[Dict[str, Any]] = None,
+    locations: Optional[List[Dict[str, Any]]] = None,
+    alpha: float = 1.0,
+    beta: float = 2.0,
+    max_distance_m: float = 5000,
+    limit: int = 10,
+) -> dict:
+    """Who wins which share of the demand, and what would a new site capture?
+
+    Huff model, the standard method for retail site selection. People choose
+    among competing places with a probability that rises with attractiveness
+    and falls with distance.
+
+    Args:
+        stack_id: The stack to use.
+        store_layer_id: Layer of competing places. The value of a place is its
+            attractiveness (size, offer); 1 if unknown.
+        demand_layer_id: Layer of demand. The value of a point is the number
+            of people there.
+        candidate: A site that does not exist yet:
+            {"lat": ..., "lon": ..., "attractiveness": 1, "label": ...}. The
+            answer then shows its expected share and whom it takes demand from.
+        locations: Points for which to list the most likely choices, each
+            {"lat": ..., "lon": ..., "label": ...}.
+        alpha: How much attractiveness matters. 0 ignores it.
+        beta: How strongly distance deters. 2 is a common assumption; higher
+            values make people stick to the nearest place.
+        max_distance_m: Places farther away are not considered, at most 10000.
+        limit: Number of places to return.
+
+    alpha and beta are assumptions unless calibrated on observed behavior, so
+    present shares as estimates and say which values were used.
+    """
+    body: Dict[str, Any] = {
+        "store_layer_id": store_layer_id,
+        "demand_layer_id": demand_layer_id,
+        "alpha": alpha,
+        "beta": beta,
+        "max_distance_m": max_distance_m,
+        "limit": limit,
+    }
+    if candidate:
+        body["candidate"] = candidate
+    if locations:
+        body["locations"] = locations
+    return _call("POST", f"/workspaces/{stack_id}/query/huff", json=body)
 
 
 # ---------------------------------------------------------------------------

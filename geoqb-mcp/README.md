@@ -20,6 +20,11 @@ contains no logic of its own.
 | `geoqb_top_cells` | Best or worst spots in the stack |
 | `geoqb_describe_location` | What is around a point |
 | `geoqb_score_locations` | Score and rank candidate locations |
+| `geoqb_set_profile`, `geoqb_list_profiles` | Named weight sets for groups of people |
+| `geoqb_compare_profiles` | Where two profiles disagree about an area |
+| `geoqb_upload_layer` | Add your own points, e.g. residents as demand |
+| `geoqb_supply_demand` | Is there enough supply for the demand (2SFCA) |
+| `geoqb_market_shares` | Who wins which share, what would a new site capture (Huff) |
 
 ## Setup
 

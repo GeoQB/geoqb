@@ -6,11 +6,13 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user
 from app.database import get_db
-from app.models import User, Workspace, Layer, LayerStatus, UsageEvent
-from app.schemas import LayerCreate, LayerUpdate, LayerResponse
+from datetime import datetime
+
+from app.models import User, Workspace, Layer, LayerFeature, LayerStatus, UsageEvent
+from app.schemas import LayerCreate, LayerUpdate, LayerResponse, LayerUpload
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
-from app.services.geo import bbox_from_center, bbox_span_km
+from app.services.geo import bbox_from_center, bbox_span_km, cell_of
 from app.services.overpass import validate_tags
 from app.config import get_settings
 
@@ -48,6 +50,9 @@ async def create_layer(
       places, long for rare ones. Defaults to the reach given in a query.
     - **max_count**: How many of the nearest features count (default 3). Use 1
       when one is enough, e.g. a hospital.
+    - **value_tag**: OSM tag whose number is the size of a feature, e.g.
+      "capacity" or "beds". Used as capacity or attractiveness by the
+      supply-and-demand queries. Features without it count as 1.
     """
     # Check if workspace exists and belongs to user
     workspace = (
@@ -119,6 +124,7 @@ async def create_layer(
         weight=layer_data.weight,
         reach_m=layer_data.reach_m,
         max_count=layer_data.max_count,
+        value_tag=layer_data.value_tag,
         status=LayerStatus.PENDING,
     )
 
@@ -140,6 +146,117 @@ async def create_layer(
     # Start background ingestion
     background_tasks.add_task(ingest_layer_task, layer.id, db)
 
+    return layer
+
+
+@router.post(
+    "/{workspace_id}/layers/upload",
+    response_model=LayerResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_layer(
+    workspace_id: str,
+    data: LayerUpload,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Create a layer from your own points instead of OpenStreetMap.
+
+    Use it for data OpenStreetMap does not have, above all demand: residents per
+    block, customers, pupils. Each point has a position and a value. The layer
+    is ready immediately.
+    """
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.id == workspace_id, Workspace.user_id == current_user.id)
+        .first()
+    )
+    if not workspace:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
+        )
+
+    quota_ok, error_msg = check_layer_quota(db, current_user)
+    if not quota_ok:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error_msg)
+
+    lats = [f.lat for f in data.features]
+    lons = [f.lon for f in data.features]
+    bbox = [min(lats), min(lons), max(lats), max(lons)]
+    max_span_km = 2 * (settings.MAX_RADIUS_KM + settings.AREA_BUFFER_KM) * 1.01
+    height_km, width_km = bbox_span_km(bbox)
+    if height_km > max_span_km or width_km > max_span_km:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"The points span {height_km:.0f} km x {width_km:.0f} km. "
+                f"The limit is {2 * settings.MAX_RADIUS_KM:.0f} km in each direction."
+            ),
+        )
+
+    resolution = data.resolution
+    if workspace.resolution is not None:
+        resolution = workspace.resolution
+
+    now = datetime.utcnow()
+    layer = Layer(
+        id=str(uuid.uuid4()),
+        workspace_id=workspace_id,
+        name=data.name,
+        layer_type="upload",
+        tags={},
+        bbox=bbox,
+        resolution=resolution,
+        polarity=data.polarity,
+        weight=data.weight,
+        reach_m=data.reach_m,
+        max_count=data.max_count,
+        status=LayerStatus.COMPLETED,
+        feature_count=len(data.features),
+        ingestion_started_at=now,
+        ingestion_completed_at=now,
+    )
+    db.add(layer)
+
+    cells = set()
+    for number, feature in enumerate(data.features, start=1):
+        h3_index = cell_of(feature.lat, feature.lon, resolution)
+        cells.add(h3_index)
+        db.add(
+            LayerFeature(
+                layer_id=layer.id,
+                osm_type="upload",
+                osm_id=str(number),
+                name=feature.name,
+                lat=feature.lat,
+                lon=feature.lon,
+                h3_index=h3_index,
+                value=feature.value,
+                tags=None,
+            )
+        )
+
+    layer.extra_metadata = {
+        "source": data.source or "Uploaded data",
+        "license": None,
+        "fetched_at": now.isoformat(),
+        "cell_count": len(cells),
+        "h3_resolution": resolution,
+        "value_unit": data.value_unit,
+        "value_total": sum(f.value for f in data.features),
+    }
+    db.add(
+        UsageEvent(
+            id=str(uuid.uuid4()),
+            user_id=current_user.id,
+            event_type="layer_created",
+            resource_id=layer.id,
+            quantity=1,
+        )
+    )
+    db.commit()
+    db.refresh(layer)
     return layer
 
 
@@ -345,6 +462,12 @@ async def reingest_layer(
     if not layer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found"
+        )
+
+    if layer.layer_type == "upload":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Uploaded layers cannot be re-ingested. Upload the data again.",
         )
 
     # Reset layer status

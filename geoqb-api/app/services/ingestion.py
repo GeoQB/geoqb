@@ -1,5 +1,7 @@
 """Layer ingestion: OpenStreetMap objects onto the H3 grid."""
+import re
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -9,6 +11,22 @@ from app.services.geo import cell_of
 
 OSM_SOURCE = "OpenStreetMap via Overpass API"
 OSM_LICENSE = "Open Database License (ODbL), © OpenStreetMap contributors"
+
+
+def feature_value(tags: Optional[dict], value_tag: Optional[str]) -> float:
+    """
+    Value of a feature: the number in the layer's value tag, otherwise 1.
+
+    OSM values are free text ("120", "120 beds", "1,5"); anything that does not
+    start with a positive number counts as 1.
+    """
+    if not value_tag or not tags:
+        return 1.0
+    match = re.match(r"\s*(\d+(?:[.,]\d+)?)", str(tags.get(value_tag, "")))
+    if not match:
+        return 1.0
+    number = float(match.group(1).replace(",", "."))
+    return number if number > 0 else 1.0
 
 
 def ingest_layer_task(layer_id: str, db: Session):
@@ -50,6 +68,7 @@ def ingest_layer_task(layer_id: str, db: Session):
                     lat=feature["lat"],
                     lon=feature["lon"],
                     h3_index=h3_index,
+                    value=feature_value(feature.get("tags"), layer.value_tag),
                     tags=feature.get("tags"),
                 )
             )

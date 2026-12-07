@@ -8,8 +8,16 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_active_user
 from app.database import get_db
 from app.models import Profile, UsageEvent, User, Workspace
-from app.schemas import DescribeRequest, ProfileResponse, ProfileWrite, ScoreRequest
+from app.schemas import (
+    DescribeRequest,
+    HuffRequest,
+    ProfileResponse,
+    ProfileWrite,
+    ScoreRequest,
+    SupplyDemandRequest,
+)
 from app.services import query as query_service
+from app.services import spatial_models
 from app.services.quota import check_query_quota
 
 router = APIRouter(tags=["query"])
@@ -351,6 +359,119 @@ async def compare_profiles(
         profile_a={"name": profile_a, "weights": weights_a},
         profile_b={"name": profile_b, "weights": weights_b},
         default_reach_m=reach_m,
+        **result,
+    )
+
+
+def _layer_index(indexes, layer_id: str, role: str):
+    """A built layer of the stack by id, or a clear error."""
+    for index in indexes:
+        if index.layer.id == layer_id:
+            return index
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"The {role} layer was not found or is not built yet",
+    )
+
+
+def _demand(workspace: Workspace, indexes, demand_index):
+    resolution = query_service.stack_resolution(workspace, indexes)
+    cells = spatial_models.aggregate_demand(demand_index, resolution)
+    if not cells:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The demand layer holds no demand",
+        )
+    return cells
+
+
+@router.post("/{workspace_id}/query/supply-demand")
+async def supply_demand(
+    workspace_id: str,
+    request: SupplyDemandRequest,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Is there enough supply for the demand, and where is it short?
+
+    Two-step floating catchment area (2SFCA). The value of a supply feature is
+    its capacity, the value of a demand feature the number of people. Returns
+    capacity per unit of demand for every demand cell, the underserved cells
+    and the facilities under most pressure.
+    """
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "supply-demand"
+    )
+    supply = _layer_index(indexes, request.supply_layer_id, "supply")
+    demand = _layer_index(indexes, request.demand_layer_id, "demand")
+    result = spatial_models.two_step_fca(
+        supply,
+        _demand(workspace, indexes, demand),
+        request.catchment_m,
+        request.decay,
+        request.limit,
+    )
+    return _envelope(
+        workspace,
+        [supply, demand],
+        notes,
+        method=(
+            "Two-step floating catchment area (Luo & Wang 2003). Accessibility is "
+            "capacity per unit of demand. Demand is aggregated to H3 cells; "
+            "distances are straight lines."
+        ),
+        catchment_m=request.catchment_m,
+        decay=request.decay,
+        **result,
+    )
+
+
+@router.post("/{workspace_id}/query/huff")
+async def huff(
+    workspace_id: str,
+    request: HuffRequest,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Who wins which share of the demand, and what would a new site capture?
+
+    Huff model. The value of a store feature is its attractiveness. People
+    choose a store with a probability that rises with attractiveness and falls
+    with distance. With a candidate site the answer shows its expected share
+    and which existing stores it takes demand from.
+    """
+    workspace, indexes, notes = _prepare(db, current_user, workspace_id, "huff")
+    stores = _layer_index(indexes, request.store_layer_id, "store")
+    demand = _layer_index(indexes, request.demand_layer_id, "demand")
+    result = spatial_models.huff(
+        stores,
+        _demand(workspace, indexes, demand),
+        request.alpha,
+        request.beta,
+        request.max_distance_m,
+        request.limit,
+        candidate=request.candidate.model_dump() if request.candidate else None,
+        locations=(
+            [location.model_dump() for location in request.locations]
+            if request.locations
+            else None
+        ),
+    )
+    return _envelope(
+        workspace,
+        [stores, demand],
+        notes,
+        method=(
+            "Huff model (Huff 1963): probability of choosing a store is "
+            "attractiveness^alpha / distance^beta, normalized over the stores "
+            "within max_distance_m. The exponents are assumptions unless "
+            "calibrated against observed behavior. Distances are straight lines."
+        ),
+        alpha=request.alpha,
+        beta=request.beta,
+        max_distance_m=request.max_distance_m,
         **result,
     )
 

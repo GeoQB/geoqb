@@ -143,6 +143,7 @@ class LayerCreate(BaseModel):
     weight: float = Field(default=1.0, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
     max_count: int = Field(default=3, ge=1, le=5)
+    value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
 
     @validator("bbox")
     def validate_bbox(cls, v):
@@ -188,6 +189,7 @@ class LayerResponse(BaseModel):
     weight: float = 1.0
     reach_m: Optional[float] = None
     max_count: int = 3
+    value_tag: Optional[str] = None
     status: str
     error_message: Optional[str]
     feature_count: int
@@ -292,6 +294,63 @@ class ScoreRequest(BaseModel):
     profile: Optional[str] = None
     # Signed weights for this request only: {layer_id: weight}
     weights: Optional[Dict[str, float]] = None
+
+
+class UploadFeature(BaseModel):
+    """One point of an uploaded layer."""
+
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    value: float = Field(default=1.0, ge=0)
+    name: Optional[str] = Field(None, max_length=255)
+
+
+class LayerUpload(BaseModel):
+    """A layer from your own data instead of OpenStreetMap."""
+
+    name: str = Field(..., min_length=1, max_length=255)
+    features: List[UploadFeature] = Field(..., min_items=1, max_items=50000)
+    # What the values mean, e.g. "residents" or "beds"
+    value_unit: Optional[str] = Field(None, max_length=64)
+    source: Optional[str] = Field(None, max_length=255)
+    resolution: int = Field(default=9, ge=0, le=15)
+    polarity: str = Field(default="positive", pattern="^(positive|negative)$")
+    weight: float = Field(default=1.0, ge=0, le=100)
+    reach_m: Optional[float] = Field(None, gt=0, le=10000)
+    max_count: int = Field(default=3, ge=1, le=5)
+
+
+class SupplyDemandRequest(BaseModel):
+    """Two-step floating catchment area."""
+
+    supply_layer_id: str
+    demand_layer_id: str
+    catchment_m: float = Field(default=1500, gt=0, le=10000)
+    decay: str = Field(default="gaussian", pattern="^(gaussian|step)$")
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class HuffCandidate(BaseModel):
+    """A site that does not exist yet."""
+
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
+    attractiveness: float = Field(default=1.0, gt=0)
+    label: Optional[str] = Field(None, max_length=255)
+
+
+class HuffRequest(BaseModel):
+    """Huff model of competing facilities."""
+
+    store_layer_id: str
+    demand_layer_id: str
+    # Exponent of attractiveness and of distance
+    alpha: float = Field(default=1.0, ge=0, le=5)
+    beta: float = Field(default=2.0, ge=0, le=5)
+    max_distance_m: float = Field(default=5000, gt=0, le=10000)
+    candidate: Optional[HuffCandidate] = None
+    locations: Optional[List[Location]] = Field(None, max_items=20)
+    limit: int = Field(default=10, ge=1, le=50)
 
 
 class ProfileWrite(BaseModel):
