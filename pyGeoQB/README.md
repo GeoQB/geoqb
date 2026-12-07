@@ -78,7 +78,7 @@ The data layers will be staged, indexed and integrated in a unified analysis dat
 
 Such a managed graph layer represents a particular aspect from a particular knowledge domain.
 Multiple of them can easily be integrated by using custom indexing methods, such as geo-spatial indexing.
-Managed graph layers can be exposed via APIs, public service endpoints, or in public data pods, such as the SOLID pod.
+The plan was to expose managed graph layers through APIs, public service endpoints or public data pods such as SOLID; pyGeoQB built none of these.
 
 ![cube_img.png](docs/images/cube_img.png)
 
@@ -195,8 +195,16 @@ run again for this revision. Known problems:
 - pyGeoQB ran on Python 3.8 in 2022. `requirements.txt` now pins `tornado` to 6.6.1, which
   needs Python 3.11 or later, and pandas 1.x has no prebuilt packages for Python 3.12 or
   later. That leaves Python 3.11; pyGeoQB has not been tried with it.
-- The full setup also expects accounts for TigerGraph Cloud and optionally Tebi S3, a SOLID pod
-  and Confluent Cloud; see [docs/QUICKSTART.md](docs/QUICKSTART.md).
+- The full setup also expects an account for TigerGraph Cloud and optionally Tebi S3 and a
+  SOLID pod; see [docs/QUICKSTART.md](docs/QUICKSTART.md). Confluent Cloud is optional only
+  for `gql`: `gqws` and `gqblend` import `geoqb_kafka`, which creates a Kafka producer from the
+  Confluent settings in `env.sh` as soon as it is loaded. Without these variables both tools
+  stop at start with a `KafkaException` (`Invalid value for configuration property
+  "sasl.mechanisms"`, tried with confluent-kafka 2.16); with the placeholder values of the
+  template below they start, and the Kafka library reports failed connections on the terminal.
+- `gqws` also imports `geoqb_profiles.py`, which turns off certificate checks for every HTTPS
+  request made with Python's `urllib` in the same process, and its SOLID login sends the
+  password without checking the server's certificate (`verify=False`).
 - Of the public endpoints configured in 2022, `sophox.org` answered queries in December 2026,
   and `overpass.kumi.systems` answered with an error instead of data. `geoqb_plots.py` uses
   that Overpass server directly, whatever `overpass_endpoint` says.
