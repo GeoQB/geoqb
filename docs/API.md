@@ -6,12 +6,19 @@ list of endpoints. For a walk through every query with real output see
 
 ## Schema and interactive docs
 
-- `GET /openapi.json` returns the full OpenAPI schema, with every request and response field.
-  It is always served.
+- `GET /openapi.json` returns the OpenAPI schema with every request field. It describes the
+  response fields of accounts, workspaces, layers, profiles, API keys and the layer library,
+  but not the answers of queries, of the catalog and of the layer preview: those are shown in
+  [Getting started](GETTING_STARTED.md#3-query-the-stack) and explained in
+  [Methods](METHODS.md). The schema is always served.
 - `/docs` (Swagger UI) and `/redoc` are only served when the API runs with `DEBUG=true`. The
-  demo (`demo/start.sh`) does not set it, so `/docs` returns 404 there unless you start the
-  demo with `DEBUG=true demo/start.sh` ([Configuration](CONFIGURATION.md#demo-demostartsh)).
+  demo (`demo/start.sh`) does not set it, so `/docs` returns 404 there unless you restart the
+  demo API with `demo/start.sh stop && DEBUG=true demo/start.sh`
+  ([Configuration](CONFIGURATION.md#demo-demostartsh)).
   You can also load `/openapi.json` into any OpenAPI viewer.
+- All times in answers (`created_at`, `updated_at`, `expires_at`, `last_used_at`,
+  `fetched_at` and others) are UTC, written without a time-zone suffix, for example
+  `2026-12-07T11:54:30.448048`.
 - `GET /` says where to look:
 
   ```json
@@ -74,7 +81,9 @@ Authorization: Bearer gqb_…
 
 A Bearer value that starts with `gqb_` is treated as an API key, anything else as a login
 token. `GET /api-keys` lists keys without secrets; `DELETE /api-keys/{id}` deletes a key, and
-it stops working at once.
+it stops working at once. A key works while its `expires_at` is empty or in the future. The
+list does not show whether a key still works: `is_active` is always `true`, and expired keys
+stay in the list until you delete them.
 
 An API key has the full rights of its user, including creating further keys and deleting
 workspaces. Give each agent or script its own key so that you can revoke it alone.
@@ -91,9 +100,12 @@ Each account has a plan with two limits ([Configuration](CONFIGURATION.md#quotas
 
 - **Layers**: the number of layers that exist across all workspaces of the account. Creating
   or uploading a layer beyond it answers 403. Deleting a layer frees a slot.
-- **Queries**: every request to a `/query/...` endpoint counts, also ones that fail later with
-  404 or 422 for a missing profile or layer. The count resets on the first day of each month
-  (UTC). Beyond the limit, queries answer 403.
+- **Queries**: every request to a `/query/...` endpoint that passes parameter validation and
+  names one of your workspaces counts, also when it then fails with 404 (unknown profile or
+  layer) or 422 (a demand layer without demand, more than 50 000 cells to rank). Requests
+  rejected for invalid parameters, for an unknown workspace or because the quota is used up
+  do not count. The count resets on the first day of each month (UTC). Beyond the limit,
+  queries answer 403.
 
 Listing, reading and changing workspaces, layers, profiles and library definitions does not
 count, and neither does `POST /layer-preview`. Building a layer from a library definition
@@ -102,8 +114,8 @@ endpoint that reports current usage.
 
 ## Errors
 
-Errors are JSON with a `detail` field. Only an unexpected server error answers 500 with the
-plain text `Internal Server Error`.
+Errors are JSON with a `detail` field. An unexpected server error other than a database error
+answers 500 with the plain text `Internal Server Error`.
 
 | Status | When | `detail` |
 |---|---|---|
@@ -133,10 +145,19 @@ Every query answer has the same frame:
 | Field | Content |
 |---|---|
 | `workspace_id`, `workspace_name` | The stack |
-| (query-specific fields) | See below and [Methods](METHODS.md) |
+| (query-specific fields) | Examples in [Getting started](GETTING_STARTED.md#3-query-the-stack), meaning in [Methods](METHODS.md) |
 | `method` | For score, top-cells, compare-profiles, supply-demand and huff: a one-paragraph description of the method |
 | `layers_not_ready` | Layers that are pending, processing or failed and were left out |
 | `provenance` | Source, license and fetch time per layer ([Concepts](CONCEPTS.md#provenance)) |
+
+## Queries run one at a time
+
+The API computes queries in its own process, and while a query runs, that process answers
+no other request, `/health` included; a large upload blocks it the same way. In a test on
+the 6 km Erfurt demo stack, a `top-cells` query with `reach_m=10000` took 1.6 s, a `/health`
+call sent during it waited 1.3 s, and two such queries sent together both answered after
+3.0 s. Sending queries in parallel therefore does not make them faster. See
+[Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design).
 
 ## Endpoints
 
@@ -230,10 +251,18 @@ with a resolution cannot change it, and an uploaded layer cannot change tags, `b
 `resolution` or `value_tag` (409).
 
 Layer preview (`POST /layer-preview`): `tags`, and either `workspace_id` (a workspace with an
-area) or `bbox`; optional `resolution`, `value_tag`, `sample_size`, `max_points`. It sends the
-Overpass request inside the HTTP request, so the first preview of a tag set can take as long
-as a build; it shares the cache with building. The library and preview are described in
+area) or `bbox` (latitude first, as above); optional `resolution`, `value_tag`,
+`sample_size`, `max_points`. It sends the Overpass request inside the HTTP request, so the
+first preview of a tag set can take as long as a build; it shares the cache with building.
+
+Layer library (`/layer-assets`): what a definition is and when its version changes is
+described in [Concepts](CONCEPTS.md#layer-definitions-in-the-library), the fields are in
+`/openapi.json`, and the design is in
 [`UI_CONCEPT.md`](UI_CONCEPT.md#6-änderungen-an-der-api) (German).
+`POST /layer-assets/{id}/layers` needs a workspace with an area (422 otherwise) and counts as
+a new layer. `POST /layer-assets/{id}/apply/{workspace_id}/{layer_id}` builds the layer again
+when its tags or `value_tag` differ from the definition; with `rebuild=false` it only sets
+`metadata.needs_rebuild`, and a later `apply` does not build it either, so call `reingest`.
 
 Profile (`PUT …/profiles/{name}`): `weights` (`{layer_id: weight}`, −10 to 10, at least one),
 `description`. Layer ids must belong to the workspace.
