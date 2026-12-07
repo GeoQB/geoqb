@@ -7,7 +7,8 @@ over stdio, dashboard in development mode.
 The repository contains deployment files for Docker Compose, Kubernetes on Google Cloud and
 Terraform. They were written as drafts for a hosted service and **have never run end to end**.
 This page says what each file is meant to do, what is known to be wrong with it, and what a
-working deployment would need. It is a review of the files, not a guide; they were not changed.
+working deployment would need. It is a review of the files, not a guide. The files are still
+drafts; small fixes made to them are mentioned where they matter.
 
 Files covered: [`docker-compose.dev.yml`](../docker-compose.dev.yml),
 [`docker-compose.prod.yml`](../docker-compose.prod.yml), [`nginx.conf`](../nginx.conf),
@@ -23,9 +24,12 @@ Files covered: [`docker-compose.dev.yml`](../docker-compose.dev.yml),
 - Every file was read against the code on this branch.
 - `docker compose config` was run on both compose files; both parse (with a warning that the
   `version` attribute is obsolete).
-- No image was built and no container was started: the machine used had a Docker client but
-  no Docker daemon. `terraform` and `kubectl` were not available, so nothing was planned or
-  applied. Findings marked *(not run)* are read from the files and may be incomplete.
+- At first no image was built and no container was started: the machine used had a Docker
+  client but no Docker daemon. Later, `geoqb-web/Dockerfile` and `demo/docker/Dockerfile`
+  were built and run for the Docker demo, and the images of both API Dockerfiles were built
+  and started to check the fixes described below. Neither compose file was started.
+  `terraform` and `kubectl` were not available, so nothing was planned or applied. Findings
+  marked *(not run)* are read from the files and may be incomplete.
 
 ## Docker Compose for local development (`docker-compose.dev.yml`)
 
@@ -49,7 +53,8 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 80. Known problems:
 
 - **The API cannot start.** `TIGERGRAPH_HOST`, `TIGERGRAPH_USERNAME` and `TIGERGRAPH_PASSWORD`
-  are not set, and the settings class requires them (even though they are unused).
+  are not set, and the settings class requires them (even though they are unused). Until
+  December 2026 the API image itself stopped at startup as well; see [Dockerfiles](#dockerfiles).
 - **The dashboard cannot reach the API.** It is built without `NEXT_PUBLIC_API_URL`, so the
   bundle calls `http://localhost:8000`, a port this setup does not publish. Setting the
   variable on the running container has no effect, because Next.js fixes it at build time.
@@ -62,9 +67,17 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
 
 ## Dockerfiles
 
-- `geoqb-api/Dockerfile` *(not run)*: two-stage build on `python:3.12-slim`, non-root user,
-  health check on `/health`. It installs everything in `requirements.txt`, including test and
-  lint tools.
+- `geoqb-api/Dockerfile` *(built and started, not deployed)*: two-stage build on
+  `python:3.12-slim`, non-root user, health check on `/health`. The first stage builds wheels
+  for everything in `requirements.txt`, test and lint tools included, and the second stage
+  installs them without contacting the package index; the image is about 600 MB. Until
+  December 2026 the first stage ran `pip wheel --no-deps`, which drops the extras of
+  `pydantic[email]`, `python-jose[cryptography]` and `uvicorn[standard]`. The image then had
+  no `email-validator`, and the API stopped at startup with
+  `ImportError: email-validator is not installed`. With the fix, the image starts with the
+  required settings, accepts a signup and is reported healthy by Docker. The health check
+  only shows that the process answers: `/health` returns a fixed answer without touching the
+  database.
 - `geoqb-web/Dockerfile` *(built and run for the Docker demo)*: two stages on
   `node:22-alpine` using Next.js standalone output. `NEXT_PUBLIC_API_URL`,
   `NEXT_PUBLIC_TILE_URL` and `NEXT_PUBLIC_TILE_ATTRIBUTION` are build arguments, because
@@ -74,6 +87,11 @@ Meant to run PostgreSQL, Redis, the production images of API and dashboard and n
   repository root includes, so that `docker compose up -d --build` starts the demo. It runs the API on SQLite
   with the demo's settings and is meant for local demos, not for a shared deployment.
 - The two `Dockerfile.dev` files are plain single-stage images for the compose setup above.
+  `geoqb-api/Dockerfile.dev` *(built)* copies only `app/`, `tests/` and `pytest.ini`; the
+  tests, `black` and `ruff` pass inside the image. Until December 2026 it copied the whole
+  `geoqb-api/` folder, and `geoqb-api/.dockerignore` excludes neither `.venv/` (about 200 MB
+  after `demo/start.sh`) nor a local SQLite database such as `geoqb.db`, so both ended up in
+  the image, the database with its accounts and password hashes.
 
 ## Makefile, `start.sh`, `start.bat`
 
