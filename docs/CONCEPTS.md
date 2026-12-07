@@ -68,6 +68,12 @@ it: the layer keeps its old features, which count in queries as before, and gets
 four (upload the data again instead). Name, polarity, weight, reach and `max_count` take
 effect at the next query.
 
+`reingest` takes the layer out of every answer at once: it is `pending` until the build is
+done. If the build fails, for example because no Overpass server answers, the layer is
+`failed` and stays out of answers, listed under `layers_not_ready`, until a later rebuild
+succeeds; its old features are not used meanwhile. A rebuild with the same tags and area
+within 24 hours of the last fetch takes the cached answer and does not contact Overpass.
+
 ### Layer definitions in the library
 
 The dashboard's layer library stores **layer definitions** (API: `/api/v1/layer-assets`): tags,
@@ -118,15 +124,27 @@ demand of a cell at its center. That moves demand by up to about 200 m at resolu
 530 m at 8 and 1.4 km at 7, enough to put a block that lies inside a 1 km catchment outside
 it. Use resolution 9 or finer for `supply-demand` and `huff`.
 
+The API accepts every resolution from 0 to 15 for workspaces, layers, uploads and previews, and
+the MCP tool `geoqb_create_stack` passes on any number; only the dashboard limits the choice to
+8, 9 and 10. Stay within the table above. Each finer step makes every search for nearby
+features scan about seven times as many cells, and a query blocks the API while it runs
+([API](API.md#queries-run-one-at-a-time)): in a test with two layers of 100 points in a 2 km
+stack, `top-cells` took 0.1 s at resolution 9, 6.4 s at 12 and 23 s at 13. Coarse grids leave
+small areas without cells: in a 6 km stack at resolution 4 or 5 no cell center lies inside the
+area, so `top-cells` ranks nothing and `supply-demand` finds no demand (422).
+
 ## Catalog
 
 The **catalog** (`GET /api/v1/catalog/tags`, MCP tool `geoqb_search_tags`) holds ready-made
 layer definitions, so that nobody needs to know OpenStreetMap's tagging scheme. Each entry has
 an `id`, a `topic`, a `label`, the `tags` and suggested `polarity`, `reach_m`, `max_count` and,
 where useful, `value_tag`. Search accepts English and German keywords (`library`,
-`bibliothek`). It looks for whole words first, also in the plural (`Bibliotheken`), and for
-parts of words only when no whole word matches (`Stadtbibliothek`, `Industriegebiet`, `bibli`),
-so that `Parkplatz` does not find parks.
+`bibliothek`). It looks for whole words first, also in the plural (`Bibliotheken`,
+`Kindergärten`), and for parts of words only when no whole word matches (`Stadtbibliothek`,
+`Industriegebiet`, `bibli`). In a compound, a keyword at the end counts, or else a keyword of
+at least five letters at the start, so that `Parkplatz` does not find parks. Compounds that
+start with a shorter keyword, such as `Buslinie` or `Lärmschutz`, find nothing; search for
+`bus` or `lärm` instead.
 
 To create a layer from an entry, pass its `tags`, `polarity`, `reach_m`, `max_count` and
 `value_tag`, and use the `label` as `name`. The API also needs a `layer_type`; any short
@@ -203,9 +221,14 @@ attributed:
 `fetched_at` is the time GeoQB received the answer from Overpass, in UTC without a time-zone
 suffix. A layer built from the cache carries the time of that earlier answer, up to 24 hours
 before the build. For uploaded layers `fetched_at` is the upload time, `source` is whatever
-was given at upload (default `Uploaded data`) and `license` is empty. Whenever you show results that rest on OpenStreetMap data, show the
-attribution "© OpenStreetMap contributors" and the license (ODbL); see
-[openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+was given at upload (default `Uploaded data`) and `license` is empty. Whenever you show
+results that rest on OpenStreetMap data, show the attribution "© OpenStreetMap contributors"
+and the license (ODbL); see [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+
+Until a changed layer is rebuilt, answers use its old features, but `name` and `tags` in
+`provenance` already show the new definition, next to the `fetched_at` of the old data, and
+nothing in the answer marks the layer. Before you cite a layer, check `metadata.needs_rebuild`
+on it (`GET /api/v1/workspaces/{id}/layers/{layer_id}`); the MCP tools do not show this flag.
 
 ## Accounts, API keys and quotas
 

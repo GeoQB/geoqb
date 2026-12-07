@@ -35,7 +35,13 @@ tags:
 | `"*"` | any value, as long as the key is present |
 
 Keys and values are checked against a conservative character set before they become part of
-the query (`validate_tags` in `overpass.py`); anything else is rejected with status 422.
+the query (`validate_tags` in `overpass.py`); anything else is rejected with status 422. A key
+may hold letters, digits, `_`, `:` and `-` (up to 64 characters), a value the same characters,
+`|` between alternatives, or `*` alone for any value (up to 255 characters). Spaces, dots,
+slashes, semicolons and letters with accents or umlauts are rejected, so values such as an
+operator's name (`Deutsche Post AG`), `Stadtbücherei` or `coffee_shop;cake` cannot be selected.
+Matching is exact and case-sensitive, and `*` inside a value is not a wildcard: `school*`
+matches only the text `school*`.
 
 The query ends with `out center tags`, so every way and relation is reduced to **one point**:
 the center of its bounding box as computed by Overpass. A park, an industrial area or a
@@ -98,11 +104,11 @@ A layer created with its own `bbox` gets no margin.
 
 `score` and `describe` accept any point and do not warn about points outside the area. Data
 exists only in the loaded square, so a point whose reach or radius extends beyond the square
-gets scores and counts that are too low, and a point farther than the reach outside the square
-gets 0, with nothing in `layers_not_ready`. Points in the margin are scored correctly as long
-as their reach stays inside the square. A huff candidate outside the area competes only for
-the demand inside it. Keep score locations, describe points, huff candidates and huff
-locations inside the area.
+gets counts and potentials that can be too low (and a score that is too high where a repelling
+layer is cut off), and a point farther than the reach outside the square gets 0, with nothing
+in `layers_not_ready`. Points in the margin are scored correctly as long as their reach stays
+inside the square. A huff candidate outside the area competes only for the demand inside it.
+Keep score locations, describe points, huff candidates and huff locations inside the area.
 
 The area check allows a bounding box of at most 2 × (`MAX_RADIUS_KM` + `AREA_BUFFER_KM`) in
 each direction, plus 1 %.
@@ -164,7 +170,12 @@ score = Σ w · potential  /  Σ |w|        over the layers with w ≠ 0
 
 The score lies between −1 and 1. It is 1 only when every layer with a non-zero weight attracts
 and has the full potential; it is 0 when nothing is within reach or when attracting and
-repelling layers cancel out. A score of 0 for "nothing nearby" and a score of 0 for "good and
+repelling layers cancel out. Each repelling layer lowers the best possible score to the sum of
+the attracting weights divided by Σ |w|: 0.5 for +1 and −1, 0.33 for +1 and −2, even where no
+repelling feature is within reach. Compare scores only within one set of weights. Profiles with
+different repelling weights have different best possible scores, which also shifts the
+differences that `compare-profiles` reports; its correlation is not affected. A score of 0 for
+"nothing nearby" and a score of 0 for "good and
 bad in balance" look the same; the per-layer `breakdown` of `score` and `top-cells` answers
 tells them apart (`compare-profiles` has none; check single cells with `score`).
 
@@ -272,8 +283,9 @@ The answer contains:
 | `summary.mean_accessibility` | demand-weighted mean of *A_i* |
 | `summary.share_of_demand_without_access` | share of demand in cells with *A_i* = 0 |
 | `underserved_cells` | lowest *A_i* first, larger demand first among equals |
-| `best_served_cells` | highest *A_i* first |
-| `facilities_under_most_pressure` | lowest *R_j* first: the most demand per unit of capacity |
+| `best_served_cells` | highest *A_i* first. Both lists hold at most `limit` cells (at most 50); the demand cells between them are not returned. |
+| `facilities_under_most_pressure` | lowest *R_j* first: the most demand per unit of capacity, with `capacity`, `demand_in_catchment` and `capacity_per_demand` (*R_j*) |
+| `facilities_under_most_pressure[].demand_in_catchment` | Σ_k w(d_kj) · D_k, the denominator of *R_j*: the demand within the catchment, weighted by the decay as in step 1. With `step` it equals the demand within `catchment_m`. With `gaussian` it is much smaller, and it can rank the facilities differently: for the pharmacies in the recorded Erfurt report (catchment 1000 m) it is 2.8 to 4.2 times smaller. |
 | `facilities_without_demand_in_reach` | the number of facilities with no demand cell within the catchment; they have no *R_j*. Facilities in the margin whose demand lies outside the area count here too. |
 
 **Demand is limited to the workspace area.** Facilities in the margin count as supply,
@@ -314,6 +326,14 @@ With a `candidate` (a place that does not exist yet, with its own attractiveness
 runs twice, without and with it, and reports what the candidate would capture, its rank, the
 demand it would newly reach and the five places that would lose the most. With `locations`
 the answer lists the five most likely choices from each given point.
+
+The two runs end up in different parts of the answer. `summary` and `stores` describe today's
+market, without the candidate. `candidate` (`expected_demand`, `market_share`,
+`rank_among_stores`, `newly_served_demand`) and the choices under `locations` describe the
+market with it. So the candidate's share does not add up with the listed shares, and its rank
+counts the stores as they would be with the candidate open. In `takes_most_from`, each store
+has its demand without the candidate (`demand_before`, the value under `stores`) and its loss;
+its demand with the candidate is `demand_before` − `demand_lost`.
 
 α and β are assumptions unless they are calibrated against observed behavior. The defaults are
 common starting values, not measured ones.
