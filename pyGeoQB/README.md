@@ -377,12 +377,12 @@ places and some settings, so read and edit them before you run them. Run them fr
 <!-- TOC --><a name="0-setup-the-graph-database-with-osm-graph-structure"></a>
 ### 0. Setup the graph database with OSM-Graph structure.
 
-pyGeoQB does not create the graph. Its schema and queries exist only as a TigerGraph
+pyGeoQB does not create the graph. The complete schema exists only in a TigerGraph
 GraphStudio export, `graph_studio_solution/export_952978104.tar.gz` (TigerGraph 3.5, April
-2022). It defines the graph `OSMLayers_Demo6a` with all vertex and edge types, including
-`fact` and `observed_at` for population data, and the queries `loadLayer`, `loadAll` and
-`osm_tag_histogram`. Keep the graph name: the queries in `geoanalysis/gsql/` and the scripts
-use it. The export also holds other graphs and files of TigerGraph (see
+2022): the graph `OSMLayers_Demo6a` with all vertex and edge types, including `fact` and
+`observed_at` for population data, and the queries `loadLayer`, `loadAll` and
+`osm_tag_histogram`, which are also in `geoanalysis/gsql/`. Keep the graph name: the queries
+and the scripts use it. The export also holds other graphs and files of TigerGraph (see
 [Third-party files](#third-party-files)). Importing it into a current TigerGraph was not
 tried. Nothing in pyGeoQB installs the queries (`geoqb_tg.installQueries` only prints
 "W.I.P."), and `gql extract`, `calc-impact-score`, `clusters` and `gqblend` need them.

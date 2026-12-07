@@ -11,6 +11,10 @@ Create your TigerGraph application in the TigerGraph cloud.
 
 ![img.png](images/quickstart/img01.png)
 
+pyGeoQB does not create its graph. Create the graph `OSMLayers_Demo6a` and install its
+queries yourself; [step 0](../README.md#0-setup-the-graph-database-with-osm-graph-structure)
+in the README says where the schema and the queries are.
+
 ## Step 2
 Clone the pyGeoQB project.
 
