@@ -9,6 +9,7 @@ is not decided yet**; the proposals below are for the owner to accept or change.
 | File | Value | What it versions |
 |---|---|---|
 | [`geoqb-api/app/config.py`](geoqb-api/app/config.py) (`APP_VERSION`) | `1.0.0` | The API. Shown by `/health`, `/` and in `/openapi.json`; can be overridden by the environment variable `APP_VERSION`. |
+| [`geoqb-api/app/__init__.py`](geoqb-api/app/__init__.py) (`__version__`) | `1.0.0` | The API package; no code reads it |
 | [`geoqb-mcp/pyproject.toml`](geoqb-mcp/pyproject.toml) | `0.1.0` | The MCP server package |
 | [`geoqb-web/package.json`](geoqb-web/package.json) and `package-lock.json` | `1.0.0` | The dashboard (marked `private`, not published) |
 | [`pyproject.toml`](pyproject.toml) (root, Poetry, package name `pyGeoQB`) | `0.0.1` | pyGeoQB; its release job in `ci.yml` was removed in December 2026 |
@@ -17,7 +18,7 @@ is not decided yet**; the proposals below are for the owner to accept or change.
 | [`pyGeoQB/geoanalysis/__init__.py`](pyGeoQB/geoanalysis/__init__.py) (`__version__`) | `0.0.1` | pyGeoQB |
 | [`pyGeoQB/geoanalysis/geoqb/__init__.py`](pyGeoQB/geoanalysis/geoqb/__init__.py) (`version`, printed on import) | `0.2.0` | pyGeoQB |
 
-The API has no `__version__`; `geoqb-mcp/geoqb_mcp/__init__.py` has none either.
+`geoqb-mcp/geoqb_mcp/__init__.py` has no `__version__`.
 
 ### Inconsistencies
 
@@ -26,8 +27,9 @@ The API has no `__version__`; `geoqb-mcp/geoqb_mcp/__init__.py` has none either.
 2. pyGeoQB has two versions at once: `0.0.1` in four places and `0.2.0` in the banner it prints
    when imported.
 3. pyGeoQB is configured twice: in the root `pyproject.toml` and in `pyGeoQB/pyproject.toml`,
-   both named `pyGeoQB`. The root file also configures python-semantic-release to write
-   versions into pyGeoQB files on a `master` branch that does not exist.
+   both named `pyGeoQB`. Both also configure python-semantic-release (branch `main`) to write
+   versions into pyGeoQB files. Nothing runs it: the release job in `ci.yml` that called it,
+   and that only started on a `master` branch, which does not exist, was removed.
 4. The MCP server (`0.1.0`) and the API (`1.0.0`) have unrelated numbers, although the MCP
    server only works with an API that has the matching endpoints.
 
@@ -44,7 +46,8 @@ For the owner to decide:
 - **pyGeoQB keeps its own number** and is not part of the release, as it is not published.
   Reconcile its `0.0.1` and `0.2.0` when somebody works on it again, and remove or move the
   root `pyproject.toml`, which nothing uses since `ci.yml` was removed.
-- Set the version in three places: `APP_VERSION` in `geoqb-api/app/config.py`,
+- Set the version in four places: `APP_VERSION` in `geoqb-api/app/config.py`, `__version__`
+  in `geoqb-api/app/__init__.py` (or delete it, as nothing reads it),
   `geoqb-mcp/pyproject.toml` and `geoqb-web/package.json` (plus `npm install
   --package-lock-only` to update the lockfile).
 
@@ -78,13 +81,30 @@ Before:
       documents from vendors; link to them.
 - [ ] [Methods](docs/METHODS.md) still matches `geoqb-api/app/services/`.
 - [ ] Version set in all places listed under the proposed scheme.
+- [ ] The documentation shows the new version where it shows the old one. Search with the old
+      number, for example
+      `git grep -nE '"version":"1\.0\.0"|APP_VERSION.*1\.0\.0' -- '*.md' '*.example'`; today
+      this finds `docs/API.md`, `docs/GETTING_STARTED.md`, `docs/CONFIGURATION.md`,
+      `geoqb-api/.env.example` and the table above.
 - [ ] [CHANGELOG](CHANGELOG.md): move the `[Unreleased]` entries under the new version with
       the date, add a new empty `[Unreleased]` section and update the compare links.
-- [ ] If the database models changed since the previous release: say in the changelog that
-      databases must be recreated, until migrations exist.
+- [ ] If an existing table in `geoqb-api/app/models.py` changed since the previous release
+      (columns, types, constraints): say in the changelog that older databases must be
+      recreated, until migrations exist. New tables need nothing; they are created at startup.
+- [ ] Private vulnerability reporting is enabled (repository Settings → Advanced Security →
+      Private vulnerability reporting), so that the link in
+      [SECURITY](SECURITY.md#reporting-a-vulnerability) opens a form. It was off in December
+      2026.
+- [ ] The repository variable `GEOQB_DEPLOY` is not `true`, unless the release is meant to be
+      deployed. When it is, a merge to `main` that changes `geoqb-api/` or `geoqb-web/` runs
+      the build and deploy jobs: images to `gcr.io`, deployment to GKE
+      ([Deployment](docs/DEPLOYMENT.md#ci-workflows-githubworkflows)).
 
 Release:
 
+- [ ] The workflows in `.github/workflows/` pass on the pull request that brings the release
+      to `main`. Backend CI/CD runs only when the pull request changes `geoqb-api/`, Frontend
+      CI/CD only when it changes `geoqb-web/`.
 - [ ] Merge to `main`.
 - [ ] Tag: `git tag -a vX.Y.Z -m "GeoQB X.Y.Z"` and push the tag.
 - [ ] Create a GitHub release from the tag with the changelog section as notes.
@@ -93,6 +113,7 @@ Release:
 After:
 
 - [ ] Check that the README on GitHub shows the right status and links.
+- [ ] [SECURITY](SECURITY.md#supported-versions): "Supported versions" names the new release.
 
 ## Before a release can be called stable
 
