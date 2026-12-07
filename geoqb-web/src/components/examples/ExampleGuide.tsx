@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { BarChart3, ExternalLink, Loader2, MapPin, RefreshCw } from 'lucide-react'
 import type { Example, Layer, Profile, TopCells } from '@/lib/api'
 import { isBuilding } from '@/components/layers/BuildStatus'
+import { sameTags } from '@/lib/layerDefinition'
 import {
   Card,
   Notice,
@@ -70,6 +71,11 @@ export default function ExampleGuide({
   const [seen, setSeen] = useState({ change: lastChange, at: layersCheckedAt })
   if (seen.change !== lastChange) setSeen({ change: lastChange, at: layersCheckedAt })
   const slow = running && layersCheckedAt - seen.at > SLOW_MINUTES * 60_000
+
+  // Layers of the example that the copy no longer has with the example's tags
+  const changed = layers
+    ? example.layers.filter((el) => !layers.some((l) => sameTags(l.tags, el.tags)))
+    : []
 
   // The profile's weights by layer name, highest first
   const weights = profile
@@ -149,11 +155,15 @@ export default function ExampleGuide({
               <span className="font-medium text-white">Profile {profile.name}:</span>{' '}
               {profile.description}
               {weights.length > 0 &&
-                ` Its weights: ${weights.map((w) => `${w.name} ${w.weight}`).join(', ')}.`}{' '}
-              Ranked with the profile, these weights replace the layers&apos; own, and a layer
-              you add counts once the profile gives it a weight. The dashboard cannot change
-              profiles yet; the API and agents can.
+                ` Its weights: ${weights.map((w) => `${w.name} ${w.weight}`).join(', ')}.`}
             </p>
+          )}
+          {changed.length > 0 && (
+            <Notice tone="info">
+              Changed or deleted in this copy: {changed.map((l) => l.name).join(', ')}. The text
+              above describes the example as it was set up. To start over, delete this stack on
+              the Stacks page and set up the example again.
+            </Notice>
           )}
         </div>
 
@@ -245,7 +255,9 @@ export default function ExampleGuide({
       <div className="mt-4 pt-4 border-t border-gray-700 space-y-2 text-sm text-gray-400 leading-relaxed">
         <p>
           This stack is your own copy, so try a change: open a layer with Edit, change its
-          reach, save, and show the best places again.
+          reach, save, and show the best places again. A layer you add counts in the best
+          places only once the profile gives it a weight. The dashboard cannot change profiles
+          yet; the API and agents can.
         </p>
         <p>
           For a question of your own,{' '}
@@ -291,7 +303,7 @@ function BestPlaces({ result }: { result: TopCells }) {
         {result.profile
           ? `Best places for the profile ${result.profile}`
           : 'Best places by the layers’ own weights'}
-        {rows && ', numbered on the map'}
+        {rows && ', numbered on the map above'}
       </h3>
       {ranked && result.layers_not_ready.length > 0 && (
         <div className="mb-2">

@@ -391,7 +391,7 @@ function LayerRow({
                   {exampleLayer ? ' ' : ''}
                   {profileWeight === 0
                     ? `Not in the profile ${profileName}, so the best places leave it out.`
-                    : `Weight ${profileWeight} in the profile ${profileName}.`}
+                    : `Weight ${profileWeight} in the profile ${profileName}; the best places use it instead of the layer's own weight.`}
                 </span>
               )}
             </p>
