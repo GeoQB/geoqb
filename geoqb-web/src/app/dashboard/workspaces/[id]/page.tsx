@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { use, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -41,7 +41,8 @@ import {
 
 const MapView = dynamic(() => import('@/components/MapView'), { ssr: false })
 
-export default function StackPage({ params }: { params: { id: string } }) {
+export default function StackPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params)
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [statsRequested, setStatsRequested] = useState(false)
