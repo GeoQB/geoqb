@@ -134,8 +134,8 @@ seine Aussagen belegen kann.
 |-------|--------|---------|
 | 0 | API startet, Dashboard baut. | Erledigt. |
 | 1 | API abfragbar machen: Punkte 1 bis 6 aus Abschnitt 7. | Erledigt. Geprüft mit einem Lernort-Stapel für Erfurt gegen echte OpenStreetMap-Daten. |
-| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, zunächst lokal über stdio. | Ein Agent beantwortet die Beispielfrage aus Abschnitt 1 ohne menschliche Hilfe. |
-| 3 | Interne Demos mit zwei bis drei Fachagenten, etwa Standortanalyse Einzelhandel, Nachhaltigkeit und Stadtplanung, jeweils mit eigener Rollenbeschreibung. | Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |
+| 2 | MCP-Server `geoqb-mcp/` mit den Werkzeugen aus Abschnitt 6, lokal über stdio. | Erledigt. Geprüft über einen MCP-Client mit einem Stapel für Weimar. Der Durchlauf mit einem echten Agenten steht aus. |
+| 3 | Interne Demos mit Fachagenten. Erster Agent: Lernort-Analyse für Lernreisen, Rollenbeschreibung in `geoqb-mcp/agents/lernort-analyst.md`. | Je Agent ein reproduzierbarer Durchlauf mit nachvollziehbaren Quellen. |
 | 4 | TigerGraph als zweiter Speicher, darauf Cluster und „Orte wie dieser“, außerdem Einmischen weiterer Daten wie Bevölkerungsdichte. | Neue Werkzeuge `geoqb_find_similar` und `geoqb_clusters`. |
 
 ## 10. Offene Entscheidungen

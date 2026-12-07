@@ -53,6 +53,7 @@ Knowledge Graph Conference 2022. There is no tagged release yet.
 | Python library and CLI | [`pyGeoQB/`](pyGeoQB/) | Working prototype. Runs from a source checkout, not yet published on PyPI. |
 | Sample workspace | [`workspace/`](workspace/), [geoqb-playground](https://github.com/GeoQB/geoqb-playground) | Example data for German cities. |
 | REST API | [`geoqb-api/`](geoqb-api/) | Preview. Builds layers from OpenStreetMap on an H3 grid and answers location queries. API keys for agents and scripts. |
+| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. Lets AI agents build and query layer stacks through the API. |
 | Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Sign-up, workspaces and layer management against the API. |
 | Deployment (Docker, Kubernetes, Terraform) | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/) | Drafts, not yet verified end to end. |
 
@@ -161,6 +162,7 @@ pyGeoQB/
   docs/                setup guide, concept papers and diagrams
 workspace/             sample workspace
 geoqb-api/             REST API (preview)
+geoqb-mcp/             MCP server for AI agents (preview)
 geoqb-web/             web dashboard (preview)
 ```
 
@@ -170,6 +172,7 @@ geoqb-web/             web dashboard (preview)
 - [Concepts and project story](pyGeoQB/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Module reference](docs/MODULES.md)
+- [Agent-based operations](docs/AGENT_OPERATIONS.md) (German)
 
 ## Built with
 
