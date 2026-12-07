@@ -283,7 +283,8 @@ class LayerAssetUseResponse(BaseModel):
     status: str
     feature_count: int
     asset_version: int
-    # False when the asset's definition changed after this layer was made
+    # False whenever the layer's settings differ from the asset's definition:
+    # the definition changed since (asset_version tells) or the layer was changed
     is_current: bool
 
 

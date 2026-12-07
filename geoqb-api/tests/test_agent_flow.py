@@ -125,10 +125,25 @@ def test_catalog_search_prefers_whole_words(query, expected):
 
 def test_catalog_entries_are_valid_layer_definitions():
     from app.catalog import CATALOG
+    from app.schemas import LayerAssetCreate, LayerCreate
 
+    ids = [entry["id"] for entry in CATALOG]
+    assert len(ids) == len(set(ids)), "catalog ids must be unique"
     for entry in CATALOG:
         overpass.validate_tags(entry["tags"])
         assert entry["polarity"] in ("positive", "negative")
+        assert all(word == word.lower() for word in entry["keywords"]), entry["id"]
+        # GET /catalog/tags passes these values to layer creation as they are
+        definition = {
+            "name": entry["label"],
+            "tags": entry["tags"],
+            "polarity": entry["polarity"],
+            "reach_m": entry["reach_m"],
+            "max_count": entry["max_count"],
+            "value_tag": entry.get("value_tag"),
+        }
+        LayerCreate(layer_type=sorted(entry["tags"])[0], **definition)
+        LayerAssetCreate(**definition)
 
 
 # ---------------------------------------------------------------------------
