@@ -89,6 +89,10 @@ Changes since the last state of `main` (merge of pull request #6).
 - Example configuration files (`.env.example`, `geoqb-api/.env.example`,
   `geoqb-web/.env.local.example`) now list the settings the code reads.
 - [`SECURITY.md`](SECURITY.md) describes the security properties of the API.
+- Third-party data is credited: the README's "License and data" limits the ODbL to the
+  OpenStreetMap-derived data, [`workspace/README.md`](workspace/README.md#sources-and-licenses)
+  gives the source, license (CC BY 4.0), citation and changes of the population values, and
+  pyGeoQB's README lists its [third-party files](pyGeoQB/README.md#third-party-files).
 - API code formatted with black and checked with ruff.
 - pyGeoQB: `tornado` raised from 5.0 to 6.6.1 in `pyGeoQB/requirements.txt` (security updates
   proposed by Dependabot); 6.6.1 needs Python 3.11 or later.
@@ -148,6 +152,8 @@ Changes since the last state of `main` (merge of pull request #6).
 - Dashboard packages that were never imported: `deck.gl`, `@deck.gl/geo-layers`,
   `@deck.gl/layers`, `mapbox-gl`, `react-map-gl`, `recharts` and `date-fns`, and the CSS
   rules for Mapbox GL. The maps use Leaflet.
+- TigerGraph's GSQL reference card (`pyGeoQB/docs/tigergraph/Query Language Cheatsheet.pdf`),
+  a TigerGraph document; pyGeoQB's README links to TigerGraph's GSQL reference instead.
 
 ### Security
 

@@ -113,11 +113,23 @@ and by Terraform's declarative workflow. Created by Mirko Kämpf and contributor
 
 ## License and data
 
-The code is licensed under the [Apache License 2.0](LICENSE).
+The code is licensed under the [Apache License 2.0](LICENSE). Data and files from third
+parties keep their own terms; those in this repository are listed below.
 
 Data from OpenStreetMap is © OpenStreetMap contributors and available under the
 [Open Database License (ODbL)](https://www.openstreetmap.org/copyright). This applies to every
-layer GeoQB builds, to every result derived from it and to the sample data in
-[`workspace/`](workspace/) and the recorded demo reports. When you show or publish results,
-credit "© OpenStreetMap contributors". Each API answer names the source and license of its
-layers in its `provenance` block.
+layer GeoQB builds, to every result derived from it, to the OpenStreetMap-derived sample data
+in [`workspace/`](workspace/) and to the recorded demo reports. When you show or publish
+results, credit "© OpenStreetMap contributors". Each query answer names, in its `provenance`
+block, the source and license of the layers it used; for uploaded layers it shows the source
+given at upload and no license.
+
+[`workspace/`](workspace/) also holds population values from Meta's Data for Good program
+(HDX dataset "Germany: High Resolution Population Density Maps + Demographic Estimates",
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The credit their license asks for,
+and how pyGeoQB changed the values, are in
+[`workspace/README.md`](workspace/README.md#sources-and-licenses).
+
+[`pyGeoQB/`](pyGeoQB/) contains a list of German postcodes that names no license and a
+TigerGraph export with files of TigerGraph and of unknown origin; see
+[Third-party files](pyGeoQB/README.md#third-party-files) in its README.

@@ -70,6 +70,12 @@ Before:
       `git ls-files '*.png' '*.jpg' '*.jpeg' '*.gif' '*.pdf' '*.xcf' '*.zip' '*.gz' '*.ipynb' '*.docx' '*.xlsx' '*.pptx'`.
       Scan the text files and the history with a secret scanner such as gitleaks. Deleting a
       file does not remove it from the history: revoke every credential that was ever pushed.
+- [ ] Every file from a third party that is new since the previous release has a recorded
+      origin and license, and its credit is given where its license asks for one: see
+      "License and data" in the [README](README.md#license-and-data),
+      [`workspace/README.md`](workspace/README.md#sources-and-licenses) and
+      [Third-party files](pyGeoQB/README.md#third-party-files) in pyGeoQB's README. Do not add
+      documents from vendors; link to them.
 - [ ] [Methods](docs/METHODS.md) still matches `geoqb-api/app/services/`.
 - [ ] Version set in all places listed under the proposed scheme.
 - [ ] [CHANGELOG](CHANGELOG.md): move the `[Unreleased]` entries under the new version with

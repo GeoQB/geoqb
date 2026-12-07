@@ -53,6 +53,7 @@ The Google [data-commons-sustainability initiative](https://blog-google.cdn.ampp
   * [Accomplishments that we're proud of](#accomplishments-that-were-proud-of)
   * [What we learned](#what-we-learned)
   * [What's next for GeoQB](#whats-next-for-geoqb)
+- [Third-party files](#third-party-files)
 - [Resources:](#resources)
 <!-- TOC end -->
 
@@ -206,7 +207,8 @@ The library lives in `geoanalysis/geoqb/`:
 | `geoqb_kafka.py`, `data4good/`, `geoqb_zipcodes.py`, `tebiS3Store/` | Kafka topics, population data, ZIP codes, S3 storage |
 | `cli/` | Helpers for the `gqws`, `gql` and `gqblend` commands in `examples/` |
 
-GSQL queries for TigerGraph are in `geoanalysis/gsql/`.
+GSQL queries for TigerGraph are in `geoanalysis/gsql/`. The language is described in
+TigerGraph's [GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/).
 
 ---
 <!-- TOC --><a name="preparation"></a>
@@ -447,6 +449,25 @@ An inversion of control and active management of personal information, such as p
 With pyGeoQB we intend to provide a systematic quality analysis of available open data sources with a focus on ESG goals and sustainability information. The question is:
 How can individuals know more about the sustainability aspects in their neighborhood, and it's evolution.
 Missing data can be seen as an indicator of missing awareness. Once the data reaches a critical mass, also awareness will grow, and positive action my start to change the way we interact with our world, using our public data.
+
+---
+<!-- TOC --><a name="third-party-files"></a>
+# Third-party files
+
+The Apache License of this repository covers the pyGeoQB code. It does not cover these files,
+which come from third parties:
+
+| File | Origin | Terms |
+|---|---|---|
+| `data/raw/German-Zip-Codes.csv`, read by `geoqb_zipcodes.py` | A byte-identical copy of the GitHub gist [German-Zip-Codes.csv](https://gist.github.com/jbspeakr/4565964) of January 2013: place names, postcodes, dialing codes and federal states | The gist names no license and no source for its data. |
+| `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
+
+The population data of the `data4good` module is not stored here: its `init()` downloads it
+from HDX into the workspace folder. It is licensed under CC BY 4.0; the credit it needs is in
+[`workspace/README.md`](../workspace/README.md#sources-and-licenses).
+
+TigerGraph's GSQL reference card, which used to be in `docs/tigergraph/`, was removed. Use
+TigerGraph's [GSQL reference](https://docs.tigergraph.com/gsql-ref/current/intro/) instead.
 
 ---
 <!-- TOC --><a name="resources"></a>
