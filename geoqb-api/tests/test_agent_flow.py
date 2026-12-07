@@ -101,6 +101,8 @@ def test_catalog_search(client, auth_headers):
         ("Universitäten", ["higher_education"]),
         ("Hotels", ["accommodation"]),
         ("Musikhochschule", ["higher_education"]),
+        ("Industriegebiet", ["industry"]),
+        ("Sportplatz", ["playgrounds_and_sports"]),
         ("bibli", ["libraries"]),
         ("public_transport", ["public_transport"]),
         # A keyword inside a longer word is not enough

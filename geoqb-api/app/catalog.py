@@ -183,7 +183,16 @@ CATALOG = [
         "label": "Parks and nature reserves",
         # leisure=garden is left out on purpose: in OpenStreetMap it mostly marks
         # private and allotment gardens (in Erfurt about 1,100 of 1,200 matches).
-        "keywords": ["park", "grün", "green", "erholung", "natur"],
+        "keywords": [
+            "park",
+            "grün",
+            "green",
+            "erholung",
+            "natur",
+            "parkanlage",
+            "grünanlage",
+            "grünfläche",
+        ],
         "tags": {"leisure": "park|nature_reserve"},
         "polarity": "positive",
         "reach_m": 800,
@@ -311,21 +320,38 @@ def _names(entry: dict) -> Set[str]:
     return {_fold(name) for name in names}
 
 
-def _keyword_ends(word: str, entries: List[dict]) -> Set[str]:
-    """
-    Ids of the entries whose keyword ends the word, as in "Stadtbibliothek".
+# A keyword at the start of a longer word must have at least this many letters:
+# "Sportplatz" finds sports facilities, but "Parkplatz" does not find parks.
+_MIN_LEADING_KEYWORD = 5
 
-    Only the longest such keyword counts: "Musikhochschule" is a "hochschule",
-    not a "schule".
+
+def _compound(word: str, entries: List[dict]) -> Set[str]:
     """
-    found = [
-        (len(keyword), entry["id"])
+    Ids of the entries a compound word belongs to.
+
+    The keyword at the end of the word counts first, as in "Stadtbibliothek";
+    only the longest one, so "Musikhochschule" is a "hochschule", not a
+    "schule". Without one, a keyword of at least five letters at the start
+    counts, as in "Industriegebiet".
+    """
+    keywords = [
+        (keyword, entry["id"])
         for entry in entries
         for keyword in map(_fold, entry["keywords"])
-        if " " not in keyword and word.endswith(keyword)
+        if " " not in keyword and keyword != word
     ]
-    longest = max((length for length, _ in found), default=0)
-    return {entry_id for length, entry_id in found if length == longest}
+    for found in (
+        [(k, i) for k, i in keywords if word.endswith(k)],
+        [
+            (k, i)
+            for k, i in keywords
+            if word.startswith(k) and len(k) >= _MIN_LEADING_KEYWORD
+        ],
+    ):
+        if found:
+            longest = max(len(k) for k, _ in found)
+            return {i for k, i in found if len(k) == longest}
+    return set()
 
 
 def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dict]:
@@ -335,8 +361,10 @@ def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dic
     First the whole query is looked up, then each of its words, in singular or
     plural, among the entries' ids, topics, keywords and tag values. Only when
     neither finds an entry, parts of words count: the query as part of a label,
-    id, keyword or tag value ("bibli"), or a keyword at the end of a word of the
-    query ("Stadtbibliothek"). So "Parkplatz" and "Sparkasse" do not find parks.
+    id, keyword or tag value ("bibli"), and compounds: a keyword at the end of a
+    word ("Stadtbibliothek") or, failing that, a keyword of at least five
+    letters at its start ("Industriegebiet"). So "Parkplatz" and "Sparkasse" do
+    not find parks.
 
     Args:
         query: Free text in English or German.
@@ -356,11 +384,11 @@ def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dic
         if found:
             return found
 
-    ends = set().union(*(_keyword_ends(form, entries) for form in word_forms))
+    compounds = set().union(*(_compound(form, entries) for form in word_forms))
     return [
         e
         for e in entries
-        if e["id"] in ends
+        if e["id"] in compounds
         or needle in _fold(e["label"])
         or any(needle in name for name in _names(e))
     ]
