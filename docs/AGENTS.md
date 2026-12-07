@@ -7,9 +7,10 @@ page explains how that works. The tool reference is
 ## How it works
 
 An agent talks to the GeoQB MCP server (`geoqb-mcp/`) over stdio. The server turns each tool
-call into one or two calls to the GeoQB API with an API key. It keeps no state and contains no
-logic: quotas, ownership, building and all computations happen in the API, so an agent sees
-the same stacks and gets the same answers as the dashboard and curl.
+call into one or two calls to the GeoQB API with an API key; only `geoqb_get_stack` with
+`wait_seconds` asks for the layers every 3 seconds while it waits. It keeps no state and
+contains no logic: quotas, ownership, building and all computations happen in the API, so an
+agent sees the same stacks and gets the same answers as the dashboard and curl.
 
 ```
 agent ──MCP──▶ geoqb-mcp ──REST + API key──▶ geoqb-api ──▶ Overpass, database
@@ -29,8 +30,19 @@ For another API or account, install the server in its own virtual environment an
 `GEOQB_API_URL` and `GEOQB_API_KEY` as described in the
 [MCP server README](../geoqb-mcp/README.md#setup).
 
-The key acts as its user, with that user's quotas and full rights over that user's stacks.
-Give each agent its own key.
+A new account is on the free plan. With the API's defaults that allows 5 layers in total and
+100 queries a month ([Configuration](CONFIGURATION.md#quotas)). The recorded learning-place
+run ([`demo/mcp/sample-run.md`](../demo/mcp/sample-run.md)) builds 8 layers and makes 10
+queries. Raise `FREE_PLAN_LAYER_LIMIT` and `FREE_PLAN_QUERY_LIMIT` for the API before you
+connect an agent, as `demo/start.sh` does (500 and 100 000), and remove failed layers and
+stacks you no longer need: they keep their layer slots.
+
+The key acts as its user: it has that user's quotas and the full rights of the account,
+including creating and revoking API keys and deleting stacks
+([Security](../SECURITY.md#security-properties-of-the-api)). The MCP server has no tools for
+keys, but an agent that can send HTTP requests with the key can manage keys directly. Give
+each agent its own key. When you revoke it, also check `GET /api-keys` for keys the agent may
+have created.
 
 ## The workflow agents follow
 
@@ -40,18 +52,21 @@ The server sends these instructions to the agent when it connects (`INSTRUCTIONS
 1. `geoqb_search_tags`: find catalog entries for the topic.
 2. `geoqb_create_stack`: create a stack for an area (center, radius up to 25 km).
 3. `geoqb_add_layer`: one layer per aspect; building runs in the background.
-4. `geoqb_get_stack` with `wait_seconds`: wait until all layers are `completed`.
+4. `geoqb_get_stack` with `wait_seconds`: wait until `ready` is true, which means that no
+   layer is pending or processing any more, then check for failed layers.
 5. Ask: `geoqb_layer_stats` first, then `geoqb_top_cells`, `geoqb_describe_location`,
    `geoqb_score_locations`.
 6. Profiles for different groups: `geoqb_set_profile`, then `geoqb_top_cells`,
    `geoqb_score_locations` or `geoqb_compare_profiles` with the profile.
 7. Supply and competition: upload demand with `geoqb_upload_layer` (or use the catalog's
    `residential_buildings` proxy), then `geoqb_supply_demand` (2SFCA) or
-   `geoqb_market_shares` (Huff).
+   `geoqb_market_shares` (Huff). A demand layer also counts in scores like any other layer,
+   so it gets weight 0 (`geoqb_upload_layer` and `geoqb_add_layer` both take a `weight`).
 
-A failed layer can be added again; layers that are not ready are left out of answers and
-listed under `layers_not_ready`. Agents are told to cite the source and license from the
-`provenance` block.
+A failed layer is removed with `geoqb_remove_layer` and added again; adding it again without
+removing it leaves the failed layer in the stack, where it keeps a layer slot. Layers that are
+not ready are left out of answers and listed under `layers_not_ready`. Agents are told to
+cite the source, license and fetch time from the `provenance` block.
 
 ## The 17 tools
 
@@ -63,10 +78,10 @@ listed under `layers_not_ready`. Agents are told to cite the source and license 
 | Profiles | `geoqb_set_profile`, `geoqb_list_profiles`, `geoqb_compare_profiles` |
 | Supply and demand | `geoqb_supply_demand`, `geoqb_market_shares` |
 
-Some API functions have no tool: deleting a profile, rebuilding a layer in place
-(`reingest`), changing a layer, the layer library and preview (`/layer-assets`,
-`/layer-preview`), and API key management. Agents remove and add a layer
-instead of rebuilding it.
+Some API functions have no tool: changing a stack or a layer, rebuilding a layer in place
+(`reingest`), deleting a profile, the layer library and preview (`/layer-assets`,
+`/layer-preview`), and API key management. Agents remove and add a layer instead of changing
+or rebuilding it.
 
 ## What agents should and should not conclude
 
@@ -77,6 +92,17 @@ Answers are only as good as the data and the assumptions behind them. A good age
 - says that distances are straight lines and that weights, reaches and Huff exponents are
   assumptions;
 - does not treat a missing feature as proof that nothing is there;
+- compares scores only within one weighting: each repelling layer lowers the best possible
+  score (with weights +1 and −1 it is 0.5), so a score well below 1 can be the best there is
+  ([Methods](METHODS.md#combining-layers));
+- knows that every object is one point: ways and areas count at the center of their bounding
+  box, so a long road, a large park or an industrial area is near only around its middle.
+  Repelling layers such as `major_roads` and `industry` are understated, and distances to
+  large sites are often too long;
+- treats results near the edge of the area with care when `reach_m`, `catchment_m` or
+  `max_distance_m` is larger than the 2 km data margin;
+- says when the data was fetched (`fetched_at` in `provenance`): a layer holds the data from
+  the time it was built, and Overpass answers are cached for up to 24 hours;
 - names the profile and parameters it used and cites "© OpenStreetMap contributors, ODbL".
 
 The full list of limitations is in [Methods](METHODS.md#7-limitations).
