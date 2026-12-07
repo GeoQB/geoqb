@@ -53,6 +53,14 @@ class LayerIndex:
                     yield distance, feature
 
 
+NOT_BUILT_NOTE = "Layer is not built yet and was left out of this answer."
+FAILED_NOTE = (
+    "Building this layer failed (see error_message), so it was left out of this "
+    "answer. It stays out until a rebuild succeeds: rebuild it, or remove it and "
+    "add it again."
+)
+
+
 def load_stack(
     db: Session, workspace: Workspace
 ) -> Tuple[List[LayerIndex], List[dict]]:
@@ -68,12 +76,13 @@ def load_stack(
 
     for layer in layers:
         if layer.status != LayerStatus.COMPLETED:
+            failed = layer.status == LayerStatus.FAILED
             notes.append(
                 {
                     "layer_id": layer.id,
                     "name": layer.name,
                     "status": layer.status.value,
-                    "note": "Layer is not built yet and was left out of this answer.",
+                    "note": FAILED_NOTE if failed else NOT_BUILT_NOTE,
                     "error_message": layer.error_message,
                 }
             )

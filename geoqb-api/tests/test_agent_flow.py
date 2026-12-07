@@ -232,11 +232,41 @@ def test_failed_fetch_marks_layer_as_failed(client, auth_headers, monkeypatch):
     assert layer["status"] == "failed"
     assert "rate limiting" in layer["error_message"]
 
-    # Queries say clearly that the layer was left out
+    # Queries say clearly that the layer was left out, and that it will not be
+    # built without a rebuild
     response = client.get(f"{base}/query/stats", headers=auth_headers)
     data = response.json()
     assert data["layers"] == []
-    assert data["layers_not_ready"][0]["status"] == "failed"
+    not_ready = data["layers_not_ready"][0]
+    assert not_ready["status"] == "failed"
+    assert "rate limiting" in not_ready["error_message"]
+    assert not_ready["note"].startswith("Building this layer failed")
+    assert "not built yet" not in not_ready["note"]
+
+
+def test_layer_still_building_is_left_out(client, auth_headers, stack, test_db):
+    from app.models import Layer, LayerStatus
+
+    test_db.query(Layer).filter(Layer.id == stack["layer_id"]).update(
+        {"status": LayerStatus.PROCESSING}
+    )
+    test_db.commit()
+
+    response = client.get(
+        f"/api/v1/workspaces/{stack['workspace_id']}/query/stats",
+        headers=auth_headers,
+    )
+    data = response.json()
+    assert data["layers"] == []
+    assert data["layers_not_ready"] == [
+        {
+            "layer_id": stack["layer_id"],
+            "name": "Libraries",
+            "status": "processing",
+            "note": "Layer is not built yet and was left out of this answer.",
+            "error_message": None,
+        }
+    ]
 
 
 # ---------------------------------------------------------------------------
