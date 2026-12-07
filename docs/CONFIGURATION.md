@@ -11,10 +11,11 @@ is `geoqb-api/app/config.py`; [`geoqb-api/.env.example`](../geoqb-api/.env.examp
 starting point.
 
 An environment variable wins over the same name in `.env`. Environment variables that are not
-settings are ignored, but every name in `.env` must be a setting on this page, in upper case.
-Any other name stops the API at startup with `Extra inputs are not permitted`, for example
-`debug=true` in lower case, or `POSTGRES_PASSWORD` when the API is started in the repository
-root, where the `.env` for `docker-compose.prod.yml` belongs ([Root `.env.example`](#root-envexample)).
+settings are ignored, but every name in `.env` must be one of the API settings in this section,
+in upper case. Any other name stops the API at startup with `Extra inputs are not permitted`,
+for example `debug=true` in lower case, `GEOQB_API_KEY` (a setting of the MCP server, not of
+the API), or `POSTGRES_PASSWORD` when the API is started in the repository root, where the
+`.env` for `docker-compose.prod.yml` belongs ([Root `.env.example`](#root-envexample)).
 
 The settings are read once when the application is imported. Restart the API after a change.
 
@@ -36,7 +37,7 @@ The API does not start without these.
 | `APP_NAME` | `GeoQB API` | Title in `/openapi.json` and `/health` |
 | `APP_VERSION` | `1.0.0` | Version in `/openapi.json`, `/health` and `/`. See [RELEASING](../RELEASING.md#where-versions-live). |
 | `ENVIRONMENT` | `development` | Reported by `/health`; changes nothing else |
-| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement. `/openapi.json` is served either way; `GET /` says which. |
+| `DEBUG` | `false` | `true` serves the interactive docs at `/docs` and `/redoc` and logs every SQL statement with its parameter values (e-mail addresses, password hashes at signup, uploaded points); see [SECURITY](../SECURITY.md#security-properties-of-the-api). `/openapi.json` is served either way; `GET /` says which. |
 | `API_V1_PREFIX` | `/api/v1` | Path prefix of all endpoints except `/health`, `/` and `/openapi.json`. The dashboard, the MCP server and the demo scripts use `/api/v1` literally, so leave it unchanged. |
 | `ALGORITHM` | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Lifetime of a login token |
@@ -139,7 +140,7 @@ root.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1`. Read by `demo/start.sh` and the scripts in `demo/mcp/`. For `demo/analysis/run_demo.py`, see below. |
+| `GEOQB_DEMO_PORT` | `8000` | Port of the local API on `127.0.0.1`. Read by `demo/start.sh`, the scripts in `demo/mcp/` and `demo/analysis/run_demo.py` (unless it gets a URL as its first argument). |
 | `GEOQB_API_URL` | `http://127.0.0.1:$GEOQB_DEMO_PORT` | API that the scripts in `demo/mcp/` use. It wins over `GEOQB_DEMO_PORT`. |
 | `GEOQB_API_KEY` | the key in `demo/.data/api-key` | API key that the scripts in `demo/mcp/` use |
 
@@ -156,19 +157,31 @@ OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo
 DEBUG=true demo/start.sh
 ```
 
-The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement to
+The second makes `http://127.0.0.1:8000/docs` available (and writes every SQL statement with
+its parameter values, including e-mail addresses and password hashes, to
 `demo/.data/api.log`). If the API is already running, stop it first with `demo/start.sh stop`;
-settings only apply when the API starts.
+settings only apply when the API starts. The script reports the API stopped after at most 10
+seconds, but an API that is still building layers finishes those builds first, with its old
+settings; wait until it has ended before you start it again
+([Getting started](GETTING_STARTED.md#7-stop-and-reset)).
 
 `GEOQB_API_URL` and `GEOQB_API_KEY` have the same names as the MCP server's settings. If they
 are still exported for another API, the scripts in `demo/mcp/` build their stacks there; unset
 them to use the local demo.
 
-`demo/analysis/run_demo.py` takes the API's URL as its first argument. With another port, pass
-the URL:
+A variable set in front of `demo/start.sh` only reaches that script. With another port, give
+`GEOQB_DEMO_PORT` to the demo scripts as well, or export it once:
 
 ```bash
-geoqb-api/.venv/bin/python demo/analysis/run_demo.py "http://127.0.0.1:$GEOQB_DEMO_PORT" > demo/analysis/report.md
+GEOQB_DEMO_PORT=8001 demo/start.sh
+GEOQB_DEMO_PORT=8001 geoqb-api/.venv/bin/python demo/analysis/run_demo.py > demo/analysis/report.md
+```
+
+`demo/analysis/run_demo.py` also takes the API's URL as its first argument, which wins over
+the variable:
+
+```bash
+geoqb-api/.venv/bin/python demo/analysis/run_demo.py http://127.0.0.1:8001 > demo/analysis/report.md
 ```
 
 ## Root `.env.example`

@@ -4,9 +4,10 @@ Run GeoQB on your machine, build a first stack, query it with curl and with an a
 at it in the dashboard. Everything here was run as written; outputs are real and shortened with
 `…`.
 
-You need Linux or macOS, Python 3.10 to 3.12 (the API's pinned dependencies do not build on
-3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to an Overpass
-server. Node.js 22.13 or later is only needed for the dashboard.
+You need Linux or macOS, Python 3.10 to 3.12 with the `venv` module (on Debian and Ubuntu the
+package `python3.12-venv`, or the one for your Python version; the API's pinned dependencies
+do not build on 3.13, and the MCP server needs 3.10 or later), `curl`, and internet access to
+an Overpass server. Node.js 22.13 or later is only needed for the dashboard.
 
 - [1. Start the demo](#1-start-the-demo)
 - [2. Build a stack with curl](#2-build-a-stack-with-curl)
@@ -260,12 +261,13 @@ curl -s "$B/workspaces/$WS/query/top-cells?limit=3" -H "$H"
 ```
 
 Use `order=worst` for the opposite and `layer_id=…` to rank by one layer. `top-cells` ranks
-only the cells that hold a feature of the ranked layers and their six neighbors; with
-`layer_id`, the features of that layer alone. Places farther from every feature are never
-listed, also not with `order=worst`, although they are often the real gaps: in this stack
-`order=worst&layer_id=<libraries id>` reports 0.468 as the worst cell, while three cells in the
-area have no library within reach and score 0. Check such places with `score`, or use
-`supply-demand` ([Methods](METHODS.md#3-ranking-cells-top-cells-and-compare-profiles)).
+only the cells inside the area that hold a feature of any built layer, also one with weight 0,
+and their six neighbors; with `layer_id`, those of that layer alone. Places farther from every
+feature are never listed, also not with `order=worst`, although they are often the real gaps:
+in this stack `order=worst&layer_id=<libraries id>` reports 0.468 as the worst cell, while
+three cells in the area have no library within reach and score 0. Check such places with
+`score`, or use `supply-demand`
+([Methods](METHODS.md#3-ranking-cells-top-cells-and-compare-profiles)).
 
 **Profiles** describe what matters to one group. A profile replaces all layer weights; layers
 it leaves out count 0. Use your own layer ids:
@@ -344,7 +346,9 @@ Supermarkets have no capacity in OpenStreetMap, so each counts as 1 and accessib
 "supermarkets per resident": 0.002 is 2 per 1000 residents. The summary counts all 67
 supermarkets of the loaded square, 29 of them in the margin, but only the demand inside the
 area, so `capacity_per_demand_overall` overstates the supply; compare `mean_accessibility`
-([Methods](METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
+([Methods](METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)). A facility's
+`demand_in_catchment` is weighted by distance with the default Gaussian decay, so it is less
+than the number of residents within `catchment_m`.
 
 **Who wins which share, and what would a new store capture?** (Huff model)
 
@@ -362,8 +366,11 @@ curl -s -X POST $B/workspaces/$WS/query/huff -H "$H" -H "$J" \
               "takes_most_from":[{"name":"Nahkauf","demand_before":238.9,"demand_lost":10.9,"share_lost":0.0458},…]},…}
 ```
 
-The exponents α and β are assumptions; present shares as estimates and say which values you
-used.
+`summary` and `stores` describe the market as it is, without the candidate. `candidate` and
+its `rank_among_stores` describe the market with the new store, so its share does not add up
+with the listed ones: with it, Nahkauf keeps 238.9 − 10.9 = 228.0 of its demand
+([Methods](METHODS.md#6-market-shares-huff-model)). The exponents α and β are assumptions;
+present shares as estimates and say which values you used.
 
 ## 5. Ask an agent
 
@@ -421,9 +428,40 @@ demo/start.sh stop
 GeoQB API stopped.
 ```
 
+The script sends the API a stop signal and reports it stopped after at most 10 seconds. An API
+that is still building layers keeps running until all running and queued builds are done, with
+the settings it was started with; when Overpass servers do not answer, that can take many
+minutes. Before you start the API again, wait until this prints nothing (with another
+`GEOQB_DEMO_PORT`, use that port):
+
+```bash
+pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'
+```
+
+Otherwise the new API shares the database with the old one, and the old one later overwrites
+the status of the layers it was building. To end it at once, run
+`pkill -KILL -f 'app.main:app --host 127.0.0.1 --port 8000'`; the layers it was building then
+stay `processing` until you rebuild them with `reingest`.
+
 To start from scratch, stop the API and delete `demo/.data/` (database, cached Overpass
-answers, key and log). The next `demo/start.sh` creates a new demo account and key. Delete
-`geoqb-api/.venv` and `geoqb-mcp/.venv` to reinstall the packages.
+answers, key and log). The next `demo/start.sh` creates a new demo account and key and writes
+the key to `.mcp.json`. An agent that is already running keeps the old key, because the MCP
+server reads it only when it starts: restart the agent, or every GeoQB tool answers with error
+401. The same holds after starting the demo on another `GEOQB_DEMO_PORT`.
+
+**After pulling a new version**, install the packages again, because `demo/start.sh` installs
+them only when a virtual environment is missing:
+
+```bash
+demo/start.sh stop
+geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt
+geoqb-mcp/.venv/bin/pip install -e geoqb-mcp
+demo/start.sh
+```
+
+Deleting `geoqb-api/.venv` and `geoqb-mcp/.venv` has the same effect: the next
+`demo/start.sh` installs everything anew. "Notes for upgrading" in the
+[CHANGELOG](../CHANGELOG.md) says when a database has to be recreated.
 
 ## When layers fail: Overpass
 
@@ -465,8 +503,13 @@ between them, and caches every answer for 24 hours. If layers fail or building i
 
    ```bash
    demo/start.sh stop
+   pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'   # repeat until it prints nothing
    OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
    ```
+
+   A stopped API first finishes the layers it was still building, with the old server list,
+   so wait until it has ended ([Stop and reset](#7-stop-and-reset)). Then rebuild the layers
+   that failed with `reingest`.
 
 4. Check the timestamp: a server can answer with old data. The `osm3s.timestamp_osm_base` field
    of a raw Overpass answer says how current it is.

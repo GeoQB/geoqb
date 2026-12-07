@@ -57,6 +57,7 @@ Before:
 
 - [ ] Decide what is released and the version number (see above).
 - [ ] All API tests pass: `cd geoqb-api && .venv/bin/python -m pytest -q`.
+- [ ] The MCP server's tests pass: `cd geoqb-mcp && .venv/bin/python -m pytest`.
 - [ ] Lint passes with the pinned tools: `.venv/bin/black --check .` and `.venv/bin/ruff check .`
       in `geoqb-api/`.
 - [ ] Dashboard checks pass: `npm run lint`, `npm run type-check`, `npm run build` in
@@ -67,12 +68,17 @@ Before:
 - [ ] The endpoint table is current:
       `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`.
 - [ ] No broken links or anchors in Markdown files: `python3 docs/scripts/check_links.py`.
-- [ ] No credentials in the repository or its history. Secret scanners read text, not
-      images, PDFs or archives: open every such file that is new since the previous release
-      (for the first release, all of them) and look at what it shows. This lists them:
-      `git ls-files '*.png' '*.jpg' '*.jpeg' '*.gif' '*.pdf' '*.xcf' '*.zip' '*.gz' '*.ipynb' '*.docx' '*.xlsx' '*.pptx'`.
-      Scan the text files and the history with a secret scanner such as gitleaks. Deleting a
-      file does not remove it from the history: revoke every credential that was ever pushed.
+- [ ] No credentials in the repository or its history. Most secret scanners read only text:
+      they do not read images or PDFs, and not all of them open archives. Open every file
+      that git treats as binary and that is new since the previous release (for the first
+      release, all of them), and the notebooks, whose outputs can hold images, and look at
+      what they show. `git ls-files --eol | grep -F 'i/-text'` lists the binary files and
+      `git ls-files '*.ipynb'` the notebooks. For the first release, also open the binary
+      files that exist only in the history;
+      `comm -23 <(git log --all --diff-filter=A --name-only --format= | sort -u) <(git ls-files | sort)`
+      lists every file that was added once and is gone now. Scan the text files and the
+      history with a secret scanner such as gitleaks. Deleting a file does not remove it from
+      the history: revoke every credential that was ever pushed.
 - [ ] Every file from a third party that is new since the previous release has a recorded
       origin and license, and its credit is given where its license asks for one: see
       "License and data" in the [README](README.md#license-and-data),
@@ -88,6 +94,10 @@ Before:
       `geoqb-api/.env.example` and the table above.
 - [ ] [CHANGELOG](CHANGELOG.md): move the `[Unreleased]` entries under the new version with
       the date, add a new empty `[Unreleased]` section and update the compare links.
+- [ ] If `geoqb-api/requirements.txt`, `geoqb-mcp/pyproject.toml` or
+      `geoqb-web/package-lock.json` changed since the previous release: say under "Notes for
+      upgrading" in the changelog that the packages must be installed again
+      (`demo/start.sh` installs them only into missing environments).
 - [ ] If an existing table in `geoqb-api/app/models.py` changed since the previous release
       (columns, types, constraints): say in the changelog that older databases must be
       recreated, until migrations exist. New tables need nothing; they are created at startup.

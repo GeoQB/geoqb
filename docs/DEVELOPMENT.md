@@ -25,7 +25,7 @@ geoqb-web/            dashboard (Next.js 16); src/components/layers/ holds the l
 demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/
 docs/                 documentation; docs/scripts/ holds documentation tooling
 pyGeoQB/              original 2022 library and CLI (not published, not used by the API)
-workspace/            sample output of pyGeoQB for Erfurt
+workspace/            sample output of pyGeoQB (Erfurt and other German cities, 2022)
 docker-compose*.yml, nginx.conf, Makefile, start.sh, start.bat, k8s/, terraform/
                       deployment drafts, never run end to end (see docs/DEPLOYMENT.md)
 .github/workflows/    CI drafts (see docs/DEPLOYMENT.md#ci-workflows-githubworkflows)
@@ -43,8 +43,10 @@ python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-`demo/start.sh` creates the same environment. To run the API by hand, set the required
-settings ([Configuration](CONFIGURATION.md#required)), for example in `geoqb-api/.env`:
+`demo/start.sh` creates the same environment, but only when it is missing: after a pull that
+changes `requirements.txt`, run `.venv/bin/pip install -r requirements.txt` again, or the tests
+and linters run with the old versions. To run the API by hand, set the required settings
+([Configuration](CONFIGURATION.md#required)), for example in `geoqb-api/.env`:
 
 ```bash
 cp .env.example .env    # then edit SECRET_KEY and DATABASE_URL
@@ -59,16 +61,17 @@ cd geoqb-api
 ```
 
 ```
-89 passed, 1176 warnings in 38.09s
+115 passed, 1335 warnings in 42.50s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
-replaced with fixed features. `pytest.ini` adds coverage reports (`htmlcov/`, `coverage.xml`,
-both ignored by git). The warnings are deprecation warnings, and all but two of them (1 174 of
-the 1 176 above) come from GeoQB's own code on Python 3.12: `datetime.utcnow()` in `app/`, also
-as column default in `app/models.py`, where SQLAlchemy raises the warning; Pydantic's
-class-based `Config`, `@validator` and `min_items`/`max_items` in `app/config.py` and
-`app/schemas.py`; FastAPI's `on_event` in `app/main.py`; and the old import of
+replaced with fixed features. `tests/test_overpass_cache.py` uses a temporary SQLite file
+instead, so that two threads can share it. `pytest.ini` adds coverage reports (`htmlcov/`,
+`coverage.xml`, both ignored by git). The warnings are deprecation warnings, and all but two of
+them (1 333 of the 1 335 above) come from GeoQB's own code on Python 3.12: `datetime.utcnow()`
+in `app/`, also as column default in `app/models.py`, where SQLAlchemy raises the warning;
+Pydantic's class-based `Config`, `@validator` and `min_items`/`max_items` in `app/config.py`
+and `app/schemas.py`; FastAPI's `on_event` in `app/main.py`; and the old import of
 `declarative_base` in `app/database.py`. The other two come from libraries: Starlette imports
 python-multipart under its old name `multipart`, and passlib imports the `crypt` module, which
 Python 3.13 removes.
@@ -94,7 +97,9 @@ Tables are created at startup with SQLAlchemy's `create_all`, which creates miss
 but never changes existing ones. There are no migrations, although `alembic` is in the
 requirements. **After a change to an existing table in `app/models.py`, use a fresh database.** New tables
 are created at startup, so adding a table (as the layer library did with `layer_assets` and
-`layer_asset_uses`) works with an existing database. For the demo:
+`layer_asset_uses`) works with an existing database. For the demo (if the API was still
+building layers, wait after the stop until it has ended; see
+[Getting started](GETTING_STARTED.md#7-stop-and-reset)):
 
 ```bash
 demo/start.sh stop
@@ -103,8 +108,10 @@ demo/start.sh
 ```
 
 This deletes all accounts, stacks and cached Overpass answers; the next start creates a new
-demo account and key. Setting up Alembic is a precondition for any deployment that keeps
-data across versions (see [RELEASING](../RELEASING.md)).
+demo account and key and writes it to `.mcp.json`. Restart a running agent afterwards: the MCP
+server reads the key only when it starts, and with the old one every tool answers with error
+401. Setting up Alembic is a precondition for any deployment that keeps data across versions
+(see [RELEASING](../RELEASING.md)).
 
 ### Add a catalog entry
 
@@ -163,8 +170,11 @@ python3.12 -m venv .venv
 Never install it into the API's virtual environment: it needs newer versions of shared
 packages (Pydantic, httpx, Starlette), and the API breaks with them.
 
-The server has no tests of its own. To try it, start the demo and call the tools with the MCP
-Python client from the server's environment:
+Unit tests are in `geoqb-mcp/tests`. They replace the API with a fake and need no running API.
+In `geoqb-mcp/` run `.venv/bin/pip install -e '.[test]'`, then `.venv/bin/python -m pytest`;
+the `MCP server` workflow runs them on pull requests that touch `geoqb-mcp/`. To try the server
+against a real API, start the demo and call the tools with the MCP Python client from the
+server's environment:
 
 ```python
 import asyncio, json
@@ -190,10 +200,10 @@ When you add a tool, add it to the table in [`geoqb-mcp/README.md`](../geoqb-mcp
 and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
 [Agents](AGENTS.md). The number of tools (17) is also written in `README.md`,
 `RELEASING.md`, `geoqb-mcp/README.md`, `demo/README.md`, `docs/ARCHITECTURE.md`,
-`docs/GETTING_STARTED.md`, `docs/AGENTS.md` (a heading), `docs/AGENT_OPERATIONS.md` and the
-layout at the top of this page. Update all of them and add an entry to the
-[CHANGELOG](../CHANGELOG.md). Recorded runs such as `demo/mcp/sample-run.md` keep the number
-of their run.
+`docs/GETTING_STARTED.md`, `docs/AGENTS.md` (a heading, which `docs/UI_CONCEPT.md` links to),
+`docs/AGENT_OPERATIONS.md` and the layout at the top of this page. Update all of them and add
+an entry to the [CHANGELOG](../CHANGELOG.md). Recorded runs such as `demo/mcp/sample-run.md`
+keep the number of their run.
 
 ## Dashboard
 

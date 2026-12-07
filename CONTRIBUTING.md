@@ -12,6 +12,15 @@ Run the demo once; it creates the virtual environments you need:
 demo/start.sh
 ```
 
+`demo/start.sh` installs packages only into missing environments. After pulling changes to
+`geoqb-api/requirements.txt` or `geoqb-mcp/pyproject.toml`, update them yourself, or the tests
+and linters run with old versions:
+
+```bash
+geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt
+geoqb-mcp/.venv/bin/pip install -e 'geoqb-mcp[test]'
+```
+
 Then read [Development](docs/DEVELOPMENT.md) for the layout, the tests and how to make common
 changes, such as adding a catalog entry or an endpoint.
 
@@ -32,6 +41,8 @@ changes, such as adding a catalog entry or an endpoint.
 - [ ] API tests pass: `cd geoqb-api && .venv/bin/python -m pytest -q`
 - [ ] Lint passes with the pinned versions: `.venv/bin/black --check .` and
       `.venv/bin/ruff check .` in `geoqb-api/`
+- [ ] For MCP server changes: `.venv/bin/python -m pytest` in `geoqb-mcp/` (with the `test`
+      extra installed, see above)
 - [ ] For dashboard changes: `npm run lint`, `npm run type-check` and `npm run build` in
       `geoqb-web/`
 - [ ] For endpoint changes: `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py` and
