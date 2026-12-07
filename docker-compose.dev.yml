@@ -98,7 +98,6 @@ services:
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
       - ./geoqb-api/app:/app/app
-      - ./pyGeoQB:/app/pyGeoQB
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
