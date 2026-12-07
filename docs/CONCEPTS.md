@@ -26,8 +26,8 @@ resolution they also share one grid, which is what makes them comparable. Data i
 the square around the area, at least 2 km beyond the radius, so that places near the edge are
 not undervalued ([Methods, section 1](METHODS.md#area-and-margin)). The MCP tool
 `geoqb_create_stack` always creates a workspace with an area and a resolution; so does the
-dashboard, where you pick center and radius on a map. Only the REST API can create a
-workspace without them.
+dashboard, where you pick center and radius on a map. Only through the REST API can a
+workspace lack an area or a resolution.
 
 The area and the resolution cannot be changed after the workspace is created.
 
@@ -56,7 +56,8 @@ There are two kinds:
 - **Uploaded layers** (`POST .../layers/upload`) are made from your own points, each with a
   position, an optional name and a value. They are `completed` at once and cannot be
   re-ingested. Use them for data OpenStreetMap does not have, above all demand: residents per
-  block, pupils, customers.
+  block, pupils, customers. Like any layer, an uploaded layer counts in scores without a
+  profile, with weight 1 by default; give a layer that only holds demand weight 0.
 
 Only `completed` layers take part in queries. The others are listed under
 `layers_not_ready` in every query answer.
