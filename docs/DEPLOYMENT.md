@@ -107,8 +107,10 @@ Shortcuts around Docker Compose for the development setup.
   only have `docker compose`; on such a machine every target fails. `start.sh` and `start.bat`
   fall back to `docker compose`.
 - `make init` checks for a `.env` file with inverted logic and does not create one.
-- `make create-user` needs `jq`. `make db-reset` and `make clean` delete all data without
-  asking.
+- `make create-user` needs `jq`. `make db-reset` deletes the GeoQB volumes, with all data,
+  without asking. `make clean` does the same and then runs `docker system prune -f`, which
+  removes the stopped containers, unused networks, dangling images and unused build cache of
+  every project on the machine, not only GeoQB's, also without asking.
 - `start.sh` reports "ready" five seconds after starting the containers, whether they are
   ready or not, and ends with an interactive prompt.
 
@@ -132,9 +134,16 @@ dashboard, a GCE ingress with a managed certificate, and an example secret. Know
 - The dashboard's `NEXT_PUBLIC_API_URL` is set at runtime, which has no effect (see above).
 - The secret example contains SendGrid and Stripe keys that nothing uses; the TigerGraph
   values are only needed to satisfy the settings class.
-- The ingress uses the hosts `geoqb.io`, `www.geoqb.io` and `api.geoqb.io` and the deprecated
-  `kubernetes.io/ingress.class` annotation. Whether the project controls these domains is not
-  documented.
+- Both probes of the API use `/health`, which returns a fixed answer without touching the
+  database, so a pod stays ready while PostgreSQL is unreachable. A readiness check would need
+  an endpoint that runs a trivial query (`SELECT 1`); the API has none.
+- The ingress routes `geoqb.io` to the dashboard and `api.geoqb.io` to the API. The managed
+  certificate also lists `www.geoqb.io`, which has no rule, so its requests would go to the
+  load balancer's default backend. The ingress uses the deprecated `kubernetes.io/ingress.class`
+  annotation. Whether the project controls these domains is not documented.
+- The ingress also serves plain HTTP (`kubernetes.io/ingress.allow-http: "true"`) and does not
+  redirect to HTTPS, so passwords, login tokens and API keys could travel unencrypted. It needs
+  `allow-http: "false"` or a `FrontendConfig` with `redirectToHttps`.
 
 ## Terraform (`terraform/`)
 
@@ -179,7 +188,8 @@ For an internal service used by a few teams, the smallest step from the demo is:
 5. The dashboard built with `NEXT_PUBLIC_API_URL` set to the API's public URL, served by
    `next start` or the standalone server.
 6. Backups of the database. Cached Overpass answers can be rebuilt; uploaded layers and
-   profiles cannot.
+   profiles cannot. The cache itself needs a periodic cleanup, because `overpass_cache` only
+   grows ([Architecture](ARCHITECTURE.md#limits-that-follow-from-the-design)).
 7. Account creation restricted or monitored: signup is open, without e-mail verification.
 
 Agents keep using the MCP server over stdio on the user's machine, configured with the
