@@ -23,15 +23,18 @@ Der erste Lauf baut zehn Schichten aus OpenStreetMap auf und dauert einige Minut
 letzten Prüfung gut fünf Minuten). Der Fortschritt erscheint im Terminal, der Bericht landet
 in der Datei. Das Skript legt den Stapel „Demo Erfurt“ im Demo-Konto an und verwendet ihn
 bei jedem weiteren Lauf wieder, mit den Daten seines ersten Aufbaus. Wann sie abgerufen
-wurden, steht im Kopf des Berichts. Für neuere Daten den Stapel löschen, etwa im Dashboard
-auf der Seite „Stacks“; der nächste Lauf baut ihn neu auf, aus dem Cache der API, solange der
-letzte Abruf weniger als 24 Stunden zurückliegt. Scheitert eine Schicht, weil kein
+wurden, steht im Kopf des Berichts. Neuere Daten gibt es erst, wenn der letzte Abruf mehr als
+24 Stunden zurückliegt: dann den Stapel löschen, etwa im Dashboard auf der Seite „Stacks“, und
+das Skript erneut starten. Vorher baut der nächste Lauf ihn mit denselben Daten aus dem Cache
+der API auf. Scheitert eine Schicht, weil kein
 Overpass-Server antwortet, versucht das Skript sie bis zu zweimal erneut; danach hilft der
 Abschnitt zu Overpass in [`../README.md`](../README.md#wenn-der-aufbau-von-schichten-scheitert).
 
 Das Skript spricht die API unter `http://127.0.0.1` auf dem Port aus `GEOQB_DEMO_PORT` an
-(Standard 8000), wie `demo/start.sh`. Eine andere Adresse lässt sich als erstes Argument
-übergeben.
+(Standard 8000), wie `demo/start.sh`. Läuft die Demo auf einem anderen Port, die Variable auch
+dem Skript mitgeben, etwa `GEOQB_DEMO_PORT=8001 geoqb-api/.venv/bin/python
+demo/analysis/run_demo.py > demo/analysis/report.md`. Eine andere Adresse lässt sich als
+erstes Argument übergeben.
 
 `report.md` ist der eigene Bericht dieses Laufs und wird von git ignoriert; `sample-report.md` ist
 der aufgezeichnete Lauf.
@@ -63,13 +66,20 @@ Fragen, die sich für eine Vorführung eignen:
 - **Lücken in OpenStreetMap.** Fehlt eine Einrichtung in den Daten, fehlt sie im Ergebnis.
 - **Flächen als Punkte.** Parks, Gewerbegebiete und Straßenabschnitte zählen als ein Punkt in
   ihrer Mitte.
-- **Rand des Gebiets.** Die Daten reichen 2 km über das Gebiet hinaus. Apotheken und
-  Supermärkte in diesem Rand zählen als Angebot, Wohngebäude dort aber nicht als Nachfrage:
-  Ihre eigene Versorgung weiter außen ist nicht geladen. Einrichtungen am Rand tragen deshalb
-  weniger Nachfrage, als sie tatsächlich bedienen. Zellen am Rand wirken dadurch besser
-  versorgt und neue Standorte am Rand schwächer, als sie sind. Der neue Supermarkt im
-  aufgezeichneten Bericht liegt 5,4 km vom Zentrum und damit nahe am Rand; der Bericht weist
-  darauf hin.
+- **Nachfrage im Einzugsbereich ist gewichtet.** Die Spalte „Wohngeschosse im
+  Einzugsbereich“ der Apotheken-Tabelle ist der Wert `demand_in_catchment` der API: die
+  Nachfrage nach Entfernung gewichtet wie im Modell (Gauß, 1.000 m). Er ist deutlich kleiner
+  als die Zahl der Wohngeschosse, die tatsächlich im Umkreis von 1.000 m liegen, für die
+  Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal. Die Tabelle ordnet nach diesem Wert;
+  nach den Wohngeschossen im Umkreis stünden andere Apotheken vorn
+  ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
+- **Rand des Gebiets.** Die Daten reichen mindestens 2 km über das Gebiet hinaus (in den Ecken
+  des geladenen Quadrats mehr). Apotheken und Supermärkte in diesem Rand zählen als Angebot,
+  Wohngebäude dort aber nicht als Nachfrage: Ihre eigene Versorgung weiter außen ist nicht
+  geladen. Einrichtungen am Rand tragen deshalb weniger Nachfrage, als sie tatsächlich
+  bedienen. Zellen am Rand wirken dadurch besser versorgt und neue Standorte am Rand
+  schwächer, als sie sind. Der neue Supermarkt im aufgezeichneten Bericht liegt 5,4 km vom
+  Zentrum und damit nahe am Rand; der Bericht weist darauf hin.
 
 ## Daten und Lizenz
 

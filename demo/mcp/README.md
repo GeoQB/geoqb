@@ -97,8 +97,11 @@ Wie die zehn im Vergleich dastehen:
 - **Am belastbarsten** sind 01 bis 06: Sie fragen nur, was wo liegt. Das kann OpenStreetMap.
 - **Am eindrucksvollsten, aber am stärksten von Annahmen abhängig** sind 07 bis 09. Sie
   nutzen anerkannte Modelle (Huff, 2SFCA), doch die Nachfrage ist hier nur genähert. Mit
-  echten Zahlen des Kunden (hochgeladen über `geoqb_upload_layer`) wären sie die stärksten.
-  Das Hochladen selbst kommt in keinem der Drehbücher vor.
+  echten Zahlen des Kunden wären sie die stärksten. Das Hochladen kommt in keinem der
+  Drehbücher vor. `geoqb_upload_layer` nimmt die Punkte im Werkzeugaufruf selbst, das passt
+  für einige hundert Punkte; größere Daten wie ein Zensus-Gitter über die API hochladen
+  (`POST …/layers/upload`, siehe [Getting started](../../docs/GETTING_STARTED.md#4-supply-demand-and-competition))
+  und dem Agenten die Schicht-ID geben.
 - **Am leichtesten zu überschätzen** ist 10. Nur zeigen, wenn die Einschränkung mitgesagt wird.
 - **Die Innenstadt gewinnt** überall dort, wo nur Dichte zählt (01, 05, 06, 10 für
   Studierende). Unterschiede zeigen erst Profile (04, 06) und die Modelle (07 bis 09).
@@ -139,13 +142,18 @@ Aufzeichnungen 1 bis 8).
   liegt der Domplatz bei allen drei Gewichtungen vorn. Die Profile unterscheiden sich
   erst außerhalb des Zentrums deutlich.
 - **Gewichte sind Annahmen** des Drehbuchs bzw. des Agenten, keine gemessenen Präferenzen.
-- **Rand des Gebiets** (07 bis 09). Angebot wird bis 2 km über das Gebiet hinaus geladen,
-  Nachfrage zählt nur innerhalb der 6 km um das Zentrum. Einrichtungen und Kandidaten am
-  Rand bekommen deshalb zu wenig Nachfrage zugerechnet, und Zellen am Rand wirken besser
-  versorgt, als sie sind. In der Aufzeichnung von 07 liegen beide Lücken am Rand (5,4 und
-  5,9 km vom Zentrum), in 08 alle drei gut versorgten Zellen; die Läufe weisen jeweils darauf
-  hin. Mehr dazu unter „Edge of the data“ in [Methods](../../docs/METHODS.md#7-limitations)
-  (englisch).
+- **Rand des Gebiets** (07 bis 09). Angebot wird mindestens 2 km über das Gebiet hinaus
+  geladen (in den Ecken des geladenen Quadrats mehr), Nachfrage zählt nur innerhalb der 6 km
+  um das Zentrum. Einrichtungen und Kandidaten am Rand bekommen deshalb zu wenig Nachfrage
+  zugerechnet, und Zellen am Rand wirken besser versorgt, als sie sind. In der Aufzeichnung
+  von 07 liegen beide Lücken am Rand (5,4 und 5,9 km vom Zentrum), in 08 alle drei gut
+  versorgten Zellen; die Läufe weisen jeweils darauf hin. Mehr dazu unter „Edge of the data“
+  in [Methods](../../docs/METHODS.md#7-limitations) (englisch).
+- **Nachfrage im Einzugsbereich ist gewichtet** (08). Die Spalte „Nachfrage im
+  Einzugsbereich“ der Kita-Tabelle ist der Wert `demand_in_catchment` der API: nach
+  Entfernung gewichtet (Gauß, 1000 m) und damit deutlich kleiner als die Nachfrage, die
+  tatsächlich im Umkreis liegt
+  ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
 - Die Koordinaten der Treffpunkte im Drehbuch sind von Hand gesetzt und ungefähr.
 - Lokale Demo: SQLite, ein Demo-Zugang, API nur auf 127.0.0.1. Nicht für geteilten Betrieb.
 - **Quelle nennen.** Alle Schichten stammen aus OpenStreetMap: © OpenStreetMap-Mitwirkende,
@@ -169,10 +177,14 @@ Die weiteren voreingestellten Server: `https://overpass.kumi.systems/api/interpr
 `https://maps.mail.ru/osm/tools/overpass/api/interpreter`.
 
 **API nur mit funktionierenden Servern starten** (die Variable muss vor dem Start gesetzt
-sein, die API übernimmt sie):
+sein, die API übernimmt sie). Nach `stop` warten, bis die alte API beendet ist: Sie baut
+Schichten, die noch liefen, mit der alten Serverliste zu Ende und überschreibt deren Status
+später auch dann, wenn die neue API sie inzwischen gebaut hat
+([`../README.md`](../README.md#starten)):
 
 ```bash
 demo/start.sh stop
+pgrep -f 'app.main:app --host 127.0.0.1 --port 8000'   # wiederholen, bis nichts mehr kommt
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
 
