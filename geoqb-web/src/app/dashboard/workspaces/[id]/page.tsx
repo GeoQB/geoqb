@@ -58,7 +58,11 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
     queryKey: ['workspace', params.id],
     queryFn: () => workspaceApi.get(params.id),
   })
-  const { data: layers, isLoading: layersLoading } = useQuery({
+  const {
+    data: layers,
+    isLoading: layersLoading,
+    dataUpdatedAt: layersCheckedAt,
+  } = useQuery({
     queryKey: ['layers', params.id],
     queryFn: () => layerApi.list(params.id),
     refetchInterval: (query) => (query.state.data?.some(isBuilding) ? 2000 : false),
@@ -220,6 +224,7 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
         <ExampleGuide
           example={example}
           layers={layers}
+          layersCheckedAt={layersCheckedAt}
           profile={profile}
           stats={{ loading: statsLoading, shown: stats !== undefined }}
           best={{

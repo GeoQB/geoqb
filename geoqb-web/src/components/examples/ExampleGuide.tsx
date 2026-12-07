@@ -16,6 +16,14 @@ import {
 const GETTING_STARTED =
   'https://github.com/GeoQB/geoqb/blob/main/docs/GETTING_STARTED.md#2-start-from-the-example'
 
+/** When no layer has changed for this long during a build, the panel says why that may be. */
+const QUIET_MINUTES = 5
+
+/** A time the API gives in UTC without a time zone, in milliseconds. */
+function utc(time: string): number {
+  return Date.parse(`${time}Z`)
+}
+
 /**
  * What the example stack is, what is happening to it and what to do next. Shown on
  * the stack page of the account's copy of an example.
@@ -23,6 +31,7 @@ const GETTING_STARTED =
 export default function ExampleGuide({
   example,
   layers,
+  layersCheckedAt,
   profile,
   stats,
   best,
@@ -33,21 +42,27 @@ export default function ExampleGuide({
 }: {
   example: Example
   layers: Layer[] | undefined
+  /** When the layers were last loaded; the page checks them every 2 s while they build. */
+  layersCheckedAt: number
   /** The example's profile as the stack has it now; null when it was deleted. */
   profile: Profile | null
   stats: { loading: boolean; shown: boolean }
   best: { loading: boolean; data: TopCells | undefined; error: string | null }
-  /** True while failed layers are being started again. */
+  /** True while the example is being asked for again. */
   retrying: boolean
   onShowStats: () => void
   onShowBest: () => void
-  /** Builds the failed layers again. */
+  /** Asks for the example again, which builds its failed and stopped layers again. */
   onRetry: () => void
 }) {
   const total = layers?.length ?? 0
   const built = layers?.filter((l) => l.status === 'completed').length ?? 0
   const building = layers?.some(isBuilding) ?? false
   const failed = layers?.filter((l) => l.status === 'failed').length ?? 0
+  // Each start, end or failure of a build changes a layer. Builds stop when the API
+  // process stops, and then nothing changes any more.
+  const lastChange = Math.max(0, ...(layers ?? []).map((l) => utc(l.updated_at)))
+  const quiet = building && layersCheckedAt - lastChange > QUIET_MINUTES * 60_000
 
   // The profile's weights by layer name, highest first
   const weights = profile
@@ -60,39 +75,53 @@ export default function ExampleGuide({
         .sort((a, b) => b.weight - a.weight)
     : []
 
+  const retryButton = (
+    <button
+      type="button"
+      onClick={onRetry}
+      disabled={retrying}
+      title="Build the example's layers again whose build failed or stopped"
+      className={`${buttonSecondary} px-3 py-1.5`}
+    >
+      {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+      Try again
+    </button>
+  )
+  const progress = `Building: ${built} of ${total} layers are ready.`
+
   // During the first minutes the build is the only thing that changes, so it comes first
-  const buildState = building ? (
-    <Notice tone="info">
-      Building: {built} of {total} layers are ready. They load from OpenStreetMap one after
-      the other. That takes one to three minutes, or a few seconds if the same data was
-      loaded in the last 24 hours. You can leave this page; the build continues.
-    </Notice>
-  ) : failed > 0 ? (
-    <Notice tone="warning">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span>
-          {failed === 1 ? 'One layer' : `${failed} layers`} could not be built. This is
-          usually the public OpenStreetMap service being busy, not the example.
-        </span>
-        <button
-          type="button"
-          onClick={onRetry}
-          disabled={retrying}
-          title="Build the failed layers of the example again"
-          className={`${buttonSecondary} px-3 py-1.5`}
-        >
-          {retrying ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
-          )}
-          Try again
-        </button>
-      </div>
-    </Notice>
-  ) : total > 0 ? (
-    <p className="text-sm text-green-300">All {total} layers are built.</p>
-  ) : null
+  const buildState =
+    failed > 0 ? (
+      <Notice tone="warning">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            {building && `${progress} `}
+            {failed === 1 ? 'One layer' : `${failed} layers`} could not be built. This is
+            usually the public OpenStreetMap service being busy, not the example.
+          </span>
+          {retryButton}
+        </div>
+      </Notice>
+    ) : quiet ? (
+      <Notice tone="warning">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            {progress} No layer has changed for {QUIET_MINUTES} minutes. The OpenStreetMap
+            servers may be slow. If the API was restarted during the build, the build
+            stopped; Try again starts it again.
+          </span>
+          {retryButton}
+        </div>
+      </Notice>
+    ) : building ? (
+      <Notice tone="info">
+        {progress} They load from OpenStreetMap one after the other, usually in a few minutes,
+        or in seconds if the same data was loaded recently. You can leave this page; the build
+        continues.
+      </Notice>
+    ) : total > 0 ? (
+      <p className="text-sm text-green-300">All {total} layers are built.</p>
+    ) : null
 
   return (
     <Card className="p-5 mb-6 border-sky-500/40">
@@ -114,8 +143,9 @@ export default function ExampleGuide({
               {profile.description}
               {weights.length > 0 &&
                 ` Its weights: ${weights.map((w) => `${w.name} ${w.weight}`).join(', ')}.`}{' '}
-              Ranked with the profile, these weights replace the layers&apos; own. The dashboard
-              cannot change profiles yet; the API and agents can.
+              Ranked with the profile, these weights replace the layers&apos; own, and a layer
+              you add counts once the profile gives it a weight. The dashboard cannot change
+              profiles yet; the API and agents can.
             </p>
           )}
         </div>
@@ -135,7 +165,7 @@ export default function ExampleGuide({
                       <button
                         type="button"
                         onClick={onShowStats}
-                        disabled={stats.loading || building}
+                        disabled={stats.loading}
                         className={`${buttonSecondary} mt-1.5 px-3 py-1.5`}
                       >
                         {stats.loading ? (
@@ -151,8 +181,8 @@ export default function ExampleGuide({
                           <a href="#layers" className="text-sky-300 underline hover:text-white">
                             in each layer below
                           </a>
-                          . The numbers count the loaded area, which reaches 2 km beyond the
-                          stack&apos;s area.
+                          . The numbers count the whole loaded box: the stack&apos;s area and a
+                          margin around it.
                         </p>
                       )}
                     </>
@@ -160,7 +190,7 @@ export default function ExampleGuide({
                     <button
                       type="button"
                       onClick={onShowBest}
-                      disabled={best.loading || building}
+                      disabled={best.loading}
                       className={`${buttonPrimary} mt-1.5 px-3 py-1.5`}
                     >
                       {best.loading ? (
@@ -168,7 +198,7 @@ export default function ExampleGuide({
                       ) : (
                         <MapPin className="w-4 h-4" />
                       )}
-                      {best.data ? 'Rank again' : 'Show the best places'}
+                      {best.data ? 'Show the best places again' : 'Show the best places'}
                     </button>
                   ) : (
                     <p className="text-xs text-gray-400 mt-0.5">
@@ -191,7 +221,7 @@ export default function ExampleGuide({
           </ol>
           <p className="text-xs text-gray-400 mt-3">
             Statistics and the best places count as one query each.
-            {building && ' Both are available when the layers are built.'}
+            {building && ' Layers that are not built yet are left out.'}
           </p>
         </div>
       </div>
@@ -206,9 +236,7 @@ export default function ExampleGuide({
       <div className="mt-4 pt-4 border-t border-gray-700 space-y-2 text-sm text-gray-400 leading-relaxed">
         <p>
           This stack is your own copy, so try a change: open a layer with Edit, change its
-          reach, save, and rank again.
-          {profile &&
-            " A layer's own weight does not count here, the profile's does; a layer you add counts once the profile gives it a weight, through the API or an agent."}
+          reach, save, and show the best places again.
         </p>
         <p>
           For a question of your own,{' '}
@@ -217,8 +245,8 @@ export default function ExampleGuide({
           </Link>{' '}
           and add layers from the library. The dashboard ranks only this example so far; rank
           your own stacks through the API or an agent. The example&apos;s {total} layers count
-          against your plan&apos;s layer limit, so delete it when you need the room. You can set
-          it up again at any time.
+          against your plan&apos;s layer limit, so delete it on the Stacks page when you need
+          the room. You can set it up again at any time.
         </p>
       </div>
     </Card>
@@ -256,7 +284,8 @@ function BestPlaces({ result }: { result: TopCells }) {
         <div className="mb-2">
           <Notice tone="warning">
             Left out because they are not built:{' '}
-            {result.layers_not_ready.map((l) => l.name).join(', ')}. Rank again when they are.
+            {result.layers_not_ready.map((l) => l.name).join(', ')}. Show the best places again
+            when they are.
           </Notice>
         </div>
       )}
