@@ -4,7 +4,13 @@ Lets an AI agent put together its own stack of layers for an area, have GeoQB bu
 OpenStreetMap and then ask questions about locations.
 
 The server is a thin wrapper around the [GeoQB API](../geoqb-api/). It keeps no state and
-contains no logic of its own.
+contains no logic of its own. Status: preview, 17 tools, MCP Python SDK 2.x, Python 3.10 or
+later.
+
+The quickest way to try it is `demo/start.sh` in the repository root, which installs the
+server, starts a local API and writes `.mcp.json` for you ([Getting started](../docs/GETTING_STARTED.md)).
+How agents use GeoQB is described in [Agents](../docs/AGENTS.md); what the numbers mean in
+[Methods](../docs/METHODS.md).
 
 ## Tools
 
@@ -28,7 +34,12 @@ contains no logic of its own.
 
 ## Setup
 
-You need a running GeoQB API and an API key.
+You need a running GeoQB API and an API key. The server reads two environment variables:
+
+| Variable | Default | |
+|---|---|---|
+| `GEOQB_API_URL` | `http://localhost:8000` | Base URL of the API, without `/api/v1` |
+| `GEOQB_API_KEY` | none | API key (`gqb_…`) |
 
 Install the server in its own virtual environment. It needs newer versions of some packages
 than the API does, so do not share the API's environment.
@@ -85,3 +96,9 @@ that looks for learning places in a city.
 - Data comes from public Overpass servers, which are overloaded at times. A layer that fails
   to build reports why; adding it again usually works.
 - OpenStreetMap is incomplete in places. A missing feature is not proof that nothing is there.
+- Distances are straight lines; weights, reaches and Huff exponents are assumptions.
+- There is no tool to delete a profile, rebuild a layer in place or manage API keys; use the
+  API for those.
+
+OpenStreetMap data is © OpenStreetMap contributors and available under the
+[Open Database License](https://www.openstreetmap.org/copyright).
