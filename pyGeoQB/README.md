@@ -385,8 +385,12 @@ GraphStudio export, `graph_studio_solution/export_952978104.tar.gz` (TigerGraph 
 `osm_tag_histogram`, which are also in `geoanalysis/gsql/`. Keep the graph name: the queries
 and the scripts use it. The export also holds other graphs and files of TigerGraph (see
 [Third-party files](#third-party-files)). Importing it into a current TigerGraph was not
-tried. Nothing in pyGeoQB installs the queries (`geoqb_tg.installQueries` only prints
-"W.I.P."), and `gql extract`, `calc-impact-score`, `clusters` and `gqblend` need them.
+tried. If you try, use an empty instance: TigerGraph's
+[documentation](https://docs.tigergraph.com/gui/current/graphstudio/export-and-import-solution)
+warns that importing a solution can overwrite the current database, deleting its schemas,
+loading jobs, queries and data files, and that this cannot be undone. Nothing in pyGeoQB
+installs the queries (`geoqb_tg.installQueries` only prints "W.I.P."), and `gql extract`,
+`calc-impact-score`, `clusters` and `gqblend` need them.
 
 `examples/test_szenario_0.py`, listed here in 2022, sets nothing up: it lists the graphs and
 counts the H3 cells per resolution. Its calls that would create a schema are commented out,
