@@ -1,6 +1,7 @@
 # Demo: Standortmodelle
 
-Zeigt die drei Modelle von GeoQB an echten Daten für Erfurt:
+Zeigt die drei Modelle von GeoQB an echten Daten aus OpenStreetMap für Erfurt. Wie die
+Modelle rechnen, steht in [Methods](../../docs/METHODS.md) (englisch).
 
 1. **Potential nach Profil:** Wo ist es für wen gut? Drei Profile (Familie, Studierende,
    Lernreise) bewerten dieselben Schichten unterschiedlich.
@@ -18,9 +19,15 @@ Zuerst die API starten (siehe [`../README.md`](../README.md)), dann:
 geoqb-api/.venv/bin/python demo/analysis/run_demo.py > demo/analysis/report.md
 ```
 
-Der erste Lauf baut zehn Schichten aus OpenStreetMap auf und dauert einige Minuten. Der
-Fortschritt erscheint im Terminal, der Bericht landet in der Datei. Das Skript legt den
-Stapel „Demo Erfurt“ im Demo-Konto an und verwendet ihn bei jedem weiteren Lauf wieder.
+Der erste Lauf baut zehn Schichten aus OpenStreetMap auf und dauert einige Minuten (bei der
+letzten Prüfung gut fünf Minuten). Der Fortschritt erscheint im Terminal, der Bericht landet
+in der Datei. Das Skript legt den Stapel „Demo Erfurt“ im Demo-Konto an und verwendet ihn
+bei jedem weiteren Lauf wieder. Scheitert eine Schicht, weil kein Overpass-Server antwortet,
+versucht das Skript sie bis zu zweimal erneut; danach hilft der Abschnitt zu Overpass in
+[`../README.md`](../README.md#wenn-der-aufbau-von-schichten-scheitert).
+
+`report.md` ist der eigene Bericht dieses Laufs und wird von git ignoriert; `sample-report.md` ist
+der aufgezeichnete Lauf.
 
 ## Mit dem Agenten weiterfragen
 
@@ -47,3 +54,14 @@ Fragen, die sich für eine Vorführung eignen:
 - **Keine kalibrierten Gewichte.** Profilgewichte und Huff-Exponenten sind Annahmen. Die
   Ergebnisse zeigen, wie die Methode arbeitet, und sind keine Prognose.
 - **Lücken in OpenStreetMap.** Fehlt eine Einrichtung in den Daten, fehlt sie im Ergebnis.
+- **Flächen als Punkte.** Parks, Gewerbegebiete und Straßenabschnitte zählen als ein Punkt in
+  ihrer Mitte.
+- **Rand des Gebiets.** Wohngebäude im 2-km-Rand um das Gebiet zählen bei Angebot und
+  Nachfrage mit. Ganz außen sehen sie weniger Apotheken, als es gibt; unterversorgte Zellen
+  am äußersten Rand sind deshalb mit Vorsicht zu lesen.
+
+## Daten und Lizenz
+
+Alle Schichten stammen aus OpenStreetMap: © OpenStreetMap-Mitwirkende, Open Database License
+(ODbL), siehe [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright). Das gilt
+auch für `sample-report.md` und jeden neuen Bericht.

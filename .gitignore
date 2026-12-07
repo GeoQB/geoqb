@@ -148,3 +148,6 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# Reports written by demo/analysis/run_demo.py (sample-report.md is the recorded one)
+demo/analysis/report.md
