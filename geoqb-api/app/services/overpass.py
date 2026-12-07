@@ -6,7 +6,7 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import httpx
 from sqlalchemy.orm import Session
@@ -22,6 +22,9 @@ _KEY_PATTERN = re.compile(r"^[A-Za-z0-9_:\-]{1,64}$")
 _VALUE_PATTERN = re.compile(r"^[A-Za-z0-9_:\-|*]{1,255}$")
 
 
+# One Overpass request at a time per process: public servers ban clients that
+# query in parallel. Held by fetch_osm_features from the cache check to the
+# cache write, so that two requests for the same answer do not both ask.
 _request_lock = threading.Lock()
 
 
@@ -96,22 +99,21 @@ def _request(query: str) -> List[dict]:
 
     Public servers are overloaded or down from time to time, so a failure moves
     on to the next one, and the whole list is tried again after a pause.
-    Raises OverpassError when none of them answers.
+    Raises OverpassError when none of them answers. The caller holds
+    _request_lock.
     """
     timeout = httpx.Timeout(settings.OVERPASS_TIMEOUT_SECONDS + 10, connect=10)
     problems: List[str] = []
 
-    # One request at a time: public servers ban clients that query in parallel.
-    with _request_lock:
-        for attempt in range(settings.OVERPASS_ATTEMPTS):
-            if attempt > 0:
-                time.sleep(settings.OVERPASS_RETRY_WAIT_SECONDS)
-            problems = []
-            for url in settings.OVERPASS_URLS:
-                elements, problem = _ask(url, query, timeout)
-                if problem is None:
-                    return elements
-                problems.append(problem)
+    for attempt in range(settings.OVERPASS_ATTEMPTS):
+        if attempt > 0:
+            time.sleep(settings.OVERPASS_RETRY_WAIT_SECONDS)
+        problems = []
+        for url in settings.OVERPASS_URLS:
+            elements, problem = _ask(url, query, timeout)
+            if problem is None:
+                return elements
+            problems.append(problem)
 
     raise OverpassError(
         "No Overpass server could answer the request. " + "; ".join(problems)
@@ -150,6 +152,26 @@ def _cache_key(tags: Dict[str, str], bbox: List[float]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _cached_answer(db: Session, key: str) -> Optional[dict]:
+    """The cached answer for a key, if there is one younger than the cache TTL."""
+    # Read the row from the database, not from the session: another request
+    # may have stored a newer answer since this session last saw it.
+    cached = (
+        db.query(OverpassCache)
+        .filter(OverpassCache.cache_key == key)
+        .populate_existing()
+        .first()
+    )
+    max_age = timedelta(hours=settings.OVERPASS_CACHE_TTL_HOURS)
+    if cached and datetime.utcnow() - cached.fetched_at < max_age:
+        return {
+            "features": cached.features,
+            "fetched_at": cached.fetched_at,
+            "from_cache": True,
+        }
+    return None
+
+
 def fetch_osm_features(tags: Dict[str, str], bbox: List[float], db: Session) -> dict:
     """
     Return the OSM objects matching the tags inside the bounding box.
@@ -161,25 +183,22 @@ def fetch_osm_features(tags: Dict[str, str], bbox: List[float], db: Session) -> 
         {"features": [...], "fetched_at": datetime, "from_cache": bool}
     """
     key = _cache_key(tags, bbox)
-    max_age = timedelta(hours=settings.OVERPASS_CACHE_TTL_HOURS)
+    answer = _cached_answer(db, key)
+    if answer is not None:
+        return answer
 
-    cached = db.query(OverpassCache).filter(OverpassCache.cache_key == key).first()
-    if cached and datetime.utcnow() - cached.fetched_at < max_age:
-        return {
-            "features": cached.features,
-            "fetched_at": cached.fetched_at,
-            "from_cache": True,
-        }
+    with _request_lock:
+        # A build or preview of the same tags and area may have stored the
+        # answer while this request waited for the lock.
+        answer = _cached_answer(db, key)
+        if answer is not None:
+            return answer
 
-    elements = _request(build_query(tags, bbox))
-    features = parse_elements(elements)
-    fetched_at = datetime.utcnow()
-
-    if cached:
-        cached.features = features
-        cached.fetched_at = fetched_at
-    else:
-        db.add(OverpassCache(cache_key=key, fetched_at=fetched_at, features=features))
-    db.commit()
+        elements = _request(build_query(tags, bbox))
+        features = parse_elements(elements)
+        fetched_at = datetime.utcnow()
+        # Insert the answer, or replace an expired one
+        db.merge(OverpassCache(cache_key=key, fetched_at=fetched_at, features=features))
+        db.commit()
 
     return {"features": features, "fetched_at": fetched_at, "from_cache": False}
