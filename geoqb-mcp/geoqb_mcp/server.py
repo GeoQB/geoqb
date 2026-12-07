@@ -404,11 +404,20 @@ def geoqb_upload_layer(
     features: List[Dict[str, Any]],
     value_unit: Optional[str] = None,
     source: Optional[str] = None,
+    polarity: str = "positive",
+    weight: float = 1.0,
+    reach_m: Optional[float] = None,
+    max_count: int = 3,
 ) -> dict:
     """Add a layer from your own points instead of OpenStreetMap.
 
     Use it for what OpenStreetMap does not know, above all demand: residents
     per block, pupils, customers. The layer is ready at once.
+
+    Like every layer, it counts in geoqb_top_cells and geoqb_score_locations
+    with its polarity and weight, unless a profile leaves it out. Give a demand
+    layer weight 0: geoqb_supply_demand and geoqb_market_shares do not use
+    weight and polarity, so it still works there.
 
     Args:
         stack_id: The stack to add the layer to.
@@ -418,6 +427,14 @@ def geoqb_upload_layer(
             it defaults to 1.
         value_unit: What the values count, e.g. "residents".
         source: Where the data comes from. Shown in the provenance of answers.
+        polarity: "positive" if being near these points is good for the
+            question at hand, "negative" if it is bad.
+        weight: Importance of the layer in scores, 0 to 100. 0 keeps the layer
+            out of scores unless a profile or the weights of
+            geoqb_score_locations give it one.
+        reach_m: Distance at which a point stops mattering in scores, at
+            most 10000. Without it the reach given in a query applies.
+        max_count: How many of the nearest points count in a score, 1 to 5.
     """
     layer = _call(
         "POST",
@@ -427,6 +444,10 @@ def geoqb_upload_layer(
             "features": features,
             "value_unit": value_unit,
             "source": source,
+            "polarity": polarity,
+            "weight": weight,
+            "reach_m": reach_m,
+            "max_count": max_count,
         },
     )
     return _layer_summary(layer)

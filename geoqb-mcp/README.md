@@ -89,6 +89,18 @@ Keep the key out of version control.
 [`agents/lernort-analyst.md`](agents/lernort-analyst.md) is a role description for an agent
 that looks for learning places in a city.
 
+## Tests
+
+The tests replace the API with a fake, so they need no running API. In `geoqb-mcp/`:
+
+```bash
+.venv/bin/pip install -e '.[test]'
+```
+
+```bash
+.venv/bin/python -m pytest
+```
+
 ## Limits
 
 - An area may have a radius of at most 25 km.

@@ -14,8 +14,14 @@ dependencies = [
     "httpx>=0.25",
 ]
 
+[project.optional-dependencies]
+test = ["pytest"]
+
 [project.scripts]
 geoqb-mcp = "geoqb_mcp.server:main"
 
 [tool.setuptools]
 packages = ["geoqb_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
