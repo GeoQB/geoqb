@@ -149,9 +149,9 @@ def geoqb_search_tags(query: Optional[str] = None, topic: Optional[str] = None) 
     Use this before adding layers, to get valid OpenStreetMap tags.
 
     Args:
-        query: Free text in English or German, e.g. "library" or "bibliothek".
-            Each word counts as a whole word, also in the plural, or else as
-            part of a compound such as "Stadtbibliothek".
+        query: Free text in English or German, up to 100 characters, e.g.
+            "library" or "bibliothek". Each word counts as a whole word, also in
+            the plural, or else as part of a compound such as "Stadtbibliothek".
         topic: Restrict to one topic. Call without arguments to see all topics.
 
     Returns entries with id, label, tags and suggested polarity, reach_m,
@@ -282,9 +282,9 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
     failed layers, so check each layer's status and error_message. ready is
     false when the time ran out first; call again to wait longer.
 
-    needs_rebuild is true for a layer whose tags or area were changed (in the
-    dashboard or the API) after its data was fetched. Until it is built again,
-    answers use the old data.
+    needs_rebuild is true for a layer whose tags, area, resolution or size tag
+    (value_tag) changed (in the dashboard or the API) after its data was
+    fetched. Until it is built again, answers use the old data.
     """
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
@@ -483,8 +483,8 @@ def geoqb_upload_layer(
         stack_id: The stack to add the layer to.
         name: What the layer shows, e.g. "Residents".
         features: Up to 50000 points, each {"lat": ..., "lon": ..., "value": ...,
-            "name": ...}. value is the size of the point (people, capacity);
-            it defaults to 1.
+            "name": ...}. value is the size of the point (people, capacity),
+            0 to 1e9; it defaults to 1.
         value_unit: What the values count, e.g. "residents".
         source: Where the data comes from. Shown in the provenance of answers.
         polarity: "positive" if being near these points is good for the
@@ -589,8 +589,8 @@ def geoqb_market_shares(
             of people there.
         candidate: A site that does not exist yet:
             {"lat": ..., "lon": ..., "attractiveness": 1, "label": ...}, with an
-            attractiveness above 0. The answer then shows its expected share
-            and whom it takes demand from.
+            attractiveness above 0 and at most 1e9. The answer then shows its
+            expected share and whom it takes demand from.
         locations: Up to 20 points for which to list the most likely choices,
             each {"lat": ..., "lon": ..., "label": ...}.
         alpha: How much attractiveness matters, 0 to 5. 0 ignores it.
