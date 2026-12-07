@@ -13,9 +13,14 @@ Menschen und Einrichtungen in Kontakt kommen kann.
 | `runs/` | Aufzeichnungen echter Läufe dieser neun Drehbücher |
 | `geoqb_demo.py` | Gemeinsame Hilfsfunktionen der neun Drehbücher |
 
+Die Aufzeichnungen stammen von einer etwas älteren Fassung der Drehbücher. Einige erklärende
+Sätze lauten dort noch anders, zum Beispiel „bis 2 km über das Gebiet hinaus“ und „einen Rand
+von 2 km“, wo die Drehbücher heute „mindestens 2 km (in den Ecken mehr)“ sagen.
+
 ## 1. Starten
 
-Voraussetzung: Python 3.10 bis 3.12 (der MCP-Server braucht mindestens 3.10) und Internetzugang. Im Wurzelverzeichnis des Repositories:
+Voraussetzungen wie in der [Demo-Anleitung](../README.md#starten): Python 3.10 bis 3.12 mit
+dem Modul `venv`, `curl` und Internetzugang. Im Wurzelverzeichnis des Repositorys:
 
 ```bash
 demo/start.sh

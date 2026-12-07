@@ -40,8 +40,8 @@ Docker-Volume `geoqb-demo-data` und überstehen Neustarts. Eine Meldung
 
 ### Demos im Container
 
-Die Demos laufen im Container und sprechen dort mit der API. Berichte gehen auf die
-Standardausgabe, der Fortschritt auf die Fehlerausgabe:
+Die Demos laufen im Container und sprechen dort mit der API. Berichte und Protokolle gehen
+auf die Standardausgabe, deshalb leitet man sie in eine Datei um:
 
 ```bash
 docker exec geoqb-demo geoqb-demo analysis > report.md
@@ -58,6 +58,11 @@ docker exec geoqb-demo geoqb-demo zielgruppen list
 ```bash
 docker exec geoqb-demo geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md
 ```
+
+Nur `analysis` meldet dazu den Fortschritt auf der Fehlerausgabe. `lernort` und
+`zielgruppen` schreiben nur das Protokoll; wer es beim Entstehen mitlesen will, nimmt
+`| tee lernort.md` statt `> lernort.md`. `zielgruppen --save` geht im Container nicht; die
+Umleitung ersetzt es.
 
 Was die Demos zeigen, steht unten bei [Demos](#demos). Alle Befehle zeigt
 `docker exec geoqb-demo geoqb-demo help`; den API-Key für curl gibt
@@ -141,7 +146,7 @@ Schichten, läuft sie weiter, bis alle laufenden und wartenden Aufbauten fertig 
 alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Dann sagt
 das Skript das, nennt den Prozess und endet mit Status 1, und `demo/start.sh` startet keine
 zweite API, solange dieser Prozess läuft: Sonst teilten sich alte und neue API die Datenbank,
-und die alte überschriebe später den Status der Schichten, die sie noch gebaut hat. Später
+und die alte überschriebe später den Status der Schichten, die sie noch baut. Später
 `demo/start.sh stop` noch einmal aufrufen; ist der Prozess beendet, meldet es „GeoQB API
 stopped.“ oder „GeoQB API is not running.“. Sofort beenden lässt sie sich mit dem
 `kill -9`-Befehl, den das Skript ausgibt; die Schichten, die sie gerade baute oder noch bauen
@@ -214,9 +219,9 @@ demo/start.sh stop
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
 
-Die alte API baut Schichten, die beim `stop` noch liefen, mit der alten Liste zu Ende. Bis
-dahin melden `stop` und der neue Start das und brechen ab; beide später wiederholen (siehe
-oben). Danach die gescheiterten Schichten mit `reingest` neu aufbauen.
+Die alte API baut die Schichten, deren Aufbau beim `stop` lief oder wartete, mit der alten
+Liste zu Ende. Bis dahin melden `stop` und der neue Start das und brechen ab; beide später
+wiederholen (siehe oben). Danach die gescheiterten Schichten mit `reingest` neu aufbauen.
 
 Antworten werden 24 Stunden in der Demo-Datenbank zwischengespeichert. Ein zweiter Lauf ist
 deshalb schnell und unabhängig von den Servern.

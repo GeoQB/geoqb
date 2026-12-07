@@ -72,10 +72,10 @@ eignen:
 - **Nachfrage im Einzugsbereich ist gewichtet.** Die Spalte „Wohngeschosse, nach Entfernung
   gewichtet“ der Apotheken-Tabelle ist der Wert `demand_in_catchment` der API: die Nachfrage
   nach Entfernung gewichtet wie im Modell (Gauß, 1.000 m); der Bericht sagt das unter der
-  Tabelle. Er ist deutlich kleiner als die Zahl der Wohngeschosse, die tatsächlich im Umkreis
-  von 1.000 m liegen, für die Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal. Die
-  Tabelle ordnet nach diesem Wert; nach den Wohngeschossen im Umkreis stünden andere Apotheken
-  vorn
+  Tabelle. Der Wert ist deutlich kleiner als die Zahl der Wohngeschosse, die tatsächlich im
+  Umkreis von 1.000 m liegen, für die Apotheken im aufgezeichneten Bericht 2,8- bis 4,2-mal.
+  Die Tabelle ordnet nach diesem Wert; nach den Wohngeschossen im Umkreis stünden andere
+  Apotheken vorn
   ([Methods](../../docs/METHODS.md#5-supply-and-demand-two-step-floating-catchment-area)).
 - **Rand des Gebiets.** Die Daten reichen mindestens 2 km über das Gebiet hinaus (in den Ecken
   des geladenen Quadrats mehr). Apotheken und Supermärkte in diesem Rand zählen als Angebot,
@@ -83,7 +83,9 @@ eignen:
   geladen. Einrichtungen am Rand tragen deshalb weniger Nachfrage, als sie tatsächlich
   bedienen. Zellen am Rand wirken dadurch besser versorgt und neue Standorte am Rand
   schwächer, als sie sind. Der neue Supermarkt im aufgezeichneten Bericht liegt 5,4 km vom
-  Zentrum und damit nahe am Rand; der Bericht weist darauf hin.
+  Zentrum und damit nahe am Rand; der Bericht weist darauf hin. Der aufgezeichnete Bericht
+  stammt von einer älteren Fassung des Skripts und spricht noch vom „2 km breiten Rand“ und
+  von „bis 2 km“, wo das Skript heute „mindestens 2 km“ sagt.
 
 ## Daten und Lizenz
 
