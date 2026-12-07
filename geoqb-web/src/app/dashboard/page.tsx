@@ -34,7 +34,7 @@ export default function DashboardPage() {
     },
     {
       name: 'Current Plan',
-      value: user?.plan.toUpperCase() || 'FREE',
+      value: user?.plan ?? 'free',
       icon: TrendingUp,
       color: 'text-yellow-400',
       bgColor: 'bg-yellow-500/10',
@@ -53,8 +53,9 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+      {/* Stats Grid: three columns only from lg, where "Professional" fits a tile next to
+          the sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
@@ -68,7 +69,9 @@ export default function DashboardPage() {
                 </div>
               </div>
               <p className="text-gray-400 text-sm mb-1">{stat.name}</p>
-              <p className="text-2xl font-bold text-white">{stat.value}</p>
+              <p className="text-2xl font-bold text-white capitalize [overflow-wrap:anywhere]">
+                {stat.value}
+              </p>
             </div>
           )
         })}
