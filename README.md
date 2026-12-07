@@ -31,7 +31,7 @@ GeoQB is a **preview**. There is no tagged release yet.
 | REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 115 tests. |
 | MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
 | Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
-| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; statistics on request, no other queries and no profiles yet; the settings and billing pages are design previews. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; layer statistics, no other queries and no profiles yet; the settings and billing pages are design previews. |
 | Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.dev.yml`](docker-compose.dev.yml), [`start.sh`](start.sh), [`start.bat`](start.bat), [`Makefile`](Makefile), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
 | pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
 | Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
