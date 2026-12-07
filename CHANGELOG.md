@@ -114,6 +114,8 @@ Changes since the last state of `main` (merge of pull request #6).
 - CI: `ci.yml`, which tested and released the unpublished pyGeoQB with Poetry and could no
   longer run, is replaced by `docs.yml`. It checks the links and anchors in all Markdown files
   (new script `docs/scripts/check_links.py`) and the endpoint table in `docs/API.md`.
+- CI: the build and deploy jobs of `backend-ci` and `frontend-ci` are switched off; they run
+  only when the repository variable `GEOQB_DEPLOY` is `true`.
 
 ### Removed
 
