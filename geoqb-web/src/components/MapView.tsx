@@ -137,11 +137,15 @@ export default function MapView({
     }
 
     // Fit when the area changes, not on every redraw: the user may have zoomed in.
+    // Without animation: Leaflet ends an animated zoom in a timer that fails once the
+    // map is removed, as it is when the user leaves the page during the zoom.
     const key = JSON.stringify(onPick ? 'pick' : bounds)
     if (bounds && key !== fitted.current) {
       map.current.fitBounds(
         bounds,
-        ranked ? { padding: [24, 24], maxZoom: 16 } : { padding: [16, 16] }
+        ranked
+          ? { padding: [24, 24], maxZoom: 16, animate: false }
+          : { padding: [16, 16], animate: false }
       )
       fitted.current = key
     }
