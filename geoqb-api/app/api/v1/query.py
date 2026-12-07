@@ -285,8 +285,10 @@ async def top_cells(
     """
     Where is it best, or worst?
 
-    Ranks the H3 cells inside the workspace area by score and returns the top
-    ones with their coordinates and the contribution of each layer.
+    Ranks the cells that hold a feature of any built layer (with layer_id: of
+    that layer) and their neighbors, inside the workspace's area, by score and
+    returns the top ones with their coordinates and the contribution of each
+    layer. Cells farther from every feature are not ranked.
     """
     workspace, indexes, notes = _prepare(db, current_user, workspace_id, "top-cells")
     selected = indexes
