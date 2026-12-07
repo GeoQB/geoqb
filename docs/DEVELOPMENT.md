@@ -221,6 +221,11 @@ npm run type-check
 npm run build
 ```
 
+`npm ci` warns three times "ERESOLVE overriding peer dependency": eslint-plugin-import,
+eslint-plugin-jsx-a11y and eslint-plugin-react, which eslint-config-next brings in, accept
+ESLint up to 9, and the dashboard uses ESLint 10. The warnings are expected until those
+plugins accept ESLint 10; `npm run lint` works with them.
+
 There are no tests. All API calls are in `src/lib/api.ts`.
 
 ## Documentation

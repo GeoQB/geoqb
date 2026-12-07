@@ -170,14 +170,14 @@ score = Σ w · potential  /  Σ |w|        over the layers with w ≠ 0
 
 The score lies between −1 and 1. It is 1 only when every layer with a non-zero weight attracts
 and has the full potential; it is 0 when nothing is within reach or when attracting and
-repelling layers cancel out. Each repelling layer lowers the best possible score to the sum of
-the attracting weights divided by Σ |w|: 0.5 for +1 and −1, 0.33 for +1 and −2, even where no
-repelling feature is within reach. Compare scores only within one set of weights. Profiles with
-different repelling weights have different best possible scores, which also shifts the
-differences that `compare-profiles` reports; its correlation is not affected. A score of 0 for
-"nothing nearby" and a score of 0 for "good and
-bad in balance" look the same; the per-layer `breakdown` of `score` and `top-cells` answers
-tells them apart (`compare-profiles` has none; check single cells with `score`).
+repelling layers cancel out. Each repelling layer lowers the best possible score to the sum
+of the attracting weights divided by Σ |w|: 0.5 for +1 and −1, 0.33 for +1 and −2, even where
+no repelling feature is within reach. Compare scores only within one set of weights. Profiles
+with different repelling weights have different best possible scores, which also shifts the
+differences that `compare-profiles` reports; its correlation is not affected. A score of 0
+for "nothing nearby" and a score of 0 for "good and bad in balance" look the same; the
+per-layer `breakdown` of `score` and `top-cells` answers tells them apart (`compare-profiles`
+has none; check single cells with `score`).
 
 Where the weights come from:
 
@@ -186,7 +186,7 @@ Where the weights come from:
 | no profile | The layer's `weight` (0 to 100), negative if the layer's `polarity` is `negative`. |
 | with `profile` | The profile's weights (−10 to 10). **Layers the profile does not list get 0** and drop out, whatever their own weight and polarity. |
 | score with `weights` | Replaces, for this request only, the weight from either of the above for each layer named. The value is used as it is: the layer's polarity is not applied, so a repelling layer needs a negative value (for example −2). Values run from −1 000 000 000 to 1 000 000 000, so that their sum stays a finite number (422 otherwise). Ids of layers that are not built are ignored. |
-| top-cells with `layer_id` | Only that layer. The score is its potential, negative if its weight is negative; the size of the weight does not matter. With a profile that does not list the layer, every cell scores 0. |
+| top-cells with `layer_id` | Only that layer. The score is its potential, negative if its weight is negative; the size of the weight does not matter. With weight 0, or with a profile that does not list the layer, every cell scores 0. |
 
 Only layers with status `completed` take part. Layers that are still building or failed are
 left out and listed under `layers_not_ready` in the answer. Because the score is normalized
@@ -378,8 +378,9 @@ Keep these in mind whenever you present a result.
   serves, and cells near the edge get too high an accessibility: in the 6 km Erfurt demo up to
   twice the value computed with the margin's demand. With a catchment or `max_distance_m`
   above 2 km the supply near the edge is incomplete as well, and huff's default
-  `max_distance_m` is 5000 m (sections [5](#5-supply-and-demand-two-step-floating-catchment-area)
-  and [6](#6-market-shares-huff-model)).
+  `max_distance_m` is 5000 m (sections
+  [5](#5-supply-and-demand-two-step-floating-catchment-area) and
+  [6](#6-market-shares-huff-model)).
 - **Data age.** Answers come from the Overpass server at build time, cached for up to 24
   hours. Each answer's `provenance` block gives `fetched_at`: when GeoQB received the answer
   from Overpass, in UTC. A layer built from the cache carries that earlier time, up to 24 hours

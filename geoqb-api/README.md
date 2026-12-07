@@ -66,8 +66,8 @@ The tests never contact Overpass.
 
 ## Know before you use it
 
-- Tables are created at startup; there are no migrations. A change to the models needs a fresh
-  database.
+- Tables are created at startup; there are no migrations. A change to an existing table needs
+  a fresh database; a new table does not.
 - Layer building runs inside the API process, one Overpass request at a time. Run one process.
 - Data comes from public Overpass servers, which are often slow or down. See
   [When layers fail](../docs/GETTING_STARTED.md#when-layers-fail-overpass).

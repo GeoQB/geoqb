@@ -245,9 +245,9 @@ Braucht in der API, dass Nutzungsereignisse den API-Key festhalten; heute tun si
 Karten (die Vorschau zeigt Punkte), Gebiete als Polygon oder Gemeindegrenze, eigene Daten
 hochladen in der Oberfläche (geht über die API), deutsche Sprachfassung der Oberfläche,
 Tag-Vorschläge direkt aus taginfo. Abrechnung und Einstellungen gehören nicht zu dieser Fassung:
-Beide Seiten sind Gestaltungsentwürfe ohne Funktion. Die Einstellungsseite zeigt nur Name,
-E-Mail und Tarif; Passwort, Name, E-Mail, Zwei-Faktor-Anmeldung und Benachrichtigungen lassen
-sich weder dort noch über die API ändern.
+Beide Seiten sind Gestaltungsentwürfe ohne Funktion. Die Einstellungsseite zeigt Name, E-Mail
+und Tarif; die Formulare für Passwort, Zwei-Faktor-Anmeldung und Benachrichtigungen sind
+gesperrt. Nichts davon lässt sich dort oder über die API ändern.
 
 ## 6. Änderungen an der API
 
