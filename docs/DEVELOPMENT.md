@@ -184,7 +184,7 @@ and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
 
 ## Dashboard
 
-Node.js 20.19 or later.
+Node.js 22.13 or later; CI and the images use Node.js 22.
 
 ```bash
 cd geoqb-web

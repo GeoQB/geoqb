@@ -33,7 +33,7 @@ default reach of 1000 m into it. The layer then no longer follows the reach give
 
 ## Run it
 
-You need Node.js 20.19 or later and a running API, for example from `demo/start.sh` in the
+You need Node.js 22.13 or later and a running API, for example from `demo/start.sh` in the
 repository root.
 
 ```bash

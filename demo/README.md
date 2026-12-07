@@ -141,7 +141,7 @@ cd geoqb-web && npm install && npm run dev
 
 Danach unter `http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt.
 Stapel, Schichtbibliothek und Schicht-Editor sind in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md)
-beschrieben. Voraussetzung ist Node.js 20.19 oder neuer.
+beschrieben. Voraussetzung ist Node.js 22.13 oder neuer.
 
 ## Demos
 

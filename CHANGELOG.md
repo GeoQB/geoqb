@@ -99,7 +99,7 @@ Changes since the last state of `main` (merge of pull request #6).
   instead of 3.9.
 - `black` raised from 23.12.0 to 26.10.1 (proposed by Dependabot), and the API code
   reformatted with it; only blank lines and one pair of parentheses change.
-- `geoqb-web/Dockerfile`: Node 20, two stages, build arguments for the API URL and the map
+- `geoqb-web/Dockerfile`: Node.js 22, two stages, build arguments for the API URL and the map
   tiles.
 - Dashboard: Next.js 16.5.1 and React 19 instead of Next.js 14.0.4 and React 18, with
   framer-motion 11 and lucide-react 0.397, the first versions that support React 19.
@@ -124,7 +124,7 @@ Changes since the last state of `main` (merge of pull request #6).
   says to ask the admin instead. The "remember me" box, which did nothing, is gone.
 - CI: the backend lint job installs the `black` and `ruff` versions pinned in
   `requirements.txt` instead of the latest releases; CodeQL uses version 3 of its actions.
-- CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 20; GitHub's current
+- CI: backend jobs run on Python 3.12 and the dashboard job on Node.js 22; GitHub's current
   runners no longer offer Python 3.9.
 - CI: `ci.yml`, which tested and released the unpublished pyGeoQB with Poetry and could no
   longer run, is replaced by `docs.yml`. It checks the links and anchors in all Markdown files
@@ -150,9 +150,9 @@ Changes since the last state of `main` (merge of pull request #6).
   (layers from OpenStreetMap, workspace areas) must be recreated. The layer library adds only
   new tables, which are created at startup, so databases from after those changes keep
   working.
-- The dashboard needs Node.js 20.19 or later (Next.js 16 needs 20.9, ESLint 10 needs 20.19,
-  or 22.13 on Node.js 22). `geoqb-web/Dockerfile.dev`, used by the `frontend` service of
-  `docker-compose.yml`, now starts from Node.js 20 instead of 18. Run `npm ci` in
-  `geoqb-web/` again after pulling.
+- The dashboard needs Node.js 22.13 or later (ESLint 10 needs 22.13 on Node.js 22; Node.js 20
+  is past its end of life). CI, `geoqb-web/Dockerfile` and `geoqb-web/Dockerfile.dev`, used
+  by the `frontend` service of `docker-compose.yml`, now use Node.js 22 instead of 20 and 18.
+  Run `npm ci` in `geoqb-web/` again after pulling.
 
 [Unreleased]: https://github.com/GeoQB/geoqb/compare/main...HEAD
