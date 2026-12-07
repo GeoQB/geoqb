@@ -358,13 +358,14 @@ def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dic
     """
     Find catalog entries.
 
-    First the whole query is looked up, then each of its words, in singular or
-    plural, among the entries' ids, topics, keywords and tag values. Only when
-    neither finds an entry, parts of words count: the query as part of a label,
-    id, keyword or tag value ("bibli"), and compounds: a keyword at the end of a
-    word ("Stadtbibliothek") or, failing that, a keyword of at least five
-    letters at its start ("Industriegebiet"). So "Parkplatz" and "Sparkasse" do
-    not find parks.
+    If the whole query, in singular or plural, is an entry's id, topic, keyword
+    or tag value, those entries are the answer. Otherwise each word of the query
+    counts on its own: a word that is such a name finds its entries, and a word
+    that is none counts as a compound, with a keyword at its end
+    ("Stadtbibliothek") or, failing that, a keyword of at least five letters at
+    its start ("Industriegebiet"). The query as part of a label, id, keyword or
+    tag value ("bibli") counts too. So "Bushaltestelle Bibliothek" finds stops
+    and libraries, while "Parkplatz" and "Sparkasse" do not find parks.
 
     Args:
         query: Free text in English or German.
@@ -377,18 +378,19 @@ def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dic
     if not needle:
         return entries
 
-    words = re.findall(r"[^\W_]+", needle)
-    word_forms = set().union(*(_forms(word) for word in words))
-    for forms in (_forms(needle), word_forms):
-        found = [e for e in entries if forms & _names(e)]
-        if found:
-            return found
+    found = [e for e in entries if _forms(needle) & _names(e)]
+    if found:
+        return found
 
-    compounds = set().union(*(_compound(form, entries) for form in word_forms))
+    ids: Set[str] = set()
+    for word in re.findall(r"[^\W_]+", needle):
+        forms = _forms(word)
+        named = {e["id"] for e in entries if forms & _names(e)}
+        ids |= named or set().union(*(_compound(form, entries) for form in forms))
     return [
         e
         for e in entries
-        if e["id"] in compounds
+        if e["id"] in ids
         or needle in _fold(e["label"])
         or any(needle in name for name in _names(e))
     ]

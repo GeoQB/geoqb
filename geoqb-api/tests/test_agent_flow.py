@@ -110,6 +110,11 @@ def test_catalog_search(client, auth_headers):
         ("Parkplatz", []),
         ("Sparkasse", []),
         ("Barrierefreiheit", []),
+        # Each word counts, whether it is a whole word or a compound
+        ("Bushaltestelle Bibliothek", ["libraries", "public_transport"]),
+        ("Grundschule und Bibliothek", ["libraries", "schools"]),
+        ("Stadtbibliothek und Park", ["libraries", "parks"]),
+        ("Parkplatz und Bibliothek", ["libraries"]),
     ],
 )
 def test_catalog_search_prefers_whole_words(query, expected):

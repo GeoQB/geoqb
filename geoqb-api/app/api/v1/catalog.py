@@ -20,9 +20,10 @@ async def search_tags(
     """
     Find ready-made layer definitions.
 
-    - **q**: Free text, e.g. "library" or "bibliothek". Whole words count
-      first, in singular or plural ("Bibliotheken"); parts of words only when
-      no whole word matches ("Stadtbibliothek", "bibli").
+    - **q**: Free text, e.g. "library" or "bibliothek". Each word counts as a
+      whole word, in singular or plural ("Bibliotheken"), or, if it is none, as
+      a compound ("Stadtbibliothek"). Text that is not a whole word also finds
+      the names it is part of ("bibli").
     - **topic**: One of the topics listed in the answer
 
     The tags, polarity, reach_m, max_count and value_tag of an entry can be passed
