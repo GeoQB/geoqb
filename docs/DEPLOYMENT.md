@@ -1,0 +1,161 @@
+# Deployment
+
+**Status: there is no verified way to deploy GeoQB yet.** The only setup that has been run end
+to end is the local demo ([Getting started](GETTING_STARTED.md)): API on SQLite, MCP server
+over stdio, dashboard in development mode.
+
+The repository contains deployment files for Docker Compose, Kubernetes on Google Cloud and
+Terraform. They were written as drafts for a hosted service and **have never run end to end**.
+This page says what each file is meant to do, what is known to be wrong with it, and what a
+working deployment would need. It is a review of the files, not a guide; they were not changed.
+
+Files covered: [`docker-compose.yml`](../docker-compose.yml),
+[`docker-compose.prod.yml`](../docker-compose.prod.yml), [`nginx.conf`](../nginx.conf),
+[`geoqb-api/Dockerfile`](../geoqb-api/Dockerfile),
+[`geoqb-api/Dockerfile.dev`](../geoqb-api/Dockerfile.dev),
+[`geoqb-web/Dockerfile`](../geoqb-web/Dockerfile),
+[`geoqb-web/Dockerfile.dev`](../geoqb-web/Dockerfile.dev), [`Makefile`](../Makefile),
+[`start.sh`](../start.sh), [`start.bat`](../start.bat), [`k8s/`](../k8s/),
+[`terraform/`](../terraform/) and the workflows in [`.github/workflows/`](../.github/workflows/).
+
+## How this review was done
+
+- Every file was read against the code on this branch.
+- `docker compose config` was run on both compose files; both parse (with a warning that the
+  `version` attribute is obsolete).
+- No image was built and no container was started: the machine used had a Docker client but
+  no Docker daemon. `terraform` and `kubectl` were not available, so nothing was planned or
+  applied. Findings marked *(not run)* are read from the files and may be incomplete.
+
+## Docker Compose for local development (`docker-compose.yml`)
+
+Meant to run PostgreSQL, Redis, the API with auto-reload and the dashboard in development mode.
+Started through `make up`, `make init`, `start.sh` or `start.bat`.
+
+Known problems *(not run)*:
+
+- Redis is started but nothing uses it. The API's TigerGraph, SendGrid and Redis variables are
+  set only because the settings class requires some of them.
+- The API container mounts `./pyGeoQB`, which the API does not use.
+- The `version: '3.8'` line is obsolete for current Docker Compose.
+- `DEBUG: "True"` is set, so `/docs` works here, unlike in the demo.
+- The API image uses Python 3.9, which is past its end of life; the dashboard image uses Node.js 20.
+
+Of all the drafts, this one is the most likely to work, because the API and the dashboard
+need nothing beyond a database and environment variables.
+
+## Production-like Compose (`docker-compose.prod.yml`, `nginx.conf`)
+
+Meant to run PostgreSQL, Redis, the production images of API and dashboard and nginx on port
+80. Known problems:
+
+- **The API cannot start.** `TIGERGRAPH_HOST`, `TIGERGRAPH_USERNAME` and `TIGERGRAPH_PASSWORD`
+  are not set, and the settings class requires them (even though they are unused).
+- **The dashboard cannot reach the API.** It is built without `NEXT_PUBLIC_API_URL`, so the
+  bundle calls `http://localhost:8000`, a port this setup does not publish. Setting the
+  variable on the running container has no effect, because Next.js fixes it at build time.
+  The API would have to be addressed through nginx (`/api/`), which needs a build argument.
+- nginx adds its own `Access-Control-Allow-Origin: *` on top of the API's CORS headers, does
+  not allow `PATCH` or the `X-API-Key` header, and proxies `/docs`, which is off because
+  `DEBUG` is false.
+- `SECRET_KEY` and the database password fall back to fixed placeholder values when not set.
+- Redis is started but unused.
+
+## Dockerfiles
+
+- `geoqb-api/Dockerfile` *(not run)*: two-stage build on `python:3.9-slim`, non-root user,
+  health check on `/health`. It installs everything in `requirements.txt`, including test and
+  lint tools. Python 3.9 reached end of life in October 2025.
+- `geoqb-web/Dockerfile` *(built and run for the Docker demo)*: two stages on
+  `node:20-alpine` using Next.js standalone output. `NEXT_PUBLIC_API_URL`,
+  `NEXT_PUBLIC_TILE_URL` and `NEXT_PUBLIC_TILE_ATTRIBUTION` are build arguments, because
+  Next.js puts them into the browser code at build time.
+- `demo/docker/Dockerfile` *(built and run)*: the demo image with API, MCP server and demo
+  scripts on `python:3.12-slim`, used by `demo/docker-compose.yml`. It runs the API on SQLite
+  with the demo's settings and is meant for local demos, not for a shared deployment.
+- The two `Dockerfile.dev` files are plain single-stage images for the compose setup above.
+
+## Makefile, `start.sh`, `start.bat`
+
+Shortcuts around Docker Compose for the development setup.
+
+- The `Makefile` calls `docker-compose`, the old stand-alone binary. Current Docker installs
+  only have `docker compose`; on such a machine every target fails. `start.sh` and `start.bat`
+  fall back to `docker compose`.
+- `make init` checks for a `.env` file with inverted logic and does not create one.
+- `make create-user` needs `jq`. `make db-reset` and `make clean` delete all data without
+  asking.
+- `start.sh` reports "ready" five seconds after starting the containers, whether they are
+  ready or not, and ends with an interactive prompt.
+
+These are not the demo scripts. For a local run without Docker use `demo/start.sh`.
+
+## Kubernetes (`k8s/`)
+
+Manifests for Google Kubernetes Engine: deployments, services and autoscalers for API and
+dashboard, a GCE ingress with a managed certificate, and an example secret. Known problems
+*(not run)*:
+
+- Images point to `gcr.io/PROJECT_ID/…`. The placeholder must be replaced, and Google
+  Container Registry has been replaced by Artifact Registry.
+- **Two to ten API replicas** are configured. The API builds layers in a background task and
+  serializes Overpass requests with a lock that only works within one process. Several
+  replicas would send parallel requests to public Overpass servers and lose builds when a pod
+  stops. All replicas would also run `create_all` at the same time on startup. Until building
+  moves to a separate worker, run exactly one API replica.
+- `CORS_ORIGINS` is not set, so the API only accepts the default origin
+  `http://localhost:3000` and the dashboard on another host is blocked.
+- The dashboard's `NEXT_PUBLIC_API_URL` is set at runtime, which has no effect (see above).
+- The secret example contains SendGrid and Stripe keys that nothing uses; the TigerGraph
+  values are only needed to satisfy the settings class.
+- The ingress uses the hosts `geoqb.io`, `www.geoqb.io` and `api.geoqb.io` and the deprecated
+  `kubernetes.io/ingress.class` annotation. Whether the project controls these domains is not
+  documented.
+
+## Terraform (`terraform/`)
+
+Creates a VPC, a GKE cluster with a node pool, Cloud SQL for PostgreSQL 15, a Memorystore
+Redis instance, a global IP address and a backup bucket on Google Cloud. Known problems
+*(not run)*:
+
+- The state backend expects the bucket `geoqb-terraform-state` to exist already.
+- Cloud SQL is configured with a private IP only, but there is no private service connection
+  (`google_service_networking_connection`), which Cloud SQL needs for that.
+- Redis and the backup bucket ("for TigerGraph backups") are paid resources that nothing uses.
+- Nothing connects the outputs to the Kubernetes secrets.
+
+## CI workflows (`.github/workflows/`)
+
+| Workflow | Meant to | State |
+|---|---|---|
+| `backend-ci.yml` | Test and lint the API on pushes and pull requests that touch `geoqb-api/`; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | The test job installs the pinned requirements on Python 3.12 and runs `pytest`; the same suite passes locally (89 tests). The lint job installs the `black` and `ruff` versions pinned in `requirements.txt` (23.12 and 0.1.7), which pass on the current code; until December 2026 it installed the latest releases, which fail. Build and deploy need GCP secrets that are not documented and push to `gcr.io`. |
+| `frontend-ci.yml` | Lint, type-check and build the dashboard; build an image and deploy to GKE on `main`, but only when the repository variable `GEOQB_DEPLOY` is `true` | Uses Node.js 20 and a fixed `NEXT_PUBLIC_API_URL` of `https://api.geoqb.io`. Build and deploy have the same problems as the backend workflow. |
+| `docs.yml` | Check the documentation on pushes and pull requests to `main`: relative links and anchors in every Markdown file (`docs/scripts/check_links.py`) and the endpoint table in `docs/API.md` (`docs/scripts/api_endpoints.py --check`) | Added in December 2026. It replaces `ci.yml`, which tested and released pyGeoQB with Poetry and could not run: Python 3.8 is no longer available, `poetry.lock` was empty and the release job waited for a `master` branch. |
+| `codeql-analysis.yml` | Code scanning for Python and JavaScript | Uses version 3 of the CodeQL actions (moved from the retired version 2 in December 2026). Not yet seen running on GitHub. |
+
+Whether these workflows ran on GitHub and with what result was not checked.
+
+There is no CI for `geoqb-mcp/` or for the demo.
+
+The build and deploy jobs are switched off: they run only when the repository variable
+`GEOQB_DEPLOY` is set to `true` (Settings → Secrets and variables → Actions → Variables).
+Set it only after the GCP project, the secrets the jobs read and the cluster exist.
+
+## What a first real deployment would need
+
+For an internal service used by a few teams, the smallest step from the demo is:
+
+1. One API process (uvicorn) on a server, behind a reverse proxy with TLS.
+2. PostgreSQL instead of SQLite, created fresh (there are no migrations).
+3. A strong `SECRET_KEY`, `CORS_ORIGINS` for the dashboard's origin, dummy values for the
+   unused required settings, and quotas set as wanted.
+4. An Overpass instance of its own, or at least a list of public servers that is checked
+   regularly. Public servers have usage policies; a shared service should not depend on them.
+5. The dashboard built with `NEXT_PUBLIC_API_URL` set to the API's public URL, served by
+   `next start` or the standalone server.
+6. Backups of the database. Cached Overpass answers can be rebuilt; uploaded layers and
+   profiles cannot.
+7. Account creation restricted or monitored: signup is open, without e-mail verification.
+
+Agents keep using the MCP server over stdio on the user's machine, configured with the
+hosted API's URL and a personal API key.

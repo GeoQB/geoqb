@@ -73,7 +73,7 @@ rebuild: down build up ## Full rebuild and restart
 
 init: ## Initialize project (first time setup)
 	@echo "🚀 Initializing GeoQB SaaS..."
-	@if [ ! -f .env.local ]; then echo "✅ .env.local already exists"; fi
+	@if [ ! -f .env ]; then echo "✅ .env already exists"; fi
 	docker-compose build
 	docker-compose up -d
 	@echo "⏳ Waiting for services to be ready..."

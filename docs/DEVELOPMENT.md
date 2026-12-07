@@ -1,0 +1,212 @@
+# Development
+
+How the repository is laid out, how to run tests and linters, and how to make common changes.
+How to contribute is in [CONTRIBUTING](../CONTRIBUTING.md).
+
+## Layout
+
+```
+geoqb-api/            REST API (FastAPI): the core of GeoQB
+  app/
+    main.py           application, middleware, routers
+    config.py         settings (see docs/CONFIGURATION.md)
+    models.py         database tables
+    schemas.py        request and response models
+    auth.py           passwords, JWT, API keys
+    catalog.py        ready-made layer definitions
+    api/v1/           routers: auth, api_keys, workspaces, layers, query, catalog, layer_assets
+    services/         overpass, ingestion, geo, potential, query, spatial_models, quota,
+                      layer_preview
+  tests/              pytest suite
+geoqb-mcp/            MCP server for agents
+  geoqb_mcp/server.py all 17 tools
+  agents/             role descriptions for agents (German)
+geoqb-web/            dashboard (Next.js 14); src/components/layers/ holds the layer editor
+demo/                 local demo: start.sh, connect_agent.py, analysis/, mcp/
+docs/                 documentation; docs/scripts/ holds documentation tooling
+pyGeoQB/              original 2022 library and CLI (not published, not used by the API)
+workspace/            sample output of pyGeoQB for Erfurt
+docker-compose*.yml, nginx.conf, Makefile, start.sh, start.bat, k8s/, terraform/
+                      deployment drafts, never run end to end (see docs/DEPLOYMENT.md)
+.github/workflows/    CI drafts (see docs/DEPLOYMENT.md#ci-workflows-githubworkflows)
+```
+
+## API
+
+### Set up
+
+Python 3.9 to 3.12. The pinned requirements do not build on 3.13.
+
+```bash
+cd geoqb-api
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+`demo/start.sh` creates the same environment. To run the API by hand, set the required
+settings ([Configuration](CONFIGURATION.md#required)), for example in `geoqb-api/.env`:
+
+```bash
+cp .env.example .env    # then edit SECRET_KEY and DATABASE_URL
+.venv/bin/uvicorn app.main:app --reload
+```
+
+### Tests
+
+```bash
+cd geoqb-api
+.venv/bin/python -m pytest -q
+```
+
+```
+89 passed, 1382 warnings in 41.24s
+```
+
+The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
+replaced with fixed features. `pytest.ini` adds coverage reports (`htmlcov/`, `coverage.xml`,
+both ignored by git). The warnings are deprecation warnings from the pinned libraries
+(`datetime.utcnow`, Pydantic class-based config, FastAPI `on_event`) and a passlib warning
+about the bcrypt version.
+
+### Lint and format
+
+CI checks the API with `black` and `ruff`. Use the versions pinned in `requirements.txt`
+(black 23.12, ruff 0.1.7); newer releases disagree with the current code:
+
+```bash
+cd geoqb-api
+.venv/bin/black --check .
+.venv/bin/ruff check .
+```
+
+Run `black` on the `app` and `tests` folders, or exclude `.venv`, if your editor does not
+respect `.gitignore`.
+
+### Database schema and migrations
+
+Tables are created at startup with SQLAlchemy's `create_all`, which creates missing tables
+but never changes existing ones. There are no migrations, although `alembic` is in the
+requirements. **After a change to an existing table in `app/models.py`, use a fresh database.** New tables
+are created at startup, so adding a table (as the layer library did with `layer_assets` and
+`layer_asset_uses`) works with an existing database. For the demo:
+
+```bash
+demo/start.sh stop
+rm demo/.data/geoqb-demo.db
+demo/start.sh
+```
+
+This deletes all accounts, stacks and cached Overpass answers; the next start creates a new
+demo account and key. Setting up Alembic is a precondition for any deployment that keeps
+data across versions (see [RELEASING](../RELEASING.md)).
+
+### Add a catalog entry
+
+Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
+
+```python
+{
+    "id": "libraries",                  # unique, snake_case
+    "topic": "learning",                # existing topic or a new one
+    "label": "Libraries",               # used as layer name
+    "keywords": ["bibliothek", "library", "lernort"],   # lower case, English and German
+    "tags": {"amenity": "library"},     # any tag matches; "a|b" alternatives, "*" any value
+    "polarity": "positive",             # or "negative"
+    "reach_m": 1500,                    # distance at which a place stops counting
+    "max_count": 2,                     # 1 to 5 nearest places count
+    # "value_tag": "capacity",          # optional: tag whose number is the feature value
+},
+```
+
+1. Look up the tags on the [OpenStreetMap wiki](https://wiki.openstreetmap.org/wiki/Map_features)
+   and check on [taginfo](https://taginfo.openstreetmap.org/) that they are used in practice.
+2. Choose `reach_m` and `max_count` the way the existing entries do: short reach for everyday
+   places, long for rare ones; `max_count` 1 when one place is enough. Write down your reasoning
+   in a comment if it is not obvious; these values are assumptions ([Methods](METHODS.md#7-limitations)).
+3. Run the tests. `test_catalog_entries_are_valid_layer_definitions` checks tags and polarity.
+4. Build the layer for a city you know and check it with `stats` and `describe`.
+5. Update the table of entries in [Concepts](CONCEPTS.md#catalog).
+
+The API reads the catalog at startup; restart it to see the change.
+
+### Add or change an endpoint
+
+1. Implement it in a router in `app/api/v1/` and, if it needs new logic, in `app/services/`.
+2. Add tests.
+3. Regenerate the endpoint table in [API](API.md):
+
+   ```bash
+   geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py
+   ```
+
+4. If agents should use it, add an MCP tool (below).
+5. If it changes what a number means, update [Methods](METHODS.md).
+
+## MCP server
+
+```bash
+cd geoqb-mcp
+python3.12 -m venv .venv
+.venv/bin/pip install -e .
+```
+
+Never install it into the API's virtual environment: it needs newer versions of shared
+packages (Pydantic, httpx, Starlette), and the API breaks with them.
+
+The server has no tests of its own. To try it, start the demo and call the tools with the MCP
+Python client from the server's environment:
+
+```python
+import asyncio, json
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+async def main():
+    config = json.load(open(".mcp.json"))["mcpServers"]["geoqb"]
+    params = StdioServerParameters(command=config["command"], env=config["env"])
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            print([tool.name for tool in (await session.list_tools()).tools])
+            result = await session.call_tool("geoqb_list_stacks", {})
+            print(result.content[0].text)
+
+asyncio.run(main())
+```
+
+Save it as a file and run it from the repository root with `geoqb-mcp/.venv/bin/python`.
+
+When you add a tool, add it to the table in [`geoqb-mcp/README.md`](../geoqb-mcp/README.md)
+and, if it changes the agent workflow, to `INSTRUCTIONS` in `server.py` and to
+[Agents](AGENTS.md).
+
+## Dashboard
+
+Node.js 18 or later.
+
+```bash
+cd geoqb-web
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+npm run lint
+npm run type-check
+npm run build
+```
+
+There are no tests. All API calls are in `src/lib/api.ts`.
+
+## Documentation
+
+- Repository documentation is in English. The documents for the internal demo team are in
+  German and marked as such in the [index](README.md).
+- File names in `docs/` are upper case with underscores (`GETTING_STARTED.md`).
+- Run every command you document, and use real output.
+- Before you commit, run `python3 docs/scripts/check_links.py` and
+  `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check`. The `Docs` workflow runs
+  both on every pull request.
+
+## CI
+
+The workflows in `.github/workflows/` are drafts; [Deployment](DEPLOYMENT.md#ci-workflows-githubworkflows)
+describes their state. Until they are fixed, run the API tests and linters and the dashboard
+checks above before you push.

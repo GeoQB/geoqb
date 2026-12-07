@@ -1,0 +1,77 @@
+# GeoQB dashboard
+
+A web dashboard for the [GeoQB API](../geoqb-api/), built with Next.js 14, React 18,
+TanStack Query, Zustand, Tailwind CSS and Leaflet.
+
+Status: **preview.** You can create stacks on a map, build layers from a layer library with an
+editor and a live preview, and look at what an agent or a script has built. Profiles and the
+queries (scores, supply and demand, market shares) are not in the dashboard yet; use the API
+or an agent for those.
+
+The design, the idea of a layer definition as a reusable asset and the screens are described in
+[`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) (German).
+
+## What works
+
+| Page | Path | State |
+|---|---|---|
+| Landing page | `/` | Static page: what GeoQB does, license and OpenStreetMap attribution |
+| Sign up, log in | `/auth/signup`, `/auth/login` | Work against the API; the login token is kept in the browser's local storage. There is no password reset; the login page says to ask the admin. |
+| Overview | `/dashboard` | Lists stacks and counts layers. "Queries This Month" always shows 0. |
+| Stacks | `/dashboard/workspaces` | List and delete stacks; create a stack by picking center and radius (up to 25 km) on a map |
+| Stack | `/dashboard/workspaces/{id}` | Area and grid; per layer tags, counting settings, status, feature count and its link to the library ("differs from library", "not in library · keep"); edit, rebuild and delete layers; statistics on request (counts as one query) |
+| Layer library | `/dashboard/layers` | Your saved layer definitions and the catalog, searchable in English and German; build a definition in a stack with one click |
+| Layer editor | `/dashboard/layers/edit` | Define tags, value tag, polarity, weight, reach and `max_count`, with checks as you type, a decay curve for the reach, and a preview of what the tags find in a stack's area (counts, coverage, examples, map). Save to the library, or save and build. |
+| Settings | `/dashboard/settings` | Shows the account. Saving the profile and changing the password are not implemented. |
+| Billing | `/dashboard/billing` | **Design preview.** Plans and prices are not real and there is no billing backend; the page says so. |
+
+Not there yet: profiles, any query or analysis screen, uploads, an agent activity view and
+hexagon maps. `docs/UI_CONCEPT.md` section 5 sketches them.
+
+When you save a stack layer in the editor that had no reach of its own, the editor writes the
+default reach of 1000 m into it. The layer then no longer follows the reach given in a query.
+
+## Run it
+
+You need Node.js 18 or later and a running API, for example from `demo/start.sh` in the
+repository root.
+
+```bash
+cd geoqb-web
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+```
+
+Open `http://localhost:3000` and log in. With the demo the account is
+`demo@geoqb.local.example.com` with the password `geoqb-local-demo`. The first page load
+compiles the app and takes a while.
+
+The API must list the dashboard's origin in `CORS_ORIGINS` (default `http://localhost:3000`),
+so open the dashboard at `localhost`, not `127.0.0.1`.
+
+## Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL as the browser sees it |
+| `NEXT_PUBLIC_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Map tile server |
+| `NEXT_PUBLIC_TILE_ATTRIBUTION` | `© OpenStreetMap contributors`, linked to the copyright page | Attribution shown on the map; set it when you change the tile server |
+
+All three are fixed at build time for `npm run build`. Put them in `.env.local` (copy
+[`.env.local.example`](.env.local.example)) or in the environment.
+
+The default tiles come from the OpenStreetMap Foundation's tile server, which is meant for
+light use and has a [usage policy](https://operations.osmfoundation.org/policies/tiles/). Fine
+for demos; for regular use by a team, use another tile provider.
+
+## Checks
+
+```bash
+npm run lint
+npm run type-check
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run build
+```
+
+There are no tests. All API calls are in `src/lib/api.ts`.
+
+The Dockerfiles are drafts; see [Deployment](../docs/DEPLOYMENT.md).

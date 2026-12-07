@@ -1,10 +1,11 @@
 """
-GeoQB SaaS API
+GeoQB API
 
 A FastAPI application providing spatial knowledge graph services.
 """
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,7 +13,7 @@ import time
 
 from app.config import get_settings
 from app.database import init_db
-from app.api.v1 import auth, workspaces, layers
+from app.api.v1 import api_keys, auth, catalog, layer_assets, layers, query, workspaces
 
 settings = get_settings()
 
@@ -20,7 +21,7 @@ settings = get_settings()
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Spatial Knowledge Graph Platform",
+    description="Layer stacks for questions about places, built from OpenStreetMap.",
     docs_url="/docs" if settings.DEBUG else None,
     redoc_url="/redoc" if settings.DEBUG else None,
 )
@@ -52,7 +53,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     """Handle validation errors."""
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors(), "body": exc.body},
+        # Custom validators put the raised exception into the error context,
+        # which the plain JSON encoder cannot serialize.
+        content=jsonable_encoder(
+            {"detail": exc.errors(), "body": exc.body},
+            custom_encoder={Exception: str},
+        ),
     )
 
 
@@ -72,7 +78,10 @@ async def startup_event():
     init_db()
     print(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} started")
     print(f"📊 Environment: {settings.ENVIRONMENT}")
-    print(f"🔗 API docs: http://localhost:8000/docs")
+    if settings.DEBUG:
+        print("🔗 API docs: /docs")
+    else:
+        print("🔗 API schema: /openapi.json (interactive docs need DEBUG=true)")
 
 
 # Health check endpoints
@@ -83,7 +92,7 @@ async def health_check():
         "status": "healthy",
         "app": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "environment": settings.ENVIRONMENT
+        "environment": settings.ENVIRONMENT,
     }
 
 
@@ -93,7 +102,8 @@ async def root():
     return {
         "message": "Welcome to GeoQB API",
         "version": settings.APP_VERSION,
-        "docs": "/docs" if settings.DEBUG else "Documentation disabled in production"
+        "docs": "/docs" if settings.DEBUG else "Interactive docs are off (DEBUG=false)",
+        "openapi": "/openapi.json",
     }
 
 
@@ -101,13 +111,13 @@ async def root():
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(workspaces.router, prefix=settings.API_V1_PREFIX)
 app.include_router(layers.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
+app.include_router(query.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
+app.include_router(api_keys.router, prefix=settings.API_V1_PREFIX)
+app.include_router(catalog.router, prefix=settings.API_V1_PREFIX)
+app.include_router(layer_assets.router, prefix=settings.API_V1_PREFIX)
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=settings.DEBUG
-    )
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=settings.DEBUG)

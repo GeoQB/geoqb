@@ -1,5 +1,4 @@
 """Tests for authentication endpoints."""
-import pytest
 from fastapi import status
 
 
@@ -10,8 +9,8 @@ def test_signup_success(client):
         json={
             "email": "newuser@example.com",
             "password": "securepassword123",
-            "full_name": "New User"
-        }
+            "full_name": "New User",
+        },
     )
     assert response.status_code == status.HTTP_201_CREATED
     data = response.json()
@@ -28,8 +27,8 @@ def test_signup_duplicate_email(client, test_user):
         json={
             "email": test_user.email,
             "password": "password123",
-            "full_name": "Duplicate User"
-        }
+            "full_name": "Duplicate User",
+        },
     )
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "already registered" in response.json()["detail"].lower()
@@ -42,8 +41,8 @@ def test_signup_invalid_email(client):
         json={
             "email": "not-an-email",
             "password": "password123",
-            "full_name": "Test User"
-        }
+            "full_name": "Test User",
+        },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -55,8 +54,8 @@ def test_signup_short_password(client):
         json={
             "email": "test@example.com",
             "password": "short",
-            "full_name": "Test User"
-        }
+            "full_name": "Test User",
+        },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -65,10 +64,7 @@ def test_login_success(client, test_user):
     """Test successful login."""
     response = client.post(
         "/api/v1/auth/login",
-        json={
-            "email": test_user.email,
-            "password": "testpassword123"
-        }
+        json={"email": test_user.email, "password": "testpassword123"},
     )
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
@@ -80,10 +76,7 @@ def test_login_wrong_password(client, test_user):
     """Test login with wrong password fails."""
     response = client.post(
         "/api/v1/auth/login",
-        json={
-            "email": test_user.email,
-            "password": "wrongpassword"
-        }
+        json={"email": test_user.email, "password": "wrongpassword"},
     )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -92,10 +85,7 @@ def test_login_nonexistent_user(client):
     """Test login with nonexistent user fails."""
     response = client.post(
         "/api/v1/auth/login",
-        json={
-            "email": "nonexistent@example.com",
-            "password": "password123"
-        }
+        json={"email": "nonexistent@example.com", "password": "password123"},
     )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -118,8 +108,7 @@ def test_get_current_user_unauthorized(client):
 def test_get_current_user_invalid_token(client):
     """Test getting current user with invalid token fails."""
     response = client.get(
-        "/api/v1/auth/me",
-        headers={"Authorization": "Bearer invalid_token"}
+        "/api/v1/auth/me", headers={"Authorization": "Bearer invalid_token"}
     )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 

@@ -138,7 +138,7 @@ export default function SettingsPage() {
                       <div>
                         <p className="text-white font-semibold capitalize">{user?.plan} Plan</p>
                         <p className="text-sm text-gray-400">
-                          {user?.plan === 'free' ? '5 layers, 100 queries/month' : 'Upgrade for more features'}
+                          Layer and query limits are set per plan in the API configuration.
                         </p>
                       </div>
                       <button

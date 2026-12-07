@@ -1,0 +1,48 @@
+# GeoQB demo in Docker: the API with the demo scripts and the MCP server, and the
+# dashboard. Run from the repository root:
+#
+#   docker compose -f demo/docker-compose.yml up -d --build
+#
+# The demos and how to connect an agent are described in demo/README.md ("Mit Docker").
+# Both ports are bound to 127.0.0.1 only, because the demo account's password is public.
+#
+# Optional settings, set in the environment before "up":
+#   GEOQB_API_PORT  host port of the API (default 8000)
+#   GEOQB_WEB_PORT  host port of the dashboard (default 3000)
+#   OVERPASS_URLS   JSON list of Overpass servers to try instead of the default list
+# Changing a port needs "up -d --build", because the dashboard has the API URL built in.
+
+name: geoqb-demo
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: demo/docker/Dockerfile
+    image: geoqb-demo:latest
+    container_name: geoqb-demo
+    ports:
+      - "127.0.0.1:${GEOQB_API_PORT:-8000}:8000"
+    environment:
+      OVERPASS_URLS: ${OVERPASS_URLS:-}
+      CORS_ORIGINS: '["http://localhost:${GEOQB_WEB_PORT:-3000}", "http://127.0.0.1:${GEOQB_WEB_PORT:-3000}"]'
+      GEOQB_PUBLIC_API_URL: http://localhost:${GEOQB_API_PORT:-8000}
+      GEOQB_PUBLIC_WEB_URL: http://localhost:${GEOQB_WEB_PORT:-3000}
+    volumes:
+      - geoqb-demo-data:/data
+
+  web:
+    build:
+      context: ../geoqb-web
+      args:
+        NEXT_PUBLIC_API_URL: http://127.0.0.1:${GEOQB_API_PORT:-8000}
+    image: geoqb-demo-web:latest
+    container_name: geoqb-demo-web
+    ports:
+      - "127.0.0.1:${GEOQB_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  geoqb-demo-data:

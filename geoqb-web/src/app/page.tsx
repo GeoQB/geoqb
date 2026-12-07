@@ -26,12 +26,9 @@ export default function HomePage() {
               <span className="text-2xl font-bold text-white">GeoQB</span>
             </div>
             <div className="flex items-center space-x-6">
-              <Link href="/docs" className="text-gray-300 hover:text-white transition">
-                Docs
-              </Link>
-              <Link href="/pricing" className="text-gray-300 hover:text-white transition">
-                Pricing
-              </Link>
+              <a href="https://github.com/GeoQB/geoqb" className="text-gray-300 hover:text-white transition">
+                GitHub
+              </a>
               <Link href="/auth/login" className="text-gray-300 hover:text-white transition">
                 Sign In
               </Link>
@@ -91,21 +88,22 @@ export default function HomePage() {
             >
               <span className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-2 text-blue-300">
                 <Sparkles className="w-4 h-4" />
-                <span className="text-sm font-medium">Production-Ready Spatial Intelligence</span>
+                <span className="text-sm font-medium">Open source · preview</span>
               </span>
             </motion.div>
 
             <h1 className="text-5xl md:text-7xl font-bold text-white mb-6">
-              Build Spatial Knowledge Graphs
+              Answers about places
               <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
-                In Minutes, Not Months
+                from open map data
               </span>
             </h1>
 
             <p className="text-xl md:text-2xl text-gray-300 mb-12 max-w-3xl mx-auto">
-              Transform OpenStreetMap data into powerful graph databases.
-              Analyze accessibility, detect patterns, and unlock spatial insights at scale.
+              Stack OpenStreetMap layers on one H3 grid, score places for different groups of
+              people, find gaps in supply and compare sites: in the browser, through the API or
+              with an AI agent.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
@@ -113,19 +111,19 @@ export default function HomePage() {
                 href="/auth/signup"
                 className="group bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg transition font-semibold text-lg flex items-center gap-2"
               >
-                Start Free Trial
+                Create account
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition" />
               </Link>
               <Link
-                href="/demo"
+                href="/auth/login"
                 className="bg-gray-800 hover:bg-gray-700 text-white px-8 py-4 rounded-lg transition font-semibold text-lg border border-gray-700"
               >
-                Watch Demo
+                Sign in
               </Link>
             </div>
 
             <p className="text-gray-400 mt-6">
-              No credit card required • Free tier available • 5 layers included
+              Runs locally with one command • Apache License 2.0 • Map data © OpenStreetMap contributors
             </p>
           </motion.div>
 
@@ -138,18 +136,18 @@ export default function HomePage() {
           >
             <FeatureCard
               icon={<Zap className="w-8 h-8" />}
-              title="Lightning Fast"
-              description="H3 spatial indexing + TigerGraph delivers sub-second queries on millions of features"
+              title="One grid for all layers"
+              description="Every layer is placed on the H3 hexagon grid, so data from different sources lines up cell by cell."
             />
             <FeatureCard
               icon={<Database className="w-8 h-8" />}
               title="OSM Integration"
-              description="Direct integration with OpenStreetMap. Fresh data, always up-to-date"
+              description="Layers are built from OpenStreetMap through the Overpass API, or uploaded from your own data."
             />
             <FeatureCard
               icon={<Network className="w-8 h-8" />}
-              title="Graph Analytics"
-              description="Accessibility analysis, shortest paths, community detection, and more"
+              title="Location models"
+              description="Potential scores with profiles, supply and demand (2SFCA) and market shares (Huff model)."
             />
           </motion.div>
         </div>
@@ -169,7 +167,7 @@ export default function HomePage() {
               From Data to Insights in 3 Steps
             </h2>
             <p className="text-xl text-gray-300 max-w-2xl mx-auto">
-              No DevOps, no infrastructure setup. Just focus on analysis.
+              The same three steps work in the dashboard, through the API and for an AI agent.
             </p>
           </motion.div>
 
@@ -177,19 +175,19 @@ export default function HomePage() {
             <StepCard
               number="01"
               title="Define Your Layers"
-              description="Select OSM features (hospitals, parks, transit) and bounding box. GeoQB handles the rest."
+              description="Pick layers from the catalog or define OpenStreetMap tags yourself. The stack sets the area."
               icon={<MapPin className="w-12 h-12 text-blue-400" />}
             />
             <StepCard
               number="02"
               title="Auto-Ingest & Index"
-              description="Data flows from OSM → H3 spatial index → TigerGraph. All automatic."
+              description="GeoQB fetches the data from OpenStreetMap and places it on the H3 grid in the background."
               icon={<Database className="w-12 h-12 text-purple-400" />}
             />
             <StepCard
               number="03"
               title="Analyze & Visualize"
-              description="Run graph queries, compute metrics, visualize on interactive maps."
+              description="Score places for different profiles, find gaps in supply and compare candidate sites."
               icon={<BarChart3 className="w-12 h-12 text-green-400" />}
             />
           </div>
@@ -207,33 +205,33 @@ export default function HomePage() {
             className="text-center mb-16"
           >
             <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">
-              Trusted By Leading Organizations
+              What you can do with it
             </h2>
             <p className="text-xl text-gray-300">
-              From urban planning to real estate intelligence
+              Examples from the demos in the repository
             </p>
           </motion.div>
 
           <div className="grid md:grid-cols-2 gap-8">
             <UseCaseCard
               title="Urban Accessibility Analysis"
-              description="Calculate 15-minute city scores, hospital accessibility, transit coverage in real-time."
-              metrics={["20M+ locations indexed", "Sub-second queries", "Real-time updates"]}
+              description="Which neighborhoods are well served with schools, doctors or transit, and where are the gaps?"
+              metrics={["Potential score per H3 cell", "Supply and demand (2SFCA)", "OpenStreetMap data"]}
             />
             <UseCaseCard
-              title="Real Estate Intelligence"
-              description="Location scoring, amenity proximity, neighborhood analysis for property valuation."
-              metrics={["500+ amenity types", "Global coverage", "Custom scoring models"]}
+              title="Location profiles"
+              description="Describe the surroundings of an address and compare locations for families, students or seniors."
+              metrics={["Profiles with signed weights", "Nearby places with OSM links", "Scores between -1 and 1"]}
             />
             <UseCaseCard
               title="ESG & Sustainability"
-              description="Green space access, EV charger density, sustainable mobility metrics."
-              metrics={["Climate risk analysis", "Carbon footprint", "Social equity metrics"]}
+              description="Green space, transit and everyday services within walking distance."
+              metrics={["Attracting and repelling layers", "Distance decay per layer", "Data source in every answer"]}
             />
             <UseCaseCard
-              title="Supply Chain Optimization"
-              description="Warehouse placement, delivery routing, demand forecasting with spatial context."
-              metrics={["Multi-modal routing", "Cost optimization", "Risk assessment"]}
+              title="Site selection"
+              description="Estimate the market share of a new site and which existing sites it draws customers from."
+              metrics={["Huff model", "Candidate sites", "Your own demand data"]}
             />
           </div>
         </div>
@@ -249,16 +247,16 @@ export default function HomePage() {
             viewport={{ once: true }}
           >
             <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">
-              Ready to Build Your Spatial Knowledge Graph?
+              Try it on your own questions
             </h2>
             <p className="text-xl text-gray-300 mb-12">
-              Join developers and researchers building the future of spatial intelligence.
+              Start the demo locally, sign in and build your first stack.
             </p>
             <Link
               href="/auth/signup"
               className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg transition font-semibold text-lg"
             >
-              Start Free Trial
+              Create account
               <ArrowRight className="w-5 h-5" />
             </Link>
           </motion.div>
@@ -275,39 +273,34 @@ export default function HomePage() {
                 <span className="text-xl font-bold text-white">GeoQB</span>
               </div>
               <p className="text-gray-400">
-                Spatial Knowledge Graph Platform
+                Answers about places from open map data
               </p>
             </div>
             <div>
               <h3 className="text-white font-semibold mb-4">Product</h3>
               <ul className="space-y-2 text-gray-400">
-                <li><Link href="/features">Features</Link></li>
-                <li><Link href="/pricing">Pricing</Link></li>
-                <li><Link href="/docs">Documentation</Link></li>
-                <li><Link href="/api">API</Link></li>
+                <li><Link href="/dashboard">Dashboard</Link></li>
+                <li><Link href="/dashboard/layers">Layer library</Link></li>
+                <li><Link href="/auth/login">Sign in</Link></li>
               </ul>
             </div>
             <div>
               <h3 className="text-white font-semibold mb-4">Resources</h3>
               <ul className="space-y-2 text-gray-400">
-                <li><Link href="/blog">Blog</Link></li>
-                <li><Link href="/tutorials">Tutorials</Link></li>
-                <li><Link href="/community">Community</Link></li>
-                <li><Link href="/support">Support</Link></li>
+                <li><a href="https://github.com/GeoQB/geoqb">Source code and documentation</a></li>
+                <li><a href="https://github.com/GeoQB/geoqb/issues">Issues</a></li>
               </ul>
             </div>
             <div>
-              <h3 className="text-white font-semibold mb-4">Company</h3>
+              <h3 className="text-white font-semibold mb-4">Legal</h3>
               <ul className="space-y-2 text-gray-400">
-                <li><Link href="/about">About</Link></li>
-                <li><Link href="/careers">Careers</Link></li>
-                <li><Link href="/privacy">Privacy</Link></li>
-                <li><Link href="/terms">Terms</Link></li>
+                <li><a href="https://github.com/GeoQB/geoqb/blob/main/LICENSE">License (Apache 2.0)</a></li>
+                <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap copyright</a></li>
               </ul>
             </div>
           </div>
           <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
-            <p>© 2024 GeoQB. All rights reserved.</p>
+            <p>GeoQB is open source under the Apache License 2.0. Map data © OpenStreetMap contributors, ODbL.</p>
           </div>
         </div>
       </footer>

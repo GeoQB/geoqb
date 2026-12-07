@@ -1,21 +1,40 @@
-"""Data ingestion service."""
-import sys
-import os
+"""Layer ingestion: OpenStreetMap objects onto the H3 grid."""
+import re
 from datetime import datetime
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
-# Add pyGeoQB to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../pyGeoQB"))
+from app.models import Layer, LayerFeature, LayerStatus
+from app.services import overpass
+from app.services.geo import cell_of
 
-from app.models import Layer, LayerStatus
+OSM_SOURCE = "OpenStreetMap via Overpass API"
+OSM_LICENSE = "Open Database License (ODbL), © OpenStreetMap contributors"
+
+
+def feature_value(tags: Optional[dict], value_tag: Optional[str]) -> float:
+    """
+    Value of a feature: the number in the layer's value tag, otherwise 1.
+
+    OSM values are free text ("120", "120 beds", "1,5"); anything that does not
+    start with a positive number counts as 1.
+    """
+    if not value_tag or not tags:
+        return 1.0
+    match = re.match(r"\s*(\d+(?:[.,]\d+)?)", str(tags.get(value_tag, "")))
+    if not match:
+        return 1.0
+    number = float(match.group(1).replace(",", "."))
+    return number if number > 0 else 1.0
 
 
 def ingest_layer_task(layer_id: str, db: Session):
     """
-    Background task to ingest layer data from OSM into TigerGraph.
+    Background task that builds a layer.
 
-    This function runs in a background thread and updates the layer
-    status as it progresses.
+    Fetches the OSM objects matching the layer's tags and area, assigns each one
+    to an H3 cell and stores them. The layer status reflects progress and errors.
 
     Args:
         layer_id: Layer ID to ingest
@@ -26,65 +45,50 @@ def ingest_layer_task(layer_id: str, db: Session):
         return
 
     try:
-        # Update status to processing
         layer.status = LayerStatus.PROCESSING
         layer.ingestion_started_at = datetime.utcnow()
         layer.error_message = None
         db.commit()
 
-        # Import GeoQB modules
-        try:
-            from geoqb_osm_pandas import get_osm_data_pandas
-            from geoqb_h3 import add_h3_to_data
-            from geoqb_tg import GeoQbTg
-        except ImportError as e:
-            raise Exception(f"Failed to import GeoQB modules: {str(e)}")
+        result = overpass.fetch_osm_features(layer.tags, layer.bbox, db)
 
-        # Step 1: Fetch OSM data
-        bbox_dict = {
-            "south": layer.bbox[0],
-            "west": layer.bbox[1],
-            "north": layer.bbox[2],
-            "east": layer.bbox[3]
-        }
+        # Replace earlier data so a re-ingest never leaves duplicates behind.
+        db.query(LayerFeature).filter(LayerFeature.layer_id == layer.id).delete()
 
-        osm_data = get_osm_data_pandas(
-            tags=layer.tags,
-            bbox=bbox_dict
-        )
+        cells = set()
+        for feature in result["features"]:
+            h3_index = cell_of(feature["lat"], feature["lon"], layer.resolution)
+            cells.add(h3_index)
+            db.add(
+                LayerFeature(
+                    layer_id=layer.id,
+                    osm_type=feature["osm_type"],
+                    osm_id=feature["osm_id"],
+                    name=(feature.get("name") or "")[:255] or None,
+                    lat=feature["lat"],
+                    lon=feature["lon"],
+                    h3_index=h3_index,
+                    value=feature_value(feature.get("tags"), layer.value_tag),
+                    tags=feature.get("tags"),
+                )
+            )
 
-        if osm_data is None or len(osm_data) == 0:
-            raise Exception("No OSM data found for the specified tags and bbox")
-
-        # Step 2: Add H3 indices
-        osm_data_with_h3 = add_h3_to_data(osm_data, resolution=layer.resolution)
-
-        # Step 3: Load into TigerGraph
-        tg = GeoQbTg(
-            host=os.getenv("TIGERGRAPH_HOST"),
-            username=os.getenv("TIGERGRAPH_USERNAME"),
-            password=os.getenv("TIGERGRAPH_PASSWORD"),
-            graphname=layer.workspace.tigergraph_graphname
-        )
-
-        # TODO: Implement actual TigerGraph loading
-        # For now, just simulate success
-        feature_count = len(osm_data_with_h3)
-
-        # Update layer with results
         layer.status = LayerStatus.COMPLETED
-        layer.feature_count = feature_count
+        layer.feature_count = len(result["features"])
         layer.ingestion_completed_at = datetime.utcnow()
-        layer.metadata = {
-            "osm_features": feature_count,
+        layer.extra_metadata = {
+            "source": OSM_SOURCE,
+            "license": OSM_LICENSE,
+            "fetched_at": result["fetched_at"].isoformat(),
+            "from_cache": result["from_cache"],
+            "cell_count": len(cells),
             "h3_resolution": layer.resolution,
-            "bbox": layer.bbox
         }
         db.commit()
 
     except Exception as e:
-        # Update layer with error
+        db.rollback()
         layer.status = LayerStatus.FAILED
-        layer.error_message = str(e)
+        layer.error_message = str(e)[:1000]
         layer.ingestion_completed_at = datetime.utcnow()
         db.commit()

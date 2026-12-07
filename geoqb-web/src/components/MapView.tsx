@@ -1,0 +1,157 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import type { Map as LeafletMap, LayerGroup } from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+
+// Open tiles that need no account. Another server can be set at build time.
+const TILE_URL =
+  process.env.NEXT_PUBLIC_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TILE_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_TILE_ATTRIBUTION ||
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+
+export interface MapArea {
+  lat: number
+  lon: number
+  radiusKm: number
+}
+
+interface MapViewProps {
+  /** A stack's area, drawn as a circle. */
+  area?: MapArea | null
+  /** The box data is loaded for: [lat_min, lon_min, lat_max, lon_max]. */
+  bbox?: number[] | null
+  points?: [number, number][]
+  pointColor?: string
+  /** Called with the clicked position; makes the map a position picker. */
+  onPick?: (lat: number, lon: number) => void
+  className?: string
+}
+
+/**
+ * A small Leaflet map. The overlays are drawn by the map itself, so the area
+ * and the points stay readable even when the tile server cannot be reached.
+ */
+export default function MapView({
+  area,
+  bbox,
+  points,
+  pointColor = '#fbbf24',
+  onPick,
+  className = 'h-72',
+}: MapViewProps) {
+  const container = useRef<HTMLDivElement>(null)
+  const map = useRef<LeafletMap | null>(null)
+  const overlays = useRef<LayerGroup | null>(null)
+  const leaflet = useRef<typeof import('leaflet') | null>(null)
+  const pick = useRef(onPick)
+  pick.current = onPick
+  const fitted = useRef('')
+
+  const draw = () => {
+    const L = leaflet.current
+    if (!L || !map.current || !overlays.current) return
+    overlays.current.clearLayers()
+
+    let bounds: [[number, number], [number, number]] | null = null
+    if (bbox && bbox.length === 4) {
+      bounds = [
+        [bbox[0], bbox[1]],
+        [bbox[2], bbox[3]],
+      ]
+      L.rectangle(bounds, {
+        color: '#1e293b',
+        weight: 1.5,
+        dashArray: '5 5',
+        fill: false,
+        interactive: false,
+      }).addTo(overlays.current)
+    }
+    if (area) {
+      const circle = L.circle([area.lat, area.lon], {
+        radius: area.radiusKm * 1000,
+        color: '#38bdf8',
+        weight: 2,
+        fillColor: '#38bdf8',
+        fillOpacity: 0.06,
+        interactive: false,
+      }).addTo(overlays.current)
+      if (!bounds) {
+        const b = circle.getBounds()
+        bounds = [
+          [b.getSouth(), b.getWest()],
+          [b.getNorth(), b.getEast()],
+        ]
+      }
+      if (onPick) {
+        L.circleMarker([area.lat, area.lon], {
+          radius: 5,
+          color: '#0c4a6e',
+          weight: 2,
+          fillColor: '#38bdf8',
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(overlays.current)
+      }
+    }
+    const renderer = L.canvas({ padding: 0.5 })
+    for (const [lat, lon] of points ?? []) {
+      L.circleMarker([lat, lon], {
+        renderer,
+        radius: 3,
+        color: '#78350f',
+        weight: 0.5,
+        fillColor: pointColor,
+        fillOpacity: 0.85,
+        interactive: false,
+      }).addTo(overlays.current)
+    }
+
+    // Fit when the area changes, not on every redraw: the user may have zoomed in.
+    const key = JSON.stringify(onPick ? 'pick' : bounds)
+    if (bounds && key !== fitted.current) {
+      map.current.fitBounds(bounds, { padding: [16, 16] })
+      fitted.current = key
+    }
+  }
+  const drawRef = useRef(draw)
+  drawRef.current = draw
+
+  useEffect(() => {
+    let cancelled = false
+    import('leaflet').then((module) => {
+      const L = module.default ?? module
+      if (cancelled || !container.current || map.current) return
+      leaflet.current = L
+      map.current = L.map(container.current, {
+        center: [51, 10.5],
+        zoom: 5,
+        scrollWheelZoom: true,
+        attributionControl: true,
+      })
+      L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map.current)
+      overlays.current = L.layerGroup().addTo(map.current)
+      map.current.on('click', (event) => pick.current?.(event.latlng.lat, event.latlng.lng))
+      drawRef.current()
+    })
+    return () => {
+      cancelled = true
+      map.current?.remove()
+      map.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    drawRef.current()
+  }, [area?.lat, area?.lon, area?.radiusKm, bbox, points, pointColor])
+
+  return (
+    <div
+      ref={container}
+      className={`w-full rounded-lg overflow-hidden bg-slate-800 z-0 ${className} ${
+        onPick ? 'cursor-crosshair' : ''
+      }`}
+    />
+  )
+}

@@ -22,11 +22,12 @@ def check_layer_quota(db: Session, user: User) -> Tuple[bool, str]:
         Tuple of (is_allowed, error_message)
     """
     # Get user's layer count
-    layer_count = db.query(func.count(Layer.id)).join(
-        Layer.workspace
-    ).filter(
-        Layer.workspace.has(user_id=user.id)
-    ).scalar()
+    layer_count = (
+        db.query(func.count(Layer.id))
+        .join(Layer.workspace)
+        .filter(Layer.workspace.has(user_id=user.id))
+        .scalar()
+    )
 
     # Get plan limits
     if user.plan == UserPlan.FREE:
@@ -39,7 +40,10 @@ def check_layer_quota(db: Session, user: User) -> Tuple[bool, str]:
         return True, ""  # No limit for enterprise
 
     if layer_count >= limit:
-        return False, f"Layer limit reached ({layer_count}/{limit}). Upgrade your plan to create more layers."
+        return (
+            False,
+            f"Layer limit reached ({layer_count}/{limit}). The limits are set per plan in the API configuration.",
+        )
 
     return True, ""
 
@@ -61,12 +65,16 @@ def check_query_quota(db: Session, user: User) -> Tuple[bool, str]:
     period_end = (period_start + timedelta(days=32)).replace(day=1)
 
     # Count queries in current period
-    query_count = db.query(func.count(UsageEvent.id)).filter(
-        UsageEvent.user_id == user.id,
-        UsageEvent.event_type == "query_executed",
-        UsageEvent.created_at >= period_start,
-        UsageEvent.created_at < period_end
-    ).scalar()
+    query_count = (
+        db.query(func.count(UsageEvent.id))
+        .filter(
+            UsageEvent.user_id == user.id,
+            UsageEvent.event_type == "query_executed",
+            UsageEvent.created_at >= period_start,
+            UsageEvent.created_at < period_end,
+        )
+        .scalar()
+    )
 
     # Get plan limits
     if user.plan == UserPlan.FREE:
@@ -79,7 +87,10 @@ def check_query_quota(db: Session, user: User) -> Tuple[bool, str]:
         return True, ""  # No limit for enterprise
 
     if query_count >= limit:
-        return False, f"Query limit reached ({query_count}/{limit} this month). Upgrade your plan to execute more queries."
+        return (
+            False,
+            f"Query limit reached ({query_count}/{limit} this month). The limits are set per plan in the API configuration.",
+        )
 
     return True, ""
 
@@ -101,19 +112,24 @@ def get_usage_stats(db: Session, user: User) -> dict:
     period_end = (period_start + timedelta(days=32)).replace(day=1)
 
     # Layer count
-    layer_count = db.query(func.count(Layer.id)).join(
-        Layer.workspace
-    ).filter(
-        Layer.workspace.has(user_id=user.id)
-    ).scalar()
+    layer_count = (
+        db.query(func.count(Layer.id))
+        .join(Layer.workspace)
+        .filter(Layer.workspace.has(user_id=user.id))
+        .scalar()
+    )
 
     # Query count for period
-    query_count = db.query(func.count(UsageEvent.id)).filter(
-        UsageEvent.user_id == user.id,
-        UsageEvent.event_type == "query_executed",
-        UsageEvent.created_at >= period_start,
-        UsageEvent.created_at < period_end
-    ).scalar()
+    query_count = (
+        db.query(func.count(UsageEvent.id))
+        .filter(
+            UsageEvent.user_id == user.id,
+            UsageEvent.event_type == "query_executed",
+            UsageEvent.created_at >= period_start,
+            UsageEvent.created_at < period_end,
+        )
+        .scalar()
+    )
 
     # Get limits
     if user.plan == UserPlan.FREE:
@@ -138,5 +154,5 @@ def get_usage_stats(db: Session, user: User) -> dict:
         "layers_limit": layer_limit,
         "queries_executed": query_count,
         "queries_limit": query_limit,
-        "is_over_quota": layer_count >= layer_limit or query_count >= query_limit
+        "is_over_quota": layer_count >= layer_limit or query_count >= query_limit,
     }

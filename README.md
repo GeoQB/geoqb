@@ -1,544 +1,121 @@
-# GeoQB - Graph-Based Multi-Layer Geospatial Analysis Platform
+# GeoQB
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
-[![TigerGraph](https://img.shields.io/badge/TigerGraph-Cloud-orange.svg)](https://www.tigergraph.com/)
+**Layer stacks for questions about places, built from OpenStreetMap, usable by people and AI
+agents.**
 
-> **Data-as-Code for Geospatial Analysis**
-> What [Terraform](https://www.terraform.io/) is for infrastructure management, GeoQB is for multi-layer geospatial knowledge graphs.
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-preview-orange.svg)](#status)
 
-![GeoQB Logo](pyGeoQB/docs/images/temp_logo.png)
+GeoQB combines layers of open geodata on a shared [H3](https://h3geo.org/) hexagon grid and
+answers questions about places: *What is around this address? Where in this city is it best
+for families, and where for students? Where is a pharmacy missing? What would a new
+supermarket here take from the others?*
 
----
+You describe a **stack** for an area and add **layers** such as libraries, bus stops or major
+roads, picked from a catalog or defined by OpenStreetMap tags. GeoQB fetches the data, places
+it on the grid and answers queries with three models: a distance-weighted potential score
+with profiles for different groups of people, a two-step floating catchment area for supply
+and demand, and a Huff model for market shares. Every answer says where its data comes from.
 
-## 🌟 What is GeoQB?
+An AI agent can do all of this on its own through the GeoQB MCP server.
 
-GeoQB is a cloud-native platform for managing, analyzing, and deriving insights from multi-layer spatial knowledge graphs. It enables researchers, data scientists, and analysts to:
+## Status
 
-- **Integrate** geospatial data from OpenStreetMap, Wikidata, demographics, and custom sources
-- **Analyze** using graph machine learning (Node2Vec, clustering, embeddings)
-- **Scale** with TigerGraph Cloud and H3 spatial indexing
-- **Collaborate** using declarative, version-controlled layer definitions
-- **Visualize** with interactive maps, clusters, and custom dashboards
+GeoQB is a **preview**. There is no tagged release yet.
 
-**Created during the [Graph FOR All Hackathon](https://devpost.com/software/geoqb)** and presented at Knowledge Graph Conference (KGC2022).
+| Component | Path | Status |
+|---|---|---|
+| REST API | [`geoqb-api/`](geoqb-api/) | Preview, the core of GeoQB. Layers from OpenStreetMap or uploaded points; describe, score, top-cells, profiles and profile comparison, supply and demand (2SFCA), market shares (Huff); API keys and quotas; a layer library with preview. 89 tests. |
+| MCP server | [`geoqb-mcp/`](geoqb-mcp/) | Preview. 17 tools that let an agent build and query stacks. |
+| Demo | [`demo/`](demo/) | Works. One command starts the API on SQLite and connects an agent; a scripted analysis of the three models for Erfurt; scripted MCP walkthroughs for ten target groups. Guides in German. |
+| Web dashboard | [`geoqb-web/`](geoqb-web/) | Preview. Stacks on a map, a layer library and a layer editor with live preview; no queries or profiles yet; the billing page is a design preview. |
+| Deployment (Docker, Kubernetes, Terraform) and CI | [`docker-compose.yml`](docker-compose.yml), [`k8s/`](k8s/), [`terraform/`](terraform/), [`.github/workflows/`](.github/workflows/) | Drafts that have never run end to end. Known problems are listed in [Deployment](docs/DEPLOYMENT.md). |
+| pyGeoQB | [`pyGeoQB/`](pyGeoQB/) | The original 2022 library and CLI on TigerGraph. Kept for reference, not published, not used by the components above. |
+| Sample workspace | [`workspace/`](workspace/) | Output of pyGeoQB for German cities (2022). |
 
----
+## Quick start
 
-## 🎯 Key Use Cases
-
-### 🏠 Sustainability Scoring
-Automatically assess the sustainability of any location based on public transportation access, nearby amenities, services, and environmental factors.
-
-```python
-# Score a location's sustainability
-score = calculate_impact_score(
-    location=(50.1109, 8.6821),  # Frankfurt, Germany
-    layers=['public_transport', 'healthcare', 'education', 'green_spaces'],
-    weights={'public_transport': 0.3, 'healthcare': 0.3, 'education': 0.2, 'green_spaces': 0.2}
-)
-# Returns: 0.85 (highly sustainable)
-```
-
-### 🏙️ Urban Planning
-Combine infrastructure, demographics, and service layers to understand urban structure and identify underserved areas.
-
-### 📊 ESG Analysis
-Assess environmental, social, and governance factors for corporate real estate and investment decisions.
-
-### 🛍️ Retail Site Selection
-Analyze competitor proximity, demographic fit, and accessibility for optimal retail location selection.
-
----
-
-## ✨ Key Features
-
-### 🗺️ Multi-Layer Graph Management
-- Define layers via declarative SPARQL or Overpass queries
-- Version control layer definitions
-- Merge data from multiple sources into unified graph
-- Systematic data integration and update workflows
-
-### 📐 H3 Spatial Indexing
-- Uber's hexagonal hierarchical spatial index
-- Consistent spatial aggregation at multiple resolutions
-- Efficient neighbor and proximity queries
-- Seamless integration with graph structure
-
-### 🔬 Graph Machine Learning
-- **Node2Vec**: Learn node embeddings via random walks
-- **Community Detection**: Discover spatial clusters
-- **t-SNE Visualization**: 2D visualization of high-dimensional embeddings
-- **Word Clouds**: Semantic characterization of communities
-
-### 🌊 Real-Time Streaming
-- Apache Kafka integration (Confluent Cloud)
-- Ingest sensor data and events in real-time
-- Update graph layers with streaming data
-- Schema registry support (Avro, JSON, Protobuf)
-
-### 🎨 Interactive Visualizations
-- Folium/Mapbox interactive maps
-- H3 hexagon overlays with custom coloring
-- 3D graph visualizations (Plotly)
-- Statistical plots (Seaborn)
-- Export to PNG, HTML, SVG
-
-### ☁️ Cloud-Native Architecture
-- TigerGraph Cloud for scalable graph database
-- S3-compatible storage for workspace data
-- Kafka for streaming data integration
-- SOLID pods for decentralized data management
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- Python 3.7+
-- TigerGraph Cloud account ([free tier](https://tgcloud.io/))
-- 8GB+ RAM recommended
-
-### Installation
-
-```bash
-# Clone repository
-git clone https://github.com/GeoQB/geoqb.git
-cd geoqb/pyGeoQB
-
-# Setup environment
-./script/bootstrap.sh env1
-
-# Configure credentials (see docs/QUICKSTART.md)
-cp env/env.sh.template env/env.sh
-# Edit env/env.sh with your credentials
-
-# Activate environment
-source env/env.sh env1
-
-# Initialize CLI tools
-source script/set_aliases.sh env1
-```
-
-### First Steps
-
-```bash
-# 1. Initialize workspace
-gqws init
-
-# 2. Create your first layer
-gql create hospitals \
-    --tags amenity=hospital \
-    --bbox 50.0,8.0,51.0,9.0 \
-    --resolution 9
-
-# 3. Ingest data
-gql ingest hospitals
-
-# 4. Analyze
-python examples/test_szenario_2_graph_analysis.py
-
-# 5. Visualize results
-open $GEOQB_WORKSPACE/graph_layers/clusters.html
-```
-
----
-
-## 📚 Documentation
-
-### Getting Started
-- **[Quickstart Guide](pyGeoQB/docs/QUICKSTART.md)** - Get up and running in 10 minutes
-- **[Tutorial Notebooks](pyGeoQB/notebooks/)** - Interactive Jupyter notebooks
-- **[Example Scripts](pyGeoQB/examples/)** - Complete workflow examples
-
-### Technical Documentation
-- **[Architecture Overview](ARCHITECTURE.md)** - System design and components
-- **[Module Reference](MODULES.md)** - Complete API documentation
-- **[Deployment Guide](DEPLOYMENT.md)** - Production deployment strategies
-- **[Security Guide](SECURITY.md)** - OWASP security analysis and best practices
-
-### Business Documentation
-- **[Monetization Strategy](MONETIZATION.md)** - Business model and revenue opportunities
-
----
-
-## 🏗️ Architecture
-
-```
-┌──────────────────────────────────────────────────────────┐
-│                     User Interfaces                      │
-│         CLI Tools  |  Jupyter  |  Python API             │
-└────────────────────────┬─────────────────────────────────┘
-                         │
-┌────────────────────────▼─────────────────────────────────┐
-│                   Core Processing                         │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐     │
-│  │   Layer     │  │  TigerGraph │  │  Analytics  │     │
-│  │  Management │  │ Integration │  │   Engine    │     │
-│  └─────────────┘  └─────────────┘  └─────────────┘     │
-└───────────────────────────────────────────────────────────┘
-                         │
-┌────────────────────────▼─────────────────────────────────┐
-│                Data Integration                           │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐     │
-│  │     OSM     │  │    Kafka    │  │  Data4Good  │     │
-│  │ (Overpass,  │  │  Streaming  │  │ Population  │     │
-│  │   Sophox)   │  │             │  │    Data     │     │
-│  └─────────────┘  └─────────────┘  └─────────────┘     │
-└───────────────────────────────────────────────────────────┘
-                         │
-┌────────────────────────▼─────────────────────────────────┐
-│            Storage & External Services                    │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐     │
-│  │ TigerGraph  │  │  Workspace  │  │    Cloud    │     │
-│  │   Cloud     │  │   Storage   │  │  Services   │     │
-│  └─────────────┘  └─────────────┘  └─────────────┘     │
-└───────────────────────────────────────────────────────────┘
-```
-
-**Key Technologies:**
-- **Graph Database**: TigerGraph Cloud
-- **Spatial Index**: Uber H3
-- **Data Sources**: OpenStreetMap (Overpass, Sophox), Wikidata, Data4Good
-- **ML/Analytics**: NetworkX, Node2Vec, scikit-learn, TensorFlow
-- **Streaming**: Apache Kafka (Confluent Cloud)
-- **Visualization**: Folium, Plotly, Mapbox, Seaborn
-
-[See full architecture documentation →](ARCHITECTURE.md)
-
----
-
-## 🛠️ Core Modules
-
-| Module | Purpose | Key Features |
-|--------|---------|--------------|
-| **geoqb_layers** | Layer management | Layer definitions, query generation, SPARQL |
-| **geoqb_tg** | TigerGraph integration | Connection, schema, upserts, queries |
-| **geoqb_h3** | H3 spatial indexing | Coordinate conversion, neighbors, hierarchies |
-| **geoqb_osm_pandas** | OSM data integration | Overpass API, Sophox SPARQL, tag processing |
-| **graph_analyser** | ML analysis | Node2Vec, k-means, t-SNE, community detection |
-| **geoqb_kafka** | Streaming | Kafka producer/consumer, topic management |
-| **geoqb_plots** | Visualization | Maps, charts, word clouds, 3D graphs |
-
-[Complete module documentation →](MODULES.md)
-
----
-
-## 📋 CLI Tools
-
-GeoQB provides three main CLI tools for managing your geospatial knowledge graphs:
-
-### `gqws` - Workspace Manager
-```bash
-gqws init              # Initialize workspace
-gqws ls                # List all assets
-gqws describe <asset>  # Show asset details
-gqws clear             # Clear staging area
-```
-
-### `gql` - Layer Manager
-```bash
-gql ls                           # List all layers
-gql create <name> [options]      # Create new layer
-gql ingest <name>                # Ingest layer data
-gql extract <name>               # Extract layer from graph
-gql clusters <name>              # Run cluster analysis
-gql calc-impact-score [options]  # Calculate impact scores
-```
-
-### `gqblend` - Data Blender
-```bash
-gqblend asset add <file>         # Add data asset
-gqblend topic add <topic>        # Add Kafka topic
-gqblend init --layer <name>      # Initialize blending
-```
-
----
-
-## 💡 Examples
-
-### Example 1: Sustainability Analysis
-
-```python
-from geoanalysis.geoqb import (
-    GeoQbLayers,
-    GeoQbTG,
-    fetch_osm_data_overpass,
-    calculate_impact_score
-)
-
-# Define layers for sustainability analysis
-layers = GeoQbLayers(workspace_path='~/geoqb-workspace')
-
-# Public transportation
-layers.add_layer('public_transport', 'amenity',
-                 {'public_transport': 'stop_position'},
-                 bbox=[50.0, 8.5, 50.2, 8.8], resolution=9)
-
-# Healthcare facilities
-layers.add_layer('healthcare', 'amenity',
-                 {'amenity': 'hospital'},
-                 bbox=[50.0, 8.5, 50.2, 8.8], resolution=9)
-
-# Education
-layers.add_layer('education', 'amenity',
-                 {'amenity': 'school'},
-                 bbox=[50.0, 8.5, 50.2, 8.8], resolution=9)
-
-# Ingest all layers
-tg = GeoQbTG(host=TG_URL, username=TG_USER, password=TG_PASS)
-for layer_name in ['public_transport', 'healthcare', 'education']:
-    data = fetch_osm_data_overpass(
-        bbox=layers.layers[layer_name]['bbox'],
-        tags=layers.layers[layer_name]['tags']
-    )
-    # Process and upsert to TigerGraph
-    # ... (see full example in examples/)
-
-# Calculate sustainability score
-score = calculate_impact_score(
-    h3_index='891f1d4a9ffffff',
-    layers=['public_transport', 'healthcare', 'education'],
-    weights={'public_transport': 0.4, 'healthcare': 0.3, 'education': 0.3},
-    tg_conn=tg
-)
-print(f"Sustainability Score: {score:.2f}")
-```
-
-### Example 2: Community Detection
-
-```python
-from geoanalysis.geoqb import (
-    extract_layer_as_networkx,
-    train_node2vec,
-    cluster_nodes,
-    reduce_dimensions_tsne,
-    plot_clusters_2d
-)
-
-# Extract layer as graph
-graph = extract_layer_as_networkx(tg, 'restaurants')
-print(f"Graph: {graph.number_of_nodes()} nodes, {graph.number_of_edges()} edges")
-
-# Train Node2Vec embeddings
-model = train_node2vec(graph, dimensions=128, walk_length=30, num_walks=200)
-embeddings = model.wv[list(graph.nodes())]
-
-# Cluster
-labels = cluster_nodes(embeddings, n_clusters=10)
-
-# Visualize
-coords_2d = reduce_dimensions_tsne(embeddings)
-plot_clusters_2d(coords_2d, labels, 'restaurant_clusters.png')
-```
-
-[More examples →](pyGeoQB/examples/)
-
----
-
-## 🔒 Security
-
-GeoQB follows security best practices and has undergone an OWASP Top 10 security audit.
-
-**Key Security Features:**
-- Input validation and sanitization
-- Parameterized queries (SPARQL injection protection)
-- Path traversal protection
-- TLS for all external connections
-- Secrets management support (Vault, AWS Secrets Manager)
-
-**For Production Use:**
-- Use secrets manager (not env.sh)
-- Enable encryption at rest
-- Implement audit logging
-- Configure rate limiting
-- Regular security updates
-
-[Full security documentation →](SECURITY.md)
-
----
-
-## 🚢 Deployment
-
-### Docker Deployment
-
-```bash
-# Build image
-docker build -t geoqb:latest .
-
-# Run with docker-compose
-docker-compose up -d
-```
-
-### Kubernetes Deployment
-
-```bash
-# Deploy to Kubernetes
-kubectl apply -f k8s/
-```
-
-### Cloud Platforms
-
-- **AWS**: ECS/Fargate with RDS and S3
-- **Azure**: Container Instances with Azure Files
-- **GCP**: Cloud Run with Cloud Storage
-
-[Complete deployment guide →](DEPLOYMENT.md)
-
----
-
-## 🤝 Contributing
-
-We welcome contributions! GeoQB is open source (Apache 2.0 license).
-
-### Ways to Contribute
-
-- **Code**: Submit pull requests for bug fixes or features
-- **Documentation**: Improve docs, add examples, write tutorials
-- **Data Layers**: Create and share reusable layer definitions
-- **Testing**: Report bugs, suggest improvements
-- **Community**: Answer questions, help other users
-
-### Development Setup
-
-```bash
-# Clone and setup
-git clone https://github.com/GeoQB/geoqb.git
-cd geoqb/pyGeoQB
-
-# Install dev dependencies
-pip install -r requirements.txt
-pip install pytest pytest-cov black flake8
-
-# Run tests
-pytest
-
-# Format code
-black geoanalysis/
-
-# Lint
-flake8 geoanalysis/
-```
-
----
-
-## 🗺️ Roadmap
-
-### ✅ Completed (v0.1)
-- CLI tools for layer management
-- TigerGraph integration
-- H3 spatial indexing
-- OSM data integration (Overpass, Sophox)
-- Node2Vec graph analysis
-- Basic visualizations
-- Kafka streaming support
-
-### 🚧 In Progress (v0.2)
-- REST API layer
-- Web dashboard
-- Docker deployment
-- Enhanced security
-- Comprehensive documentation
-
-### 🔮 Planned (v0.3+)
-- Multi-user authentication
-- Data marketplace
-- Mobile apps
-- Real-time collaboration
-- AI-powered insights
-- Industry solution packs
-
----
-
-## 📊 Project Stats
-
-- **Lines of Code**: ~3,700+ (core modules)
-- **Dependencies**: 47 Python packages
-- **Data Sources**: OpenStreetMap, Wikidata, Data4Good, Custom
-- **Graph Database**: TigerGraph Cloud
-- **License**: Apache 2.0
-- **Started**: 2022 (Graph FOR All Hackathon)
-
----
-
-## 🌍 Community & Support
-
-### Resources
-
-- **GitHub**: [https://github.com/GeoQB/geoqb](https://github.com/GeoQB/geoqb)
-- **Devpost**: [https://devpost.com/software/geoqb](https://devpost.com/software/geoqb)
-- **Playground**: [https://github.com/GeoQB/geoqb-playground](https://github.com/GeoQB/geoqb-playground)
-- **KGC2022 Presentation**: [Link to presentation]
-
-### Getting Help
-
-- **Documentation**: Start with [QUICKSTART.md](pyGeoQB/docs/QUICKSTART.md)
-- **Issues**: [GitHub Issues](https://github.com/GeoQB/geoqb/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/GeoQB/geoqb/discussions)
-
----
-
-## 📜 License
-
-Copyright 2024 GeoQB Project
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
----
-
-## 🙏 Acknowledgments
-
-### Inspiration
-
-**Google Data Commons**: The [Data Commons Sustainability Initiative](https://blog.google/outreach-initiatives/sustainability/data-commons-sustainability/) addresses similar challenges. GeoQB can wrap layers around the Data Commons Knowledge Graph for fast integration into TigerGraph.
-
-**Terraform**: The "Write, Plan, Apply" workflow inspired our data-as-code approach to managing multi-layer graphs.
-
-### Built With
-
-- **[TigerGraph](https://www.tigergraph.com/)** - Scalable graph database
-- **[H3](https://h3geo.org/)** - Uber's hexagonal spatial indexing
-- **[OpenStreetMap](https://www.openstreetmap.org/)** - Open geospatial data
-- **[Wikidata](https://www.wikidata.org/)** - Linked open data
-- **[Facebook Data4Good](https://dataforgood.facebook.com/)** - Population density data
-- **[Confluent](https://www.confluent.io/)** - Kafka streaming platform
-
-### Team
-
-Created by Mirko Kämpf and contributors
-
-### Recognition
-
-- **Graph FOR All Hackathon** submission
-- **Knowledge Graph Conference (KGC2022)** presentation
-
----
-
-## 🚀 Get Started
-
-Ready to build spatial knowledge graphs?
+You need Linux or macOS, Python 3.10 to 3.12 and internet access. With Docker instead of
+Python: `docker compose -f demo/docker-compose.yml up -d --build` starts API, MCP server and
+dashboard in containers; see [the demo guide](demo/README.md#mit-docker) (German).
 
 ```bash
 git clone https://github.com/GeoQB/geoqb.git
-cd geoqb/pyGeoQB
-./script/bootstrap.sh env1
+cd geoqb
+demo/start.sh
 ```
 
-Read the [Quickstart Guide](pyGeoQB/docs/QUICKSTART.md) and start analyzing!
+The script installs the API and the MCP server into two virtual environments, starts the API
+at `http://127.0.0.1:8000` with a local SQLite database, creates a demo account with an API
+key and writes `.mcp.json`. Then:
 
----
+- **Ask an agent.** Start an MCP-capable agent such as Claude Code in the repository root. It
+  finds the GeoQB tools. Ask, for example, "Build a stack for Erfurt with libraries, cafés and
+  public transport and show me the best places."
+- **Use curl.** [Getting started](docs/GETTING_STARTED.md) builds a stack and runs every query
+  step by step, with real output.
+- **Run the analysis demo.** `geoqb-api/.venv/bin/python demo/analysis/run_demo.py` builds ten
+  layers for Erfurt and runs all three models (about five minutes the first time; see
+  [`demo/analysis/`](demo/analysis/), in German).
+- **Watch an agent at work.** `geoqb-mcp/.venv/bin/python demo/mcp/lernort_walkthrough.py`
+  plays a scripted analysis through the MCP server; [`demo/mcp/`](demo/mcp/) has ten of them
+  with recorded runs (in German).
+- **Open the dashboard.** Create stacks and build layers with the editor; see
+  [`geoqb-web/`](geoqb-web/).
 
-**Star ⭐ this repository if you find it useful!**
+`demo/start.sh stop` stops the API. OpenStreetMap data comes from public Overpass servers,
+which are often slow or down; [Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass)
+shows what to do.
 
-[🏠 Home](https://github.com/GeoQB/geoqb) | [📖 Docs](ARCHITECTURE.md) | [💡 Examples](pyGeoQB/examples/) | [🤝 Contribute](CONTRIBUTING.md) | [📄 License](LICENSE)
+## What you can do
+
+| Question | Query | Method |
+|---|---|---|
+| What is around this point? | `describe` | Counts and nearest places per layer |
+| How good are these places, for whom? | `score`, `top-cells`, `compare-profiles` | Gravity-based potential with a Gaussian decay, signed layer weights and profiles |
+| Is there enough supply, where is it short? | `supply-demand` | Two-step floating catchment area (Luo & Wang 2003) |
+| Who wins which share, what would a new site capture? | `huff` | Huff model (Huff 1963) |
+| How much data is there? | `stats` | Feature counts and coverage per layer |
+
+Demand (people) usually comes from your own data, uploaded as a layer of points with values.
+Results rest on straight-line distances and on assumptions such as profile weights; read
+[Methods](docs/METHODS.md) before you draw conclusions.
+
+## Documentation
+
+| | |
+|---|---|
+| [Getting started](docs/GETTING_STARTED.md) | Run the demo, build and query a stack with curl, an agent and the dashboard |
+| [Concepts](docs/CONCEPTS.md) | Stacks, layers, H3 cells, catalog, profiles, provenance |
+| [Methods](docs/METHODS.md) | How results are computed, their limits, references |
+| [API](docs/API.md) | Authentication, quotas, errors, endpoints |
+| [Agents](docs/AGENTS.md) | How agents use GeoQB through MCP |
+| [Configuration](docs/CONFIGURATION.md) | Every setting with its default |
+| [Architecture](docs/ARCHITECTURE.md) | Components, data flow, storage, relation to pyGeoQB |
+| [Deployment](docs/DEPLOYMENT.md) | State of the deployment drafts |
+| [Development](docs/DEVELOPMENT.md) | Layout, tests, lint, catalog entries |
+| [All documents](docs/README.md) | Index with audience and language |
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Releasing](RELEASING.md) ·
+[Security](SECURITY.md)
+
+## History
+
+GeoQB started at the [Graph for All hackathon](https://devpost.com/software/geoqb) in 2022 and
+was presented at the Knowledge Graph Conference 2022. The original library,
+[pyGeoQB](pyGeoQB/), defined layers as SPARQL or Overpass queries, indexed them on H3 and
+analyzed them as a multi-layer graph in TigerGraph. The current API keeps the core idea,
+layers that line up on a shared grid, without the graph database. It was inspired by the
+[Google Data Commons sustainability work](https://blog.google/outreach-initiatives/sustainability/data-commons-sustainability/)
+and by Terraform's declarative workflow. Created by Mirko Kämpf and contributors.
+
+## License and data
+
+The code is licensed under the [Apache License 2.0](LICENSE).
+
+Data from OpenStreetMap is © OpenStreetMap contributors and available under the
+[Open Database License (ODbL)](https://www.openstreetmap.org/copyright). This applies to every
+layer GeoQB builds, to every result derived from it and to the sample data in
+[`workspace/`](workspace/) and the recorded demo reports. When you show or publish results,
+credit "© OpenStreetMap contributors". Each API answer names the source and license of its
+layers in its `provenance` block.

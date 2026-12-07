@@ -1,6 +1,6 @@
 #!/bin/bash
 
-if [ "$1" -eq "" ]
+if [ -z "$1" ]
 then
    envV=env1
 else

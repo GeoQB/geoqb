@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Entry point of the GeoQB demo image (demo/docker/Dockerfile).
+#
+# "serve" (the default) starts the API and creates the demo account and an API key on
+# the first start. The other commands are run from the host with
+#   docker exec geoqb-demo geoqb-demo <command>
+# so that they talk to the API in the same container. Run "geoqb-demo help" for a list.
+set -euo pipefail
+
+ROOT=/opt/geoqb
+DATA=/data
+PORT="${GEOQB_PORT:-8000}"
+API_URL="http://127.0.0.1:${PORT}"
+API_PY="$ROOT/geoqb-api/.venv/bin/python"
+MCP_PY="$ROOT/geoqb-mcp/.venv/bin/python"
+CONTAINER="${GEOQB_CONTAINER:-geoqb-demo}"
+PUBLIC_API_URL="${GEOQB_PUBLIC_API_URL:-http://localhost:8000}"
+PUBLIC_WEB_URL="${GEOQB_PUBLIC_WEB_URL:-http://localhost:3000}"
+
+usage() {
+  cat <<EOF
+GeoQB demo container. Commands, run on your computer:
+
+  docker exec $CONTAINER geoqb-demo info                  URLs, login and demo commands
+  docker exec $CONTAINER geoqb-demo key                   the API key, for curl
+  docker exec $CONTAINER geoqb-demo analysis > report.md  location models for Erfurt
+  docker exec $CONTAINER geoqb-demo lernort > lernort.md  scripted agent: learning places
+  docker exec $CONTAINER geoqb-demo zielgruppen list      demos per target group
+  docker exec $CONTAINER geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md
+  docker exec $CONTAINER geoqb-demo mcp-config > .mcp.json   connect an agent (Claude Code)
+
+The reports go to standard output, progress to standard error. Transcripts written with
+"zielgruppen --save" stay inside the container; redirect the output instead.
+
+Other commands: serve (start the API; the default), mcp (the MCP server on stdio, used
+by the agent configuration), help. Anything else is run as a command in the container.
+EOF
+}
+
+api_is_up() {
+  "$API_PY" -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1] + "/health", timeout=3)' \
+    "$API_URL" >/dev/null 2>&1
+}
+
+require_api() {
+  if ! api_is_up; then
+    {
+      echo "The GeoQB API is not running in this container. Start the demo with"
+      echo "  docker compose -f demo/docker-compose.yml up -d"
+      echo "and run demo commands with: docker exec $CONTAINER geoqb-demo <command>"
+    } >&2
+    exit 1
+  fi
+}
+
+require_key() {
+  if [ ! -s "$DATA/api-key" ]; then
+    echo "There is no API key yet. The API creates it when it starts; see: docker logs $CONTAINER" >&2
+    exit 1
+  fi
+}
+
+# Creates the demo account and an API key on the first start and reuses them later.
+# The logic lives in demo/connect_agent.py, which demo/start.sh uses as well.
+ensure_key() {
+  "$API_PY" - "$API_URL" <<'PY'
+import sys
+
+sys.path.insert(0, "/opt/geoqb/demo")
+import connect_agent as ca  # noqa: E402
+
+api_url = sys.argv[1]
+key = ca.KEY_FILE.read_text().strip() if ca.KEY_FILE.exists() else ""
+if not key or not ca.key_works(api_url, key):
+    key = ca.create_key(api_url)
+    ca.KEY_FILE.write_text(key + "\n")
+    ca.KEY_FILE.chmod(0o600)
+PY
+}
+
+demo_login() {
+  "$API_PY" -c 'import sys; sys.path.insert(0, "/opt/geoqb/demo"); import connect_agent as c; print(c.DEMO_EMAIL + " / " + c.DEMO_PASSWORD)'
+}
+
+info() {
+  cat <<EOF
+GeoQB demo is running.
+  API:        $PUBLIC_API_URL  (schema: $PUBLIC_API_URL/openapi.json)
+  Dashboard:  $PUBLIC_WEB_URL  (login: $(demo_login))
+
+Run the demos from the repository root on your computer:
+  docker exec $CONTAINER geoqb-demo analysis > report.md
+  docker exec $CONTAINER geoqb-demo lernort > lernort.md
+  docker exec $CONTAINER geoqb-demo zielgruppen list
+
+Connect an agent such as Claude Code:
+  docker exec $CONTAINER geoqb-demo mcp-config > .mcp.json
+
+All commands: docker exec $CONTAINER geoqb-demo help
+EOF
+}
+
+serve() {
+  # An empty value would not parse as a list; keep the API's default list instead.
+  if [ -z "${OVERPASS_URLS:-}" ]; then unset OVERPASS_URLS; fi
+
+  # The secret that signs logins is created once per data volume.
+  if [ ! -s "$DATA/secret-key" ]; then
+    (umask 077 && "$API_PY" -c 'import secrets; print(secrets.token_urlsafe(48))' >"$DATA/secret-key")
+  fi
+  SECRET_KEY="$(cat "$DATA/secret-key")"
+  export SECRET_KEY
+  export DATABASE_URL="sqlite:///$DATA/geoqb-demo.db"
+  # Required by the settings but not used by the API.
+  export REDIS_URL="${REDIS_URL:-redis://localhost:6379/0}"
+  export TIGERGRAPH_HOST="${TIGERGRAPH_HOST:-localhost}"
+  export TIGERGRAPH_USERNAME="${TIGERGRAPH_USERNAME:-unused}"
+  export TIGERGRAPH_PASSWORD="${TIGERGRAPH_PASSWORD:-unused}"
+  # Generous limits, so a demo does not stop at the free plan's quota.
+  export FREE_PLAN_LAYER_LIMIT="${FREE_PLAN_LAYER_LIMIT:-500}"
+  export FREE_PLAN_QUERY_LIMIT="${FREE_PLAN_QUERY_LIMIT:-100000}"
+
+  cd "$ROOT/geoqb-api"
+  .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "$PORT" &
+  local pid=$!
+  trap 'kill -TERM "$pid" 2>/dev/null || true' TERM INT
+
+  for _ in $(seq 1 60); do
+    if api_is_up; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "The API stopped during startup." >&2
+      break
+    fi
+    sleep 1
+  done
+
+  if api_is_up && ensure_key; then
+    info
+  elif kill -0 "$pid" 2>/dev/null; then
+    echo "The API is up, but the demo account or API key could not be created." >&2
+  fi
+
+  # Wait for the API to stop, also when a signal interrupts the first wait.
+  set +e
+  local status=0
+  while kill -0 "$pid" 2>/dev/null; do
+    wait "$pid"
+    status=$?
+  done
+  exit "$status"
+}
+
+command="${1:-serve}"
+if [ "$#" -gt 0 ]; then shift; fi
+
+case "$command" in
+  serve)
+    serve
+    ;;
+  info)
+    require_api
+    info
+    ;;
+  key)
+    require_key
+    cat "$DATA/api-key"
+    ;;
+  analysis)
+    require_api
+    require_key
+    cd "$ROOT"
+    exec "$API_PY" demo/analysis/run_demo.py "$API_URL"
+    ;;
+  lernort)
+    require_api
+    require_key
+    cd "$ROOT"
+    export GEOQB_DEMO_PORT="$PORT"
+    exec "$MCP_PY" demo/mcp/lernort_walkthrough.py "$@"
+    ;;
+  zielgruppen)
+    cd "$ROOT"
+    export GEOQB_DEMO_PORT="$PORT"
+    if [ "${1:-}" != "list" ]; then
+      require_api
+      require_key
+    fi
+    exec "$MCP_PY" demo/mcp/zielgruppen.py "$@"
+    ;;
+  mcp)
+    # Standard output belongs to the MCP protocol: messages go to standard error only.
+    require_key
+    GEOQB_API_KEY="$(cat "$DATA/api-key")"
+    export GEOQB_API_URL="$API_URL" GEOQB_API_KEY
+    exec "$ROOT/geoqb-mcp/.venv/bin/geoqb-mcp"
+    ;;
+  mcp-config)
+    cat <<EOF
+{
+  "mcpServers": {
+    "geoqb": {
+      "command": "docker",
+      "args": ["exec", "-i", "$CONTAINER", "geoqb-demo", "mcp"]
+    }
+  }
+}
+EOF
+    ;;
+  help | -h | --help)
+    usage
+    ;;
+  *)
+    exec "$command" "$@"
+    ;;
+esac
