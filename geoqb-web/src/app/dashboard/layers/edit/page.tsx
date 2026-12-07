@@ -552,7 +552,7 @@ function Editor() {
             <Section
               step={2}
               title="What gets loaded"
-              subtitle="OpenStreetMap describes every place with tags: a key and a value, such as amenity = library. The layer loads every place in the stack's area that matches."
+              subtitle="OpenStreetMap describes every place with tags: a key and a value, such as amenity = library. The layer loads every matching place in the stack's area and at least 2 km around it."
             >
               <div className="space-y-5">
                 <div>
