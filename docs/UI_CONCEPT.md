@@ -161,7 +161,9 @@ Anfrage. Ändert man danach die Tags, wird die alte Vorschau als veraltet markie
 **Speichern und bauen.** "Save to library" lädt nichts. "Save and build in …" baut die
 Schicht im Stapel; der Editor verfolgt den Bau und zeigt danach die Statistik aus
 `/query/stats` (Objekte, Zellen, Abdeckung, häufigste Werte) mit Quelle, Lizenz und
-Abrufdatum. Unter "Used in" stehen alle Schichten aus dieser Definition mit Status.
+Abrufdatum. Diese Statistik lädt der Editor von selbst, nach einem Bau und beim Öffnen einer
+gebauten Schicht im Stapel (4.3); jedes Laden zählt als eine Abfrage, und der Editor sagt das
+unter den Zahlen. Unter "Used in" stehen alle Schichten aus dieser Definition mit Status.
 
 ### 4.3 Eine Schicht im Stapel bearbeiten
 
@@ -185,7 +187,8 @@ die alten, ohne Hinweis. Die Entscheidung dazu:
 
 Die Stapel-Ansicht zeigt Gebiet und Raster, je Schicht Tags, Zählweise, Status, Objektzahl,
 die Verbindung zur Bibliothek und auf Wunsch die Statistik (sie zählt als eine Abfrage und
-wird deshalb nicht automatisch geladen). Laufende Aufbauten aktualisieren sich von selbst.
+wird deshalb hier nicht automatisch geladen; anders im Editor, siehe 4.2). Laufende Aufbauten
+aktualisieren sich von selbst.
 
 ![Stapel anlegen](images/ui/new-stack.png)
 

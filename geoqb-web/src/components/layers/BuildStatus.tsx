@@ -70,7 +70,7 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
         Features, cells and coverage count the whole loaded box, which for a stack with an area
         reaches 2 km beyond it. Coverage is the share of its H3 cells that hold at least one
         feature. Low coverage can mean the topic is rare there, or that OpenStreetMap is
-        incomplete.
+        incomplete. Loading these statistics counts as one query of your plan.
       </p>
       {layer?.metadata?.source ? (
         <p className="text-xs text-gray-500">
