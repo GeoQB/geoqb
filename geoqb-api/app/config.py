@@ -53,6 +53,19 @@ class Settings(BaseSettings):
     OVERPASS_RETRY_WAIT_SECONDS: float = 10
     OVERPASS_CACHE_TTL_HOURS: int = 24
 
+    # ER1 (onboarding.guide / aims-core) data source for the Markt-Erkundung connector.
+    # ER1_API_KEY is a secret: it is sent only as a Bearer header, never stored in a
+    # layer's source_config and never returned in a response. Point ER1_API_URL at a
+    # local instance (e.g. http://localhost:8081) for development.
+    ER1_API_URL: str = "https://onboarding.guide"
+    ER1_API_KEY: str = ""
+    ER1_TIMEOUT_SECONDS: int = 30
+    ER1_PAGE_SIZE: int = 200
+    ER1_MAX_ITEMS: int = 5000
+    # A hard cap on pages fetched per build, so a small area over a large context (or a
+    # server that never signals the last page) cannot page without end.
+    ER1_MAX_PAGES: int = 50
+
     # Largest area a workspace or layer may cover
     MAX_RADIUS_KM: float = 25.0
     # Data is loaded this far beyond a workspace area, so that scores near the

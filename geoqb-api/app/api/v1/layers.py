@@ -102,6 +102,8 @@ async def create_layer(
     # query, so they must be plain identifiers; another source checks its own config.
     try:
         if source == "osm":
+            if not layer_data.tags:
+                raise ValueError("an OSM layer needs 'tags'")
             validate_tags(layer_data.tags)
         else:
             connector.validate(layer_data.source_config or {})
@@ -143,7 +145,7 @@ async def create_layer(
         workspace_id=workspace_id,
         name=layer_data.name,
         layer_type=layer_data.layer_type,
-        tags=layer_data.tags,
+        tags=layer_data.tags or {},
         bbox=bbox,
         resolution=resolution,
         polarity=layer_data.polarity,

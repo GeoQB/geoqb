@@ -11,8 +11,17 @@ this work.
 
 ### Added
 
+- **ER1 connector (Markt-Erkundung).** A layer with `source: "er1"` builds its facts from an ER1
+  context's memory items (onboarding.guide / aims-core) via `GET /memory/{ctx_id}` — paged, with a
+  `range` window and a Bearer key. Each geo-located item becomes a fact carrying its relevance as
+  the value, its time as `observed_at` and a `source_ref` link back to the ER1 item; items without
+  a coordinate or outside the layer's area are skipped and counted, duplicate items (by id) are
+  dropped, and a page cap bounds each build. The `ctx_id` must be a plain identifier.
+  `source_config` holds `{ctx_id, range}`; the base URL is the `ER1_API_URL` setting and the
+  key is the `ER1_API_KEY` setting, never stored on the layer or returned. `describe` carries
+  `source_ref` for each nearest fact. OSM and uploaded layers are unchanged.
 - **Data Market source on layers.** A layer carries a `source` — the connector that builds its
-  facts — and an optional `source_config`. `osm` is the default and the only source today; it
+  facts — and an optional `source_config`. `osm` is the default source; it
   fetches from Overpass using the layer's `tags`, as before. `POST …/layers` accepts `source`,
   returns it with `source_config`, and refuses an unknown source (422). Ingestion dispatches to
   the named connector, so adding a provider later is adding a connector, not changing the build.
@@ -395,6 +404,8 @@ this work.
   at startup, so databases from after that change keep working.
 - The Data Market source (see Added) adds the columns `source` and `source_config` to the table
   `layers`; as there are no migrations, recreate any database created before it.
+- The ER1 connector adds the column `source_ref` to the table `layer_features`; as there are no
+  migrations, recreate any database created before it.
 - The API's pinned packages changed (see Changed). `demo/start.sh` installs the API's packages
   again when `geoqb-api/requirements.txt` is newer than its last install, though only while no
   API runs, and the MCP server's when `geoqb-mcp/pyproject.toml` is newer; virtual

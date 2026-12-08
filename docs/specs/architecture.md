@@ -39,8 +39,8 @@ time *X ± y*?".
 | **Fact Layer Stack** | A stack (workspace) of layers; each layer is facts (points) on an H3 grid | **Built** | `Workspace`, `Layer`, `LayerFeature` (`app/models.py`) |
 | **Geo-Relevanz Scoring** | Gravity potential and ranking across all layers of a stack | **Built** | `load_stack`, `score_location`, `top_cells`, `potential_grid` (`app/services/query.py`), the overlay map |
 | **…and Tracking** | Facts carry a time; queries filter to a window; latest position per entity | **Built** | `LayerFeature.observed_at`/`entity_id`, the time filter, `GET …/query/positions` |
-| **Fact Layers from Data Market ← OSM** | Layers built from a data provider | **Partly built** | OSM via Overpass only (`OSM_SOURCE`); the layer library is a first "market", multi-provider is open |
-| **Geo-Relevanz Extraktion → Personal Fact Layer** | Turn ER1 items (observations/ideas/contacts) into scored, linked geo-facts | **Specified, not built** | none yet; see [Geo-Relevanz Extraktion](geo-relevanz.md) (research done) and [Markt-Erkundung](markt-erkundung.md) |
+| **Fact Layers from Data Market ← OSM** | Layers built from a data provider | **Built** | a source registry of connectors (`app/services/connectors`): OSM (Overpass) and ER1; a layer names its `source`. More providers (e.g. KafScale streaming) open |
+| **Geo-Relevanz Extraktion → Personal Fact Layer** | Turn ER1 items (observations/ideas/contacts) into scored, linked geo-facts | **Partly built** | the ER1 connector pulls a context's memory items (`source="er1"`, each fact keeps a `source_ref`); geocoding/tagging/verification is still the [Geo-Relevanz Extraktion](geo-relevanz.md) SPEC (research done). See [Markt-Erkundung](markt-erkundung.md) |
 | **MCP Server** | Agent interface over the API | **Built** | `geoqb-mcp/` |
 | **Knowledge / Data Manager Agent** | Agents with skills over GeoQB | **Open** | not built |
 

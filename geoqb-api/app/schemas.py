@@ -182,7 +182,8 @@ class LayerCreate(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=255)
     layer_type: str = Field(..., min_length=1, max_length=100)
-    tags: Dict[str, str] = Field(..., min_items=1)
+    # Required for an OSM layer (enforced in create_layer); omitted for other sources.
+    tags: Optional[Dict[str, str]] = Field(None, min_items=1)
     # May be omitted when the workspace defines an area
     bbox: Optional[List[float]] = Field(
         None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
