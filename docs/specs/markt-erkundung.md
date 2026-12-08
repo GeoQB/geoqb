@@ -2,8 +2,11 @@
 
 **Status:** The ER1 connector is built — `source="er1"` layers pull an ER1 context's memory items
 from onboarding.guide (aims-core) `GET /memory/{ctx_id}`, each fact keeping a `source_ref`. The
-adapter maps the item fields by key (the aims-core OpenAPI does not pin them); a live run against
-real data may refine it. Remaining: per-workspace ER1 credentials, caching, and the MCP tool.
+adapter maps the item fields by key. A live run confirmed the real shape — `location_lat`/
+`location_lon` (often `0,0` = no location), `created_at`, `description`/`transcript`, a `tags`
+list, and no relevance score — and the adapter now matches it; so most memories are non-geo and
+their geo-relevance comes from the [Geo-Relevanz Extraktion](geo-relevanz.md) layer, not this
+connector. Remaining: per-workspace ER1 credentials, caching, and the MCP tool.
 **Where:** geoqb-api (model, a connector, the build task, create/query) + geoqb-mcp. Additive.
 **Feature name:** *Markt-Erkundung* — exploring a market or area by pulling **geo-relevant,
 scored, linked facts** onto the map so the user can focus on what matters now. ER1 is its first

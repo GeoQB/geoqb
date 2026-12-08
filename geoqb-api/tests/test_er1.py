@@ -389,3 +389,61 @@ def test_stream_respects_max_pages(monkeypatch):
     list(connector.stream_geofacts({"ctx_id": "c"}, AREA, None, None))
     assert len(calls) == 2  # capped at ER1_MAX_PAGES
     assert connector.provenance()["truncated"] is True
+
+
+# --- the real aims-core memory shape (sanitized), confirmed against a live context ---
+
+ER1_MEMORY_NOGEO = {
+    "id": "mem-nogeo",
+    "context_id": "ctx",
+    "created_at": "2026-12-08T05:00:26Z",
+    "description": "Process step: deposited files on a branch.",
+    "transcript": "Process step: deposited files on a branch.",
+    "tags": ["process-step", "pipeline:task", "project:demo"],
+    "location_lat": 0.0,
+    "location_lon": 0.0,
+    "type": "process-step",
+    "media_type": "mixed",
+}
+ER1_MEMORY_GEO = {
+    "id": "mem-geo",
+    "context_id": "ctx",
+    "created_at": "2026-12-07T09:30:00Z",
+    "description": "Field note near the city library.",
+    "tags": ["observation", "topic:library"],
+    "location_lat": 50.978,
+    "location_lon": 11.029,
+    "type": "observation",
+}
+
+
+def test_adapt_real_aimscore_shape():
+    # A non-geo process memory (location_lat/lon == 0) is not a fact.
+    assert er1._adapt(ER1_MEMORY_NOGEO) is None
+    # A geo-located memory maps using aims-core's real field names.
+    f = er1._adapt(ER1_MEMORY_GEO)
+    assert (f.lat, f.lon) == (50.978, 11.029)
+    assert f.source_type == "er1"
+    assert f.source_id == "mem-geo"
+    assert f.source_ref == "mem-geo"  # no url field -> the id
+    assert f.name == "Field note near the city library."  # from description
+    assert f.observed_at.isoformat().startswith("2026-12-07T09:30:00")
+    assert f.tags == {"tags": ["observation", "topic:library"]}
+    assert f.value == 1.0  # aims-core memories carry no relevance -> default
+
+
+def test_stream_real_memories_key_skips_null_island(monkeypatch):
+    page = {
+        "context_id": "ctx",
+        "limit": 3,
+        "memories": [ER1_MEMORY_NOGEO, ER1_MEMORY_GEO],
+        "next_offset": None,
+    }
+    _install(monkeypatch, [(200, page)])
+    conn = er1.ER1Connector()
+    facts = list(conn.stream_geofacts({"ctx_id": "ctx"}, AREA, None, None))
+    assert [f.source_id for f in facts] == ["mem-geo"]  # the (0,0) memory is skipped
+    prov = conn.provenance()
+    assert prov["items_seen"] == 2
+    assert prov["items_kept"] == 1
+    assert prov["items_skipped"] == 1

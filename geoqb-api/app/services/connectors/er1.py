@@ -11,11 +11,12 @@ the response carrying ``next_offset`` (null on the last page), a ``range`` windo
 setting, never the layer's ``source_config`` (the key rides along as a Bearer header,
 so a per-layer URL would leak it); the key is ``ER1_API_KEY``.
 
-The memory-item fields are read by key with a few aliases (aims-core's OpenAPI does
-not pin them), matching the Markt-Erkundung contract: a coordinate, a relevance
-(``value``), a title, a link (``source_ref``), an ``observed_at`` time and attributes
-(``tags``). An item without a usable coordinate, or one outside the layer's area, is
-skipped and counted in the provenance.
+The memory-item fields are read by key with aliases. Confirmed against a live context,
+aims-core items carry ``location_lat``/``location_lon`` (``0, 0`` when unset),
+``created_at``, ``description``/``transcript`` and a ``tags`` list, and no relevance
+score — so most memories are non-geo, and their geo-relevance comes from the extraction
+layer, not this connector. An item without a usable coordinate, or one outside the
+layer's area, is skipped and counted in the provenance.
 """
 
 from __future__ import annotations
@@ -60,11 +61,12 @@ def _first(data: dict, keys):
 def _coordinate(item: dict):
     """A ``(lat, lon)`` from a memory item, or None.
 
-    Accepts flat keys, a nested ``location``/``geo`` object, or a GeoJSON
-    ``[lon, lat]`` pair.
+    Accepts aims-core's flat ``location_lat``/``location_lon`` (and ``lat``/``lon``
+    aliases), a nested ``location``/``geo`` object, or a GeoJSON ``[lon, lat]`` pair.
+    aims-core stores ``(0, 0)`` for a memory with no location, which is treated as unset.
     """
-    lat = _first(item, ("lat", "latitude"))
-    lon = _first(item, ("lon", "lng", "longitude"))
+    lat = _first(item, ("location_lat", "lat", "latitude"))
+    lon = _first(item, ("location_lon", "lon", "lng", "longitude"))
     if lat is None or lon is None:
         location = _first(
             item, ("location", "geo", "coordinates", "coordinate", "position")
@@ -77,9 +79,12 @@ def _coordinate(item: dict):
     if lat is None or lon is None:
         return None
     try:
-        return float(lat), float(lon)
+        lat, lon = float(lat), float(lon)
     except (TypeError, ValueError):
         return None
+    if lat == 0.0 and lon == 0.0:  # aims-core's "no location"
+        return None
+    return lat, lon
 
 
 def _parse_time(value) -> Optional[datetime]:
@@ -123,7 +128,12 @@ def _adapt(item: dict) -> Optional[GeoFact]:
         _first(item, ("observed_at", "timestamp", "created_at", "date", "time"))
     )
     attributes = _first(item, ("attributes", "metadata", "tags"))
-    tags = attributes if isinstance(attributes, dict) else None
+    if isinstance(attributes, dict):
+        tags = attributes
+    elif isinstance(attributes, list):
+        tags = {"tags": attributes}  # aims-core returns tags as a list of strings
+    else:
+        tags = None
 
     source_id = str(item_id) if item_id is not None else f"{lat:.6f},{lon:.6f}"
     source_ref = str(url) if url else (str(item_id) if item_id is not None else None)
