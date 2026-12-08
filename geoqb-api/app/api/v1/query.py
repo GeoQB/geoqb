@@ -1,6 +1,7 @@
 """Query endpoints over the layers of a workspace."""
 
 import uuid
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -46,8 +47,8 @@ def _get_workspace(db: Session, user: User, workspace_id: str) -> Workspace:
     return workspace
 
 
-def _prepare(db: Session, user: User, workspace_id: str, kind: str):
-    """Check ownership and quota, record the query and load the stack."""
+def _charge_query(db: Session, user: User, workspace_id: str, kind: str) -> Workspace:
+    """Check ownership and quota and record the query."""
     workspace = _get_workspace(db, user, workspace_id)
 
     quota_ok, error_msg = check_query_quota(db, user)
@@ -65,8 +66,44 @@ def _prepare(db: Session, user: User, workspace_id: str, kind: str):
         )
     )
     db.commit()
+    return workspace
 
-    indexes, notes = query_service.load_stack(db, workspace)
+
+def _time_filter_params(
+    at: Optional[datetime] = Query(
+        default=None,
+        description="As-of time (ISO 8601). Facts are filtered to a window around it.",
+    ),
+    window_s: int = Query(
+        default=0,
+        ge=0,
+        description="Half-width in seconds: facts observed within at +/- window_s.",
+    ),
+    include_timeless: bool = Query(
+        default=True,
+        description="Also keep facts with no observation time (OSM, untimed uploads).",
+    ),
+) -> dict:
+    """Parse the optional time-window filter; normalize the time to naive UTC."""
+    if at is not None and at.tzinfo is not None:
+        at = at.astimezone(timezone.utc).replace(tzinfo=None)
+    return {"at": at, "window_s": window_s, "include_timeless": include_timeless}
+
+
+def _prepare(
+    db: Session,
+    user: User,
+    workspace_id: str,
+    kind: str,
+    at: Optional[datetime] = None,
+    window_s: int = 0,
+    include_timeless: bool = True,
+):
+    """Check ownership and quota, record the query and load the stack."""
+    workspace = _charge_query(db, user, workspace_id, kind)
+    indexes, notes = query_service.load_stack(
+        db, workspace, at, window_s, include_timeless
+    )
     return workspace, indexes, notes
 
 
@@ -203,6 +240,7 @@ async def delete_profile(
 async def describe_location(
     workspace_id: str,
     request: DescribeRequest,
+    time: dict = Depends(_time_filter_params),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -212,7 +250,9 @@ async def describe_location(
     For every layer: how many features lie within radius_m, how far away the
     nearest one is, and the three nearest features.
     """
-    workspace, indexes, notes = _prepare(db, current_user, workspace_id, "describe")
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "describe", **time
+    )
     layers = query_service.describe_location(
         indexes, request.lat, request.lon, request.radius_m
     )
@@ -230,6 +270,7 @@ async def describe_location(
 async def score_locations(
     workspace_id: str,
     request: ScoreRequest,
+    time: dict = Depends(_time_filter_params),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -239,7 +280,9 @@ async def score_locations(
     Uses the weights of the named profile if one is given, otherwise the weight
     and polarity of each layer.
     """
-    workspace, indexes, notes = _prepare(db, current_user, workspace_id, "score")
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "score", **time
+    )
     weights = query_service.resolve_weights(
         indexes, _profile_weights(db, workspace, request.profile), request.weights
     )
@@ -279,6 +322,7 @@ async def top_cells(
     layer_id: Optional[str] = Query(
         default=None, description="Rank by this layer only"
     ),
+    time: dict = Depends(_time_filter_params),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -290,7 +334,9 @@ async def top_cells(
     returns the top ones with their coordinates and the contribution of each
     layer. Cells farther from every feature are not ranked.
     """
-    workspace, indexes, notes = _prepare(db, current_user, workspace_id, "top-cells")
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "top-cells", **time
+    )
     selected = indexes
     if layer_id is not None:
         selected = [index for index in indexes if index.layer.id == layer_id]
@@ -512,6 +558,7 @@ async def huff(
 @router.get("/{workspace_id}/query/stats")
 async def stats(
     workspace_id: str,
+    time: dict = Depends(_time_filter_params),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -523,10 +570,43 @@ async def stats(
     coverage can mean the topic is rare there or that OpenStreetMap is
     incomplete.
     """
-    workspace, indexes, notes = _prepare(db, current_user, workspace_id, "stats")
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "stats", **time
+    )
     return _envelope(
         workspace,
         indexes,
         notes,
         layers=[query_service.layer_stats(index) for index in indexes],
     )
+
+
+@router.get("/{workspace_id}/query/positions")
+async def positions(
+    workspace_id: str,
+    layer_id: Optional[str] = Query(
+        default=None, description="Only facts of this layer"
+    ),
+    at: Optional[datetime] = Query(
+        default=None, description="As of this time (ISO 8601); default is the latest"
+    ),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    The latest position of each entity, as of a time.
+
+    For fact layers whose points carry an entity_id and observation times (an
+    uploaded fleet or set of assets): returns one point per entity_id, the most
+    recent one at or before `at` (or the latest overall when `at` is omitted).
+    Points without an entity_id are left out.
+    """
+    workspace = _charge_query(db, current_user, workspace_id, "positions")
+    if at is not None and at.tzinfo is not None:
+        at = at.astimezone(timezone.utc).replace(tzinfo=None)
+    return {
+        "workspace_id": workspace.id,
+        "workspace_name": workspace.name,
+        "at": at.isoformat() if at else None,
+        "positions": query_service.latest_positions(db, workspace, layer_id, at),
+    }

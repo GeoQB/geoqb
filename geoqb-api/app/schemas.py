@@ -1,6 +1,6 @@
 """Pydantic schemas for request/response validation."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Optional, List, Dict, Any
 from pydantic import (
     BaseModel,
@@ -473,6 +473,18 @@ class UploadFeature(BaseModel):
     # Bounded, so that the sum of up to 50 000 values stays a finite number
     value: FiniteFloat = Field(default=1.0, ge=0, le=MAX_VALUE)
     name: Optional[str] = Field(None, max_length=255)
+    # When this point was observed or valid (UTC). Optional; absent means timeless.
+    observed_at: Optional[datetime] = None
+    # Identifies the thing this point is about across time (vehicle, drone, asset).
+    entity_id: Optional[str] = Field(None, max_length=64)
+
+    @validator("observed_at")
+    def _observed_at_naive_utc(cls, value):
+        # Store times as naive UTC, like the rest of the codebase, so a tz-aware
+        # input compares correctly with stored observation times.
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value
 
 
 class LayerUpload(BaseModel):

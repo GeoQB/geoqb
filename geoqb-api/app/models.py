@@ -200,6 +200,12 @@ class LayerFeature(Base):
     # Size of the feature: capacity, attractiveness or number of people
     value = Column(Float, default=1.0, nullable=False)
     tags = Column(JSON, nullable=True)
+    # When the fact was observed or valid (UTC); NULL for timeless facts (OSM, or
+    # an upload without a time). Lets queries filter facts to a time window.
+    observed_at = Column(DateTime, nullable=True)
+    # The thing a fact is about across time (a vehicle, a drone, an asset), for
+    # trajectories and the latest-position query.
+    entity_id = Column(String(64), nullable=True, index=True)
 
     layer = relationship("Layer", back_populates="features")
 

@@ -247,6 +247,8 @@ async def upload_layer(
                 h3_index=h3_index,
                 value=feature.value,
                 tags=None,
+                observed_at=feature.observed_at,
+                entity_id=feature.entity_id,
             )
         )
 
