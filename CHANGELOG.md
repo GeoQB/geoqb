@@ -13,10 +13,12 @@ this work.
 
 - **ER1 connector (Markt-Erkundung).** A layer with `source: "er1"` builds its facts from an ER1
   context's memory items (onboarding.guide / aims-core) via `GET /memory/{ctx_id}` — paged, with a
-  `range` window and a Bearer key. Each geo-located item becomes a fact carrying its relevance as
-  the value, its time as `observed_at` and a `source_ref` link back to the ER1 item; items without
-  a coordinate or outside the layer's area are skipped and counted, duplicate items (by id) are
-  dropped, and a page cap bounds each build. The `ctx_id` must be a plain identifier.
+  `range` window and a Bearer key. aims-core exposes the coordinate as
+  `location_lat`/`location_lon` (`0,0` means no location); each geo-located item becomes a fact
+  carrying its `description` as the name, its `created_at` as `observed_at`, its tag list, and a
+  `source_ref` back to the item. aims-core memories carry no relevance score, so the value
+  defaults to 1. Items without a coordinate or outside the layer's area are skipped and counted,
+  duplicate items (by id) are dropped, and a page cap bounds each build. The `ctx_id` must be a plain identifier.
   `source_config` holds `{ctx_id, range}`; the base URL is the `ER1_API_URL` setting and the
   key is the `ER1_API_KEY` setting, never stored on the layer or returned. `describe` carries
   `source_ref` for each nearest fact. OSM and uploaded layers are unchanged.
