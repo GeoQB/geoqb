@@ -212,6 +212,9 @@ class LayerFeature(Base):
     # The thing a fact is about across time (a vehicle, a drone, an asset), for
     # trajectories and the latest-position query.
     entity_id = Column(String(64), nullable=True, index=True)
+    # A link back to the fact's real context for connector-sourced facts, e.g. the
+    # URL of an ER1 memory item. NULL for OSM and uploaded facts.
+    source_ref = Column(String(1024), nullable=True)
 
     layer = relationship("Layer", back_populates="features")
 

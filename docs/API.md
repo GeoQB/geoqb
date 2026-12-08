@@ -290,8 +290,10 @@ marks uploaded layers), `tags`, `bbox` (`[lat_min, lon_min, lat_max, lon_max]`, 
 first, unlike GeoJSON; optional with a workspace area), `resolution` (9; a workspace's
 resolution replaces it), `polarity` (`positive`), `weight` (1, 0 to 100), `reach_m`,
 `max_count` (3, 1 to 5), `value_tag`, `source` (the Data Market connector that builds the
-layer; `osm` by default and the only source today — an unknown one is refused, 422) and
-`source_config` (another connector's query; unused by OSM, which uses `tags`).
+layer: `osm` (default) or `er1`; an unknown one is refused, 422) and `source_config` (the
+connector's query). For `source: "er1"` the layer needs no `tags`; `source_config` carries
+`{ctx_id, range}`, the facts come from an ER1 context's memory items (the `ER1_API_URL` service),
+and each keeps a `source_ref` link back to its item, surfaced in `describe`.
 
 Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
 `{lat, lon, value, name}`, each with an optional `observed_at` (an ISO 8601 UTC time) and

@@ -1,6 +1,9 @@
 # SPEC — Markt-Erkundung (Market Exploration): fact layers from ER1
 
-**Status:** Draft for review. No code until approved.
+**Status:** The ER1 connector is built — `source="er1"` layers pull an ER1 context's memory items
+from onboarding.guide (aims-core) `GET /memory/{ctx_id}`, each fact keeping a `source_ref`. The
+adapter maps the item fields by key (the aims-core OpenAPI does not pin them); a live run against
+real data may refine it. Remaining: per-workspace ER1 credentials, caching, and the MCP tool.
 **Where:** geoqb-api (model, a connector, the build task, create/query) + geoqb-mcp. Additive.
 **Feature name:** *Markt-Erkundung* — exploring a market or area by pulling **geo-relevant,
 scored, linked facts** onto the map so the user can focus on what matters now. ER1 is its first

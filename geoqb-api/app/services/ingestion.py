@@ -90,8 +90,17 @@ def ingest_layer_task(layer_id: str, db: Session):
                     lat=fact.lat,
                     lon=fact.lon,
                     h3_index=h3_index,
-                    value=feature_value(fact.tags, layer.value_tag),
+                    # A value tag reads the size from the tags (OSM); otherwise the
+                    # connector's own value is used (e.g. an ER1 relevance score).
+                    value=(
+                        feature_value(fact.tags, layer.value_tag)
+                        if layer.value_tag
+                        else fact.value
+                    ),
                     tags=fact.tags,
+                    observed_at=fact.observed_at,
+                    entity_id=fact.entity_id,
+                    source_ref=fact.source_ref,
                 )
             )
             feature_count += 1
@@ -100,14 +109,15 @@ def ingest_layer_task(layer_id: str, db: Session):
         layer.status = LayerStatus.COMPLETED
         layer.feature_count = feature_count
         layer.ingestion_completed_at = datetime.utcnow()
-        layer.extra_metadata = {
-            "source": provenance["source"],
-            "license": provenance["license"],
-            "fetched_at": provenance["fetched_at"].isoformat(),
-            "from_cache": provenance["from_cache"],
-            "cell_count": len(cells),
-            "h3_resolution": layer.resolution,
-        }
+        # Start from the connector's provenance (source, license, from_cache, and any
+        # source-specific counts) and add the grid facts. fetched_at is a datetime;
+        # store it as an ISO string so the metadata stays JSON-serialisable.
+        metadata = dict(provenance)
+        fetched_at = metadata.get("fetched_at")
+        metadata["fetched_at"] = fetched_at.isoformat() if fetched_at else None
+        metadata["cell_count"] = len(cells)
+        metadata["h3_resolution"] = layer.resolution
+        layer.extra_metadata = metadata
         db.commit()
 
     except Exception as e:

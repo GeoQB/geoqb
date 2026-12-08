@@ -218,9 +218,10 @@ def _feature_summary(distance: float, feature: LayerFeature) -> dict:
             feature.observed_at.isoformat() if feature.observed_at else None
         ),
         "entity_id": feature.entity_id,
+        "source_ref": feature.source_ref,
         "osm_url": (
             f"https://www.openstreetmap.org/{feature.osm_type}/{feature.osm_id}"
-            if feature.osm_type != "upload"
+            if feature.osm_type in ("node", "way", "relation")
             else None
         ),
     }
