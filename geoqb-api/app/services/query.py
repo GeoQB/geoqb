@@ -19,7 +19,7 @@ from app.services.geo import (
     haversine_m,
 )
 from app.services import potential
-from app.services.ingestion import OSM_LICENSE, OSM_SOURCE
+from app.services.connectors.osm import OSM_LICENSE, OSM_SOURCE
 
 DEFAULT_RESOLUTION = 9
 MAX_CANDIDATE_CELLS = 50_000
