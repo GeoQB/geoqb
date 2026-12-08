@@ -1,0 +1,22 @@
+# A single-replica GeoQB stack backed by SQLite on a PersistentVolume.
+# Build and load the geoqb-api / geoqb-web images into the cluster (or set
+# spec.api.image / spec.web.image to your registry path) before applying.
+apiVersion: geoqb.io/v1alpha1
+kind: GeoQB
+metadata:
+  name: geoqb-sample
+spec:
+  database:
+    type: SQLite
+    sqlite:
+      size: 1Gi
+  api:
+    image: geoqb-api:latest
+  web:
+    image: geoqb-web:latest
+  config:
+    # Generous demo quotas, matching the docker-compose demo.
+    freePlanLayerLimit: 500
+    freePlanQueryLimit: 100000
+  ingress:
+    enabled: false

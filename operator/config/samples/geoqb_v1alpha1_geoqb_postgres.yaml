@@ -1,0 +1,33 @@
+# A production-shaped GeoQB stack: external Postgres, 2 API replicas, Ingress.
+# Create the referenced Secret first, e.g.:
+#   kubectl create secret generic geoqb-db \
+#     --from-literal=url='postgresql+psycopg://user:pass@postgres:5432/geoqb'
+apiVersion: geoqb.io/v1alpha1
+kind: GeoQB
+metadata:
+  name: geoqb-prod
+spec:
+  database:
+    type: Postgres
+    postgres:
+      urlSecretRef:
+        name: geoqb-db
+        key: url
+  api:
+    image: registry.example.com/geoqb-api:latest
+    replicas: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+  web:
+    image: registry.example.com/geoqb-web:latest
+    replicas: 2
+  ingress:
+    enabled: true
+    className: nginx
+    host: geoqb.example.com
+    apiHost: api.geoqb.example.com
+    tlsSecretName: geoqb-tls
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod

@@ -1,0 +1,240 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: geoqbs.geoqb.io
+spec:
+  group: geoqb.io
+  names:
+    kind: GeoQB
+    listKind: GeoQBList
+    plural: geoqbs
+    singular: geoqb
+    shortNames:
+      - gq
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: DB
+          type: string
+          jsonPath: .spec.database.type
+        - name: API
+          type: string
+          jsonPath: .status.api.ready
+        - name: Web
+          type: string
+          jsonPath: .status.web.ready
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: GeoQB runs and manages a GeoQB stack (API + dashboard) on Kubernetes.
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - database
+              properties:
+                api:
+                  description: API configures the FastAPI backend (geoqb-api).
+                  type: object
+                  properties:
+                    image:
+                      type: string
+                    replicas:
+                      type: integer
+                      format: int32
+                      minimum: 0
+                    serviceType:
+                      type: string
+                    resources:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                    env:
+                      type: array
+                      items:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                web:
+                  description: Web configures the Next.js dashboard (geoqb-web).
+                  type: object
+                  properties:
+                    image:
+                      type: string
+                    replicas:
+                      type: integer
+                      format: int32
+                      minimum: 0
+                    serviceType:
+                      type: string
+                    resources:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                    env:
+                      type: array
+                      items:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                database:
+                  description: Database selects and configures the database.
+                  type: object
+                  required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - Postgres
+                        - SQLite
+                    postgres:
+                      type: object
+                      required:
+                        - urlSecretRef
+                      properties:
+                        urlSecretRef:
+                          type: object
+                          required:
+                            - key
+                          properties:
+                            name:
+                              type: string
+                            key:
+                              type: string
+                            optional:
+                              type: boolean
+                    sqlite:
+                      type: object
+                      properties:
+                        storageClassName:
+                          type: string
+                        size:
+                          anyOf:
+                            - type: integer
+                            - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        path:
+                          type: string
+                ingress:
+                  description: Ingress optionally exposes the stack outside the cluster.
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                    className:
+                      type: string
+                    host:
+                      type: string
+                    apiHost:
+                      type: string
+                    tlsSecretName:
+                      type: string
+                    annotations:
+                      type: object
+                      additionalProperties:
+                        type: string
+                config:
+                  description: Config holds non-image application settings.
+                  type: object
+                  properties:
+                    secretKeyRef:
+                      type: object
+                      required:
+                        - key
+                      properties:
+                        name:
+                          type: string
+                        key:
+                          type: string
+                        optional:
+                          type: boolean
+                    overpassUrls:
+                      type: array
+                      items:
+                        type: string
+                    corsOrigins:
+                      type: array
+                      items:
+                        type: string
+                    freePlanLayerLimit:
+                      type: integer
+                      format: int32
+                    freePlanQueryLimit:
+                      type: integer
+                      format: int32
+                    apiBaseUrl:
+                      type: string
+                    extraEnv:
+                      type: array
+                      items:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                observedGeneration:
+                  type: integer
+                  format: int64
+                api:
+                  type: object
+                  properties:
+                    ready:
+                      type: integer
+                      format: int32
+                    desired:
+                      type: integer
+                      format: int32
+                web:
+                  type: object
+                  properties:
+                    ready:
+                      type: integer
+                      format: int32
+                    desired:
+                      type: integer
+                      format: int32
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - lastTransitionTime
+                      - message
+                      - reason
+                      - status
+                      - type
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys:
+                    - type
