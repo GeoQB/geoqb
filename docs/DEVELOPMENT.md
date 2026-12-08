@@ -131,7 +131,7 @@ root, after `demo/start.sh`):
 geoqb-api/.venv/bin/python -c 'import sqlite3; [print(r[0]) for r in sqlite3.connect("demo/.data/geoqb-demo.db").execute("SELECT email FROM users")]'
 
 # set a new password for one of them
-EMAIL="demo@geoqb.local.example.com"
+EMAIL="demo@geoqb.io"
 NEWPASS="choose-a-new-password"
 HASH=$(geoqb-api/.venv/bin/python -c 'import sys;from passlib.context import CryptContext;print(CryptContext(schemes=["bcrypt"],deprecated="auto").hash(sys.argv[1]))' "$NEWPASS")
 geoqb-api/.venv/bin/python -c "import sqlite3,sys;c=sqlite3.connect('demo/.data/geoqb-demo.db');n=c.execute('UPDATE users SET password_hash=? WHERE email=?',(sys.argv[1],sys.argv[2])).rowcount;c.commit();print('rows updated:',n)" "$HASH" "$EMAIL"

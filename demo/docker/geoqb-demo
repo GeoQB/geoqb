@@ -80,6 +80,11 @@ if not key or not ca.key_works(api_url, key):
 PY
 }
 
+# Make sure the demo login exists and matches the current credentials.
+ensure_demo_user() {
+  "$API_PY" "$ROOT/demo/ensure_demo_user.py"
+}
+
 demo_login() {
   "$API_PY" -c 'import sys; sys.path.insert(0, "/opt/geoqb/demo"); import connect_agent as c; print(c.DEMO_EMAIL + " / " + c.DEMO_PASSWORD)'
 }
@@ -136,6 +141,9 @@ serve() {
     sleep 1
   done
 
+  if api_is_up; then
+    ensure_demo_user || echo "Warning: could not ensure the demo login." >&2
+  fi
   if api_is_up && ensure_key; then
     info
   elif kill -0 "$pid" 2>/dev/null; then

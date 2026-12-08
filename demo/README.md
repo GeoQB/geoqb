@@ -119,7 +119,7 @@ GeoQB-Werkzeuge und auf alle Stapel des Demo-Kontos.
 | | |
 |---|---|
 | API | `http://127.0.0.1:8000`, Schema unter `/openapi.json` |
-| Demo-Konto für das Dashboard | `demo@geoqb.local.example.com`, Passwort `geoqb-local-demo` |
+| Demo-Konto für das Dashboard | `demo@geoqb.io`, Passwort `demodemo` |
 | Daten, API-Key, Protokoll | `demo/.data/` (`geoqb-demo.db`, `api-key`, `api.log`) |
 
 `demo/.data/` und `.mcp.json` enthalten den API-Key und sind von git ausgenommen.

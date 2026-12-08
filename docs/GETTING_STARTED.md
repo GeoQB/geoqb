@@ -59,7 +59,7 @@ Installing the MCP server (first run only) ...
 Starting the GeoQB API at http://127.0.0.1:8000 ...
 Agent access is set up: /path/to/geoqb/.mcp.json
 Start your agent in the repository root to use the GeoQB tools.
-Dashboard login: demo@geoqb.local.example.com / geoqb-local-demo
+Dashboard login: demo@geoqb.io / demodemo
 ```
 
 The script
@@ -68,8 +68,8 @@ The script
    needs newer packages than the API, so they must stay separate),
 2. starts the API on `http://127.0.0.1:8000` with a SQLite database in `demo/.data/` (log:
    `demo/.data/api.log`),
-3. creates the demo account `demo@geoqb.local.example.com` with the password
-   `geoqb-local-demo`, issues an API key (stored in `demo/.data/api-key`) and writes
+3. creates the demo account `demo@geoqb.io` with the password
+   `demodemo`, issues an API key (stored in `demo/.data/api-key`) and writes
    `.mcp.json` in the repository root.
 
 The first run takes about a minute; later runs start in seconds, unless the packages changed.
@@ -182,7 +182,7 @@ J='Content-Type: application/json'
 
 ```bash
 TOKEN=$(curl -s -X POST $B/auth/login -H "$J" \
-  -d '{"email": "demo@geoqb.local.example.com", "password": "geoqb-local-demo"}' \
+  -d '{"email": "demo@geoqb.io", "password": "demodemo"}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 ```
 
@@ -500,8 +500,8 @@ npm ci
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-Open `http://localhost:3000/auth/login` and log in with `demo@geoqb.local.example.com` /
-`geoqb-local-demo`. The dashboard lists the demo stacks with their layers; **Set up the
+Open `http://localhost:3000/auth/login` and log in with `demo@geoqb.io` /
+`demodemo`. The dashboard lists the demo stacks with their layers; **Set up the
 example** on the overview adds the example stack; **Layer library** in the side bar leads to
 the catalog and the editor. The first page load
 compiles the app and can take half a minute. Use `localhost:3000`, not `127.0.0.1:3000`: the

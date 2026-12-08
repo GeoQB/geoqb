@@ -189,6 +189,12 @@ this work.
 
 ### Changed
 
+- **Demo login.** The demo account is now `demo@geoqb.io` / `demodemo` (was
+  `demo@geoqb.local.example.com` / `geoqb-local-demo`). `demo/start.sh` and the Docker entrypoint
+  run `demo/ensure_demo_user.py` on each start: it creates the account or, if it exists, updates
+  its password to match — writing the bcrypt hash straight to the SQLite database, so changing the
+  demo credentials never leaves a stale account that blocks a later login. `connect_agent.py` no
+  longer fails if the account already exists.
 - `PATCH /workspaces/{id}/layers/{layer_id}` checks new tags and a new `bbox` as on creation,
   the area limit of 54.5 km included (422), and sets `metadata.needs_rebuild` when tags, area,
   resolution or `value_tag` change; the layer keeps its features, which count as before, until

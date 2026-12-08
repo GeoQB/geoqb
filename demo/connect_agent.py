@@ -18,9 +18,12 @@ DATA = ROOT / "demo" / ".data"
 KEY_FILE = DATA / "api-key"
 MCP_CONFIG = ROOT / ".mcp.json"
 
-# A local account for demos. The API only listens on 127.0.0.1.
-DEMO_EMAIL = "demo@geoqb.local.example.com"
-DEMO_PASSWORD = "geoqb-local-demo"
+# A local account for demos (the API only listens on 127.0.0.1). The password is kept
+# in step with the database by demo/ensure_demo_user.py on each start, so it can change
+# here without a stale account blocking a later login.
+DEMO_EMAIL = "demo@geoqb.io"
+DEMO_PASSWORD = "demodemo"
+DEMO_NAME = "GeoQB Demo"
 
 
 def key_works(api_url: str, key: str) -> bool:
@@ -37,10 +40,13 @@ def create_key(api_url: str) -> str:
     if login.status_code != 200:
         signup = httpx.post(
             f"{base}/auth/signup",
-            json={**credentials, "full_name": "GeoQB Demo"},
+            json={**credentials, "full_name": DEMO_NAME},
             timeout=30,
         )
-        signup.raise_for_status()
+        # 400 means the account already exists (ensure_demo_user may have made it);
+        # only another failure is fatal. Either way, log in again.
+        if signup.status_code not in (200, 201, 400):
+            signup.raise_for_status()
         login = httpx.post(f"{base}/auth/login", json=credentials, timeout=30)
     login.raise_for_status()
     token = login.json()["access_token"]
@@ -84,7 +90,8 @@ def main() -> None:
             "with error 401 for an old key."
         )
     print("Start your agent in the repository root to use the GeoQB tools.")
-    print(f"Dashboard login: {DEMO_EMAIL} / {DEMO_PASSWORD}")
+    # The demo password is documented (README / GETTING_STARTED); do not log it here.
+    print(f"Dashboard login: {DEMO_EMAIL} (demo password: see the README)")
 
 
 if __name__ == "__main__":
