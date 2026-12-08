@@ -90,7 +90,8 @@ def main() -> None:
             "with error 401 for an old key."
         )
     print("Start your agent in the repository root to use the GeoQB tools.")
-    print(f"Dashboard login: {DEMO_EMAIL} / {DEMO_PASSWORD}")
+    # The demo password is documented (README / GETTING_STARTED); do not log it here.
+    print(f"Dashboard login: {DEMO_EMAIL} (demo password: see the README)")
 
 
 if __name__ == "__main__":
