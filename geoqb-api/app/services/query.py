@@ -2,9 +2,11 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 import h3
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import Layer, LayerFeature, LayerStatus, Workspace
@@ -62,10 +64,18 @@ FAILED_NOTE = (
 
 
 def load_stack(
-    db: Session, workspace: Workspace
+    db: Session,
+    workspace: Workspace,
+    at: Optional[datetime] = None,
+    window_s: int = 0,
+    include_timeless: bool = True,
 ) -> Tuple[List[LayerIndex], List[dict]]:
     """
     Load all completed layers of a workspace.
+
+    With ``at`` set, only facts observed within ``[at - window_s, at + window_s]``
+    are loaded; ``include_timeless`` keeps facts with no observation time (OSM and
+    untimed uploads). Without ``at`` every fact is loaded (the default).
 
     Returns:
         The usable layers and a list of notes about layers that are not ready.
@@ -88,7 +98,12 @@ def load_stack(
             )
             continue
         by_cell: Dict[str, List[LayerFeature]] = defaultdict(list)
-        features = db.query(LayerFeature).filter(LayerFeature.layer_id == layer.id)
+        features = _time_filter(
+            db.query(LayerFeature).filter(LayerFeature.layer_id == layer.id),
+            at,
+            window_s,
+            include_timeless,
+        )
         for feature in features:
             by_cell[feature.h3_index].append(feature)
         indexes.append(LayerIndex(layer=layer, by_cell=dict(by_cell)))
@@ -126,12 +141,83 @@ def provenance(indexes: List[LayerIndex]) -> dict:
     }
 
 
+def _time_filter(query, at, window_s, include_timeless):
+    """Narrow a LayerFeature query to facts observed within at +/- window_s."""
+    if at is None:
+        return query
+    lo = at - timedelta(seconds=window_s)
+    hi = at + timedelta(seconds=window_s)
+    window = (LayerFeature.observed_at >= lo) & (LayerFeature.observed_at <= hi)
+    if include_timeless:
+        return query.filter(or_(window, LayerFeature.observed_at.is_(None)))
+    return query.filter(window)
+
+
+def _later(a: LayerFeature, b: LayerFeature) -> bool:
+    """True if fact a is more recent than b; a missing time sorts earliest."""
+    return (a.observed_at or datetime.min, a.id) > (b.observed_at or datetime.min, b.id)
+
+
+def latest_positions(
+    db: Session,
+    workspace: Workspace,
+    layer_id: Optional[str] = None,
+    at: Optional[datetime] = None,
+) -> List[dict]:
+    """
+    The most recent fact of each entity (by entity_id), as of ``at`` (or the
+    latest overall when ``at`` is None). Facts without an entity_id are skipped.
+    """
+    layers = db.query(Layer).filter(
+        Layer.workspace_id == workspace.id, Layer.status == LayerStatus.COMPLETED
+    )
+    if layer_id is not None:
+        layers = layers.filter(Layer.id == layer_id)
+    layer_ids = [layer.id for layer in layers]
+    if not layer_ids:
+        return []
+
+    query = db.query(LayerFeature).filter(
+        LayerFeature.layer_id.in_(layer_ids),
+        LayerFeature.entity_id.isnot(None),
+    )
+    if at is not None:
+        query = query.filter(
+            or_(LayerFeature.observed_at <= at, LayerFeature.observed_at.is_(None))
+        )
+
+    latest: Dict[str, LayerFeature] = {}
+    for feature in query:
+        current = latest.get(feature.entity_id)
+        if current is None or _later(feature, current):
+            latest[feature.entity_id] = feature
+
+    return [
+        {
+            "entity_id": feature.entity_id,
+            "lat": feature.lat,
+            "lon": feature.lon,
+            "observed_at": (
+                feature.observed_at.isoformat() if feature.observed_at else None
+            ),
+            "name": feature.name,
+            "value": feature.value,
+            "tags": feature.tags,
+        }
+        for feature in sorted(latest.values(), key=lambda f: f.entity_id)
+    ]
+
+
 def _feature_summary(distance: float, feature: LayerFeature) -> dict:
     return {
         "name": feature.name,
         "distance_m": round(distance),
         "lat": feature.lat,
         "lon": feature.lon,
+        "observed_at": (
+            feature.observed_at.isoformat() if feature.observed_at else None
+        ),
+        "entity_id": feature.entity_id,
         "osm_url": (
             f"https://www.openstreetmap.org/{feature.osm_type}/{feature.osm_id}"
             if feature.osm_type != "upload"

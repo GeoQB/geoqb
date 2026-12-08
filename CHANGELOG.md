@@ -11,6 +11,12 @@ this work.
 
 ### Added
 
+- **Time per fact.** Uploaded points may carry an `observed_at` time (UTC) and an `entity_id`.
+  `describe`, `score`, `top-cells` and `stats` take an optional time filter — `at`, `window_s`
+  (a window of `at ± window_s`) and `include_timeless` — so an answer can be limited to the
+  facts observed around a moment; facts without a time stay in unless `include_timeless` is
+  false. `GET …/query/positions` returns the most recent fact of each `entity_id` at or before
+  a time, for fleet or asset positions. OpenStreetMap layers are timeless and unchanged.
 - **Layers from OpenStreetMap.** The API fetches the objects matching a layer's tags from
   Overpass, places each on the H3 grid and stores it. Requests are cached for 24 hours,
   serialized and sent to several public Overpass servers in turn until one answers, with

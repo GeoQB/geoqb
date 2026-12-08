@@ -238,6 +238,7 @@ current.
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/supply-demand` | yes | Is there enough supply for the demand, and where is it short? |
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/huff` | yes | Who wins which share of the demand, and what would a new site capture? |
 | `GET` | `/api/v1/workspaces/{workspace_id}/query/stats` | yes | How much data is there, and how is it spread? |
+| `GET` | `/api/v1/workspaces/{workspace_id}/query/positions` | yes | The latest position of each entity, as of a time. |
 | `GET` | `/api/v1/api-keys` | yes | List the current user's API keys, without secrets. |
 | `POST` | `/api/v1/api-keys` | yes | Create an API key. |
 | `DELETE` | `/api/v1/api-keys/{key_id}` | yes | Revoke an API key. It stops working immediately. |
@@ -266,8 +267,16 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 | `GET …/query/top-cells` | `limit` (10, ≤ 50), `order` (`best` or `worst`), `reach_m` (1000, ≤ 10 000), `profile`, `layer_id` |
 | `GET …/query/compare-profiles` | `profile_a`, `profile_b` (both required), `limit` (5, ≤ 25), `reach_m` (1000, ≤ 10 000) |
 | `GET …/query/stats` | none |
+| `GET …/query/positions` | `layer_id`, `at` (ISO 8601; default the latest) |
 | `POST …/query/supply-demand` | `supply_layer_id`, `demand_layer_id`, `catchment_m` (1500, ≤ 10 000), `decay` (`gaussian` or `step`), `limit` (10, ≤ 50) |
 | `POST …/query/huff` | `store_layer_id`, `demand_layer_id`, `alpha` (1, 0 to 5), `beta` (2, 0 to 5), `max_distance_m` (5000, ≤ 10 000), `candidate` (`{lat, lon, attractiveness, label}`, `attractiveness` 1 by default, above 0 and ≤ 1 000 000 000), `locations` (≤ 20), `limit` (10, ≤ 50) |
+
+`describe`, `score`, `top-cells` and `stats` also take an optional time filter: `at` (an ISO
+8601 time), `window_s` (half-width in seconds, 0 by default) and `include_timeless` (true by
+default). With `at` set, only facts whose `observed_at` lies in `[at − window_s, at + window_s]`
+count, together with facts that have no `observed_at` while `include_timeless` is true; without
+`at`, every fact counts. `GET …/query/positions` returns, for each `entity_id`, its most recent
+fact at or before `at` (or the latest overall), for uploaded points that carry an `entity_id`.
 
 Workspace fields (`POST /workspaces`): `name`, `description`, and for an area `center_lat`,
 `center_lon` and `radius_km` (at most 25) together, `resolution`. Every `resolution` field of
@@ -281,7 +290,8 @@ resolution replaces it), `polarity` (`positive`), `weight` (1, 0 to 100), `reach
 `max_count` (3, 1 to 5), `value_tag`.
 
 Upload fields (`POST …/layers/upload`): `name`, `features` (1 to 50 000 of
-`{lat, lon, value, name}`, `value` 1 by default, 0 to 1 000 000 000), `value_unit`, `source`,
+`{lat, lon, value, name}`, each with an optional `observed_at` (an ISO 8601 UTC time) and
+`entity_id` (up to 64 characters), `value` 1 by default, 0 to 1 000 000 000), `value_unit`, `source`,
 `resolution`, `polarity` (`positive`), `weight` (1), `reach_m`, `max_count`. The points may
 span at most about 54 km in each direction. Without a profile, an uploaded layer counts in
 `score` and `top-cells` with its own polarity and weight like any other layer; give a layer
