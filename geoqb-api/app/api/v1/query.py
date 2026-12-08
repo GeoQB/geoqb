@@ -369,6 +369,48 @@ async def top_cells(
     )
 
 
+@router.get("/{workspace_id}/query/potential-grid")
+async def potential_grid(
+    workspace_id: str,
+    reach_m: float = Query(default=1000, gt=0, le=10000),
+    profile: Optional[str] = Query(default=None, description="Profile to score with"),
+    time: dict = Depends(_time_filter_params),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Every scorable cell with each layer's potential, for a soft overlay map.
+
+    For every cell that holds a feature of any built layer and its neighbors inside
+    the area: the H3 boundary and each layer's potential there (0 to 1), plus each
+    layer's weight. The caller colours the cells by the score (the weighted mean of
+    the potentials) and can toggle a layer off by dropping its term, with no further
+    request. The time filter (at, window_s) limits the facts that count, so the
+    overlay can show the potential at a moment.
+    """
+    workspace, indexes, notes = _prepare(
+        db, current_user, workspace_id, "potential-grid", **time
+    )
+    weights = query_service.resolve_weights(
+        indexes, _profile_weights(db, workspace, profile)
+    )
+    try:
+        result = query_service.potential_grid(workspace, indexes, reach_m, weights)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        )
+    return _envelope(
+        workspace,
+        indexes,
+        notes,
+        method=SCORE_METHOD,
+        profile=profile,
+        default_reach_m=reach_m,
+        **result,
+    )
+
+
 @router.get("/{workspace_id}/query/compare-profiles")
 async def compare_profiles(
     workspace_id: str,

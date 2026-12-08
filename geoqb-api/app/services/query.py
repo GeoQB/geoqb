@@ -359,6 +359,59 @@ def candidate_cells(workspace: Workspace, indexes: List[LayerIndex]) -> List[str
     return sorted(cells)
 
 
+def potential_grid(
+    workspace: Workspace,
+    indexes: List[LayerIndex],
+    default_reach_m: float,
+    weights: Dict[str, float],
+) -> dict:
+    """
+    Every scorable cell with each built layer's potential, for a soft overlay map.
+
+    One entry per candidate cell: its H3 boundary and, for every built layer, that
+    layer's potential there (0 to 1). The caller combines them into a score with the
+    layer weights; toggling a layer off is dropping its term, so the map recomputes
+    client-side from this one answer.
+    """
+    cells = candidate_cells(workspace, indexes)
+
+    out = []
+    for cell in cells:
+        lat, lon = cell_center(cell)
+        potentials = {}
+        for index in indexes:
+            reach_m = index.layer.reach_m or default_reach_m
+            distances = [d for d, _ in index.nearby(lat, lon, reach_m)]
+            potentials[index.layer.id] = round(
+                potential.layer_potential(distances, reach_m, index.layer.max_count), 4
+            )
+        out.append(
+            {
+                "h3_index": cell,
+                "lat": round(lat, 6),
+                "lon": round(lon, 6),
+                "boundary": [
+                    [round(la, 6), round(lo, 6)] for la, lo in h3.cell_to_boundary(cell)
+                ],
+                "potentials": potentials,
+            }
+        )
+
+    return {
+        "resolution": stack_resolution(workspace, indexes),
+        "cells_evaluated": len(cells),
+        "layers": [
+            {
+                "layer_id": index.layer.id,
+                "name": index.layer.name,
+                "weight": weights.get(index.layer.id, 0.0),
+            }
+            for index in indexes
+        ],
+        "cells": out,
+    }
+
+
 def top_cells(
     workspace: Workspace,
     indexes: List[LayerIndex],

@@ -234,6 +234,7 @@ current.
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/describe` | yes | What is around a point? |
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/score` | yes | Score points between -1 and 1 and rank them. |
 | `GET` | `/api/v1/workspaces/{workspace_id}/query/top-cells` | yes | Where is it best, or worst? |
+| `GET` | `/api/v1/workspaces/{workspace_id}/query/potential-grid` | yes | Every scorable cell with each layer's potential, for a soft overlay map. |
 | `GET` | `/api/v1/workspaces/{workspace_id}/query/compare-profiles` | yes | Where do two profiles disagree? |
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/supply-demand` | yes | Is there enough supply for the demand, and where is it short? |
 | `POST` | `/api/v1/workspaces/{workspace_id}/query/huff` | yes | Who wins which share of the demand, and what would a new site capture? |
@@ -265,6 +266,7 @@ Defaults and limits as defined in `geoqb-api/app/schemas.py` and `app/api/v1/que
 | `POST …/query/describe` | `lat`, `lon`, `radius_m` (1000, ≤ 10 000) |
 | `POST …/query/score` | `locations` (1 to 50 of `{lat, lon, label}`), `reach_m` (1000, ≤ 10 000), `profile`, `weights` (`{layer_id: weight}`, each from −1 000 000 000 to 1 000 000 000) |
 | `GET …/query/top-cells` | `limit` (10, ≤ 50), `order` (`best` or `worst`), `reach_m` (1000, ≤ 10 000), `profile`, `layer_id` |
+| `GET …/query/potential-grid` | `reach_m` (1000, ≤ 10 000), `profile` |
 | `GET …/query/compare-profiles` | `profile_a`, `profile_b` (both required), `limit` (5, ≤ 25), `reach_m` (1000, ≤ 10 000) |
 | `GET …/query/stats` | none |
 | `GET …/query/positions` | `layer_id`, `at` (ISO 8601; default the latest) |
