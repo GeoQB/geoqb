@@ -15,9 +15,39 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	geoqbv1alpha1 "github.com/GeoQB/geoqb/operator/api/v1alpha1"
 )
+
+// upsertApply emulates server-side apply as create-or-update, because the fake
+// client rejects apply patches. Production uses real SSA (geoqb_controller.go);
+// a real apiserver is exercised by the envtest suite.
+func upsertApply(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+	if patch.Type() != types.ApplyPatchType {
+		return c.Patch(ctx, obj, patch, opts...)
+	}
+	existing := obj.DeepCopyObject().(client.Object)
+	err := c.Get(ctx, client.ObjectKeyFromObject(obj), existing)
+	if apierrors.IsNotFound(err) {
+		obj.SetResourceVersion("")
+		return c.Create(ctx, obj)
+	}
+	if err != nil {
+		return err
+	}
+	obj.SetResourceVersion(existing.GetResourceVersion())
+	return c.Update(ctx, obj)
+}
+
+func newFakeClient(s *runtime.Scheme, cr *geoqbv1alpha1.GeoQB) client.Client {
+	return fake.NewClientBuilder().
+		WithScheme(s).
+		WithObjects(cr).
+		WithStatusSubresource(cr).
+		WithInterceptorFuncs(interceptor.Funcs{Patch: upsertApply}).
+		Build()
+}
 
 func secretKeySelector(name, key string) corev1.SecretKeySelector {
 	return corev1.SecretKeySelector{
@@ -45,12 +75,23 @@ func ctrlRequest(name, ns string) ctrl.Request {
 func reconcile(t *testing.T, cr *geoqbv1alpha1.GeoQB) client.Client {
 	t.Helper()
 	s := testScheme(t)
-	c := fake.NewClientBuilder().WithScheme(s).WithObjects(cr).WithStatusSubresource(cr).Build()
+	c := newFakeClient(s, cr)
 	r := &GeoQBReconciler{Client: c, Scheme: s}
 	if _, err := r.Reconcile(context.Background(), ctrlRequest(cr.Name, cr.Namespace)); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
 	return c
+}
+
+// reconcileExpectingError runs one reconcile and returns the error (for
+// validation failures); it also returns the client so status can be inspected.
+func reconcileExpectingError(t *testing.T, cr *geoqbv1alpha1.GeoQB) (client.Client, error) {
+	t.Helper()
+	s := testScheme(t)
+	c := newFakeClient(s, cr)
+	r := &GeoQBReconciler{Client: c, Scheme: s}
+	_, err := r.Reconcile(context.Background(), ctrlRequest(cr.Name, cr.Namespace))
+	return c, err
 }
 
 func mustGet(t *testing.T, c client.Client, name, ns string, obj client.Object) {
@@ -160,4 +201,41 @@ func TestReconcileIngressToggle(t *testing.T) {
 func ptrSecretKeySelector(name, key string) *corev1.SecretKeySelector {
 	s := secretKeySelector(name, key)
 	return &s
+}
+
+func TestValidateSpec(t *testing.T) {
+	if err := validateSpec(sqliteCR()); err != nil {
+		t.Errorf("default SQLite should be valid: %v", err)
+	}
+	if err := validateSpec(postgresCR()); err != nil {
+		t.Errorf("Postgres with a block should be valid: %v", err)
+	}
+
+	pgNil := postgresCR()
+	pgNil.Spec.Database.Postgres = nil
+	if validateSpec(pgNil) == nil {
+		t.Errorf("Postgres without a postgres block must be rejected")
+	}
+
+	rel := sqliteCR()
+	rel.Spec.Database.SQLite = &geoqbv1alpha1.SQLiteSpec{Path: "data/geoqb.db"}
+	if validateSpec(rel) == nil {
+		t.Errorf("a relative SQLite path must be rejected")
+	}
+}
+
+func TestReconcilePostgresWithoutBlockFails(t *testing.T) {
+	cr := postgresCR()
+	cr.Spec.Database.Postgres = nil
+	c, err := reconcileExpectingError(t, cr)
+	if err == nil {
+		t.Fatalf("expected a reconcile error for Postgres without a postgres block")
+	}
+	g := &geoqbv1alpha1.GeoQB{}
+	mustGet(t, c, "prod", "geoqb", g)
+	if g.Status.Phase != "Error" {
+		t.Errorf("status phase = %q, want Error", g.Status.Phase)
+	}
+	// No API Deployment should be created when the spec is invalid.
+	mustNotExist(t, c, "prod-api", "geoqb", &appsv1.Deployment{})
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -16,11 +17,14 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	geoqbv1alpha1 "github.com/GeoQB/geoqb/operator/api/v1alpha1"
 )
+
+const fieldOwner = client.FieldOwner("geoqb-operator")
 
 // GeoQBReconciler reconciles a GeoQB object into Deployments, Services, config
 // and an optional Ingress.
@@ -61,7 +65,29 @@ func (r *GeoQBReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	return ctrl.Result{}, nil
 }
 
+// validateSpec rejects configurations that would otherwise produce an invalid or
+// confusing Kubernetes object, with a clear message in the Ready condition.
+func validateSpec(g *geoqbv1alpha1.GeoQB) error {
+	switch g.Spec.Database.Type {
+	case geoqbv1alpha1.DatabasePostgres:
+		pg := g.Spec.Database.Postgres
+		if pg == nil || pg.URLSecretRef.Name == "" || pg.URLSecretRef.Key == "" {
+			return fmt.Errorf(
+				"spec.database.postgres.urlSecretRef (name and key) is required when database.type is Postgres")
+		}
+	case geoqbv1alpha1.DatabaseSQLite:
+		if p := sqlitePath(g); !strings.HasPrefix(p, "/") {
+			return fmt.Errorf("spec.database.sqlite.path must be absolute (start with '/'), got %q", p)
+		}
+	}
+	return nil
+}
+
 func (r *GeoQBReconciler) reconcileResources(ctx context.Context, g *geoqbv1alpha1.GeoQB) error {
+	if err := validateSpec(g); err != nil {
+		return err
+	}
+
 	// SECRET_KEY: generate and own one only when the user did not supply a Secret.
 	if g.Spec.Config.SecretKeyRef == nil {
 		if err := r.ensureSecretKey(ctx, g); err != nil {
@@ -69,9 +95,7 @@ func (r *GeoQBReconciler) reconcileResources(ctx context.Context, g *geoqbv1alph
 		}
 	}
 
-	if err := r.apply(ctx, g, buildConfigMap(g), func(found, desired client.Object) {
-		found.(*corev1.ConfigMap).Data = desired.(*corev1.ConfigMap).Data
-	}); err != nil {
+	if err := r.apply(ctx, g, buildConfigMap(g)); err != nil {
 		return fmt.Errorf("configmap: %w", err)
 	}
 
@@ -81,21 +105,21 @@ func (r *GeoQBReconciler) reconcileResources(ctx context.Context, g *geoqbv1alph
 		}
 	}
 
-	if err := r.applyDeployment(ctx, g, buildAPIDeployment(g)); err != nil {
+	if err := r.apply(ctx, g, buildAPIDeployment(g)); err != nil {
 		return fmt.Errorf("api deployment: %w", err)
 	}
-	if err := r.applyService(ctx, g, buildAPIService(g)); err != nil {
+	if err := r.apply(ctx, g, buildAPIService(g)); err != nil {
 		return fmt.Errorf("api service: %w", err)
 	}
-	if err := r.applyDeployment(ctx, g, buildWebDeployment(g)); err != nil {
+	if err := r.apply(ctx, g, buildWebDeployment(g)); err != nil {
 		return fmt.Errorf("web deployment: %w", err)
 	}
-	if err := r.applyService(ctx, g, buildWebService(g)); err != nil {
+	if err := r.apply(ctx, g, buildWebService(g)); err != nil {
 		return fmt.Errorf("web service: %w", err)
 	}
 
 	if g.Spec.Ingress.Enabled {
-		if err := r.applyIngress(ctx, g, buildIngress(g)); err != nil {
+		if err := r.apply(ctx, g, buildIngress(g)); err != nil {
 			return fmt.Errorf("ingress: %w", err)
 		}
 	} else {
@@ -108,41 +132,20 @@ func (r *GeoQBReconciler) reconcileResources(ctx context.Context, g *geoqbv1alph
 	return nil
 }
 
-// apply is a generic create-or-update for an owned object. mutate copies the
-// managed fields from desired onto the live object (found).
-func (r *GeoQBReconciler) apply(ctx context.Context, g *geoqbv1alpha1.GeoQB, desired client.Object, mutate func(found, desired client.Object)) error {
-	found := desired.DeepCopyObject().(client.Object)
-	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, found, func() error {
-		found.SetLabels(desired.GetLabels())
-		found.SetAnnotations(desired.GetAnnotations())
-		mutate(found, desired)
-		return controllerutil.SetControllerReference(g, found, r.Scheme)
-	})
-	return err
-}
-
-func (r *GeoQBReconciler) applyDeployment(ctx context.Context, g *geoqbv1alpha1.GeoQB, desired *appsv1.Deployment) error {
-	return r.apply(ctx, g, desired, func(found, d client.Object) {
-		found.(*appsv1.Deployment).Spec = d.(*appsv1.Deployment).Spec
-	})
-}
-
-// applyService preserves the cluster-assigned ClusterIP (an immutable field) and
-// only writes the parts the operator manages.
-func (r *GeoQBReconciler) applyService(ctx context.Context, g *geoqbv1alpha1.GeoQB, desired *corev1.Service) error {
-	return r.apply(ctx, g, desired, func(found, d client.Object) {
-		fs := found.(*corev1.Service)
-		ds := d.(*corev1.Service)
-		fs.Spec.Type = ds.Spec.Type
-		fs.Spec.Selector = ds.Spec.Selector
-		fs.Spec.Ports = ds.Spec.Ports
-	})
-}
-
-func (r *GeoQBReconciler) applyIngress(ctx context.Context, g *geoqbv1alpha1.GeoQB, desired *networkingv1.Ingress) error {
-	return r.apply(ctx, g, desired, func(found, d client.Object) {
-		found.(*networkingv1.Ingress).Spec = d.(*networkingv1.Ingress).Spec
-	})
+// apply reconciles an owned object with server-side apply: the operator owns only
+// the fields it sets, so server-defaulted fields (Service ClusterIP, Deployment
+// rollout defaults, the deployment.kubernetes.io/revision annotation) are left
+// untouched and reconcile converges to a no-op once the desired state is met.
+func (r *GeoQBReconciler) apply(ctx context.Context, g *geoqbv1alpha1.GeoQB, desired client.Object) error {
+	if err := controllerutil.SetControllerReference(g, desired, r.Scheme); err != nil {
+		return err
+	}
+	gvk, err := apiutil.GVKForObject(desired, r.Scheme)
+	if err != nil {
+		return err
+	}
+	desired.GetObjectKind().SetGroupVersionKind(gvk)
+	return r.Patch(ctx, desired, client.Apply, fieldOwner, client.ForceOwnership)
 }
 
 // ensureSecretKey creates an owned Secret holding a random SECRET_KEY, once. It
@@ -198,6 +201,23 @@ func (r *GeoQBReconciler) deleteIfExists(ctx context.Context, obj client.Object)
 
 // --- status --------------------------------------------------------------
 
+func componentStatus(dep *appsv1.Deployment) geoqbv1alpha1.ComponentStatus {
+	return geoqbv1alpha1.ComponentStatus{
+		Ready:   dep.Status.AvailableReplicas,
+		Desired: ptrVal(dep.Spec.Replicas),
+	}
+}
+
+// deploymentReady is true only once the Deployment has observed its latest spec
+// and that spec is fully rolled out (so a mid-rollout or failing update is not
+// reported Ready). A desired count of 0 is a satisfied steady state.
+func deploymentReady(dep *appsv1.Deployment) bool {
+	desired := ptrVal(dep.Spec.Replicas)
+	return dep.Status.ObservedGeneration >= dep.Generation &&
+		dep.Status.UpdatedReplicas == desired &&
+		dep.Status.AvailableReplicas >= desired
+}
+
 func (r *GeoQBReconciler) refreshStatus(ctx context.Context, g *geoqbv1alpha1.GeoQB) error {
 	api := &appsv1.Deployment{}
 	if err := r.Get(ctx, types.NamespacedName{Name: apiName(g), Namespace: g.Namespace}, api); err != nil {
@@ -208,19 +228,17 @@ func (r *GeoQBReconciler) refreshStatus(ctx context.Context, g *geoqbv1alpha1.Ge
 		return client.IgnoreNotFound(err)
 	}
 
-	g.Status.API = geoqbv1alpha1.ComponentStatus{Ready: api.Status.ReadyReplicas, Desired: ptrVal(api.Spec.Replicas)}
-	g.Status.Web = geoqbv1alpha1.ComponentStatus{Ready: web.Status.ReadyReplicas, Desired: ptrVal(web.Spec.Replicas)}
+	g.Status.API = componentStatus(api)
+	g.Status.Web = componentStatus(web)
 	g.Status.ObservedGeneration = g.Generation
 
-	ready := g.Status.API.Ready >= g.Status.API.Desired && g.Status.API.Desired > 0 &&
-		g.Status.Web.Ready >= g.Status.Web.Desired && g.Status.Web.Desired > 0
-	if ready {
+	if deploymentReady(api) && deploymentReady(web) {
 		g.Status.Phase = "Ready"
-		r.setReady(g, metav1.ConditionTrue, "AllReplicasReady", "API and dashboard are ready")
+		r.setReady(g, metav1.ConditionTrue, "AllReplicasReady", "API and dashboard are rolled out and available")
 	} else {
 		g.Status.Phase = "Reconciling"
-		r.setReady(g, metav1.ConditionFalse, "WaitingForPods",
-			fmt.Sprintf("api %d/%d, web %d/%d ready",
+		r.setReady(g, metav1.ConditionFalse, "RolloutInProgress",
+			fmt.Sprintf("api %d/%d, web %d/%d available",
 				g.Status.API.Ready, g.Status.API.Desired, g.Status.Web.Ready, g.Status.Web.Desired))
 	}
 	return r.updateStatus(ctx, g)

@@ -73,7 +73,8 @@ func TestWebAPIURL(t *testing.T) {
 	}
 
 	g.Spec.Ingress = geoqbv1alpha1.IngressSpec{Enabled: true, Host: "geoqb.example.com"}
-	if got := webAPIURL(g); got != "https://geoqb.example.com/api" {
+	// Bare origin: the dashboard appends /api/v1 itself, and the ingress routes /api.
+	if got := webAPIURL(g); got != "https://geoqb.example.com" {
 		t.Fatalf("single-host web API URL = %q", got)
 	}
 
@@ -132,5 +133,40 @@ func TestBuildIngressSingleHost(t *testing.T) {
 	}
 	if len(ing.Spec.TLS) != 1 || ing.Spec.TLS[0].SecretName != "tls" {
 		t.Fatalf("ingress TLS missing")
+	}
+}
+
+func TestPodSecurityContext(t *testing.T) {
+	api := buildAPIDeployment(sqliteCR())
+	sc := api.Spec.Template.Spec.SecurityContext
+	if sc == nil || sc.RunAsUser == nil || *sc.RunAsUser != 1000 ||
+		sc.RunAsGroup == nil || *sc.RunAsGroup != 1000 ||
+		sc.FSGroup == nil || *sc.FSGroup != 1000 ||
+		sc.RunAsNonRoot == nil || !*sc.RunAsNonRoot {
+		t.Fatalf("api pod securityContext = %+v, want numeric runAsUser/runAsGroup/fsGroup 1000 + runAsNonRoot", sc)
+	}
+	csc := api.Spec.Template.Spec.Containers[0].SecurityContext
+	if csc == nil || csc.AllowPrivilegeEscalation == nil || *csc.AllowPrivilegeEscalation {
+		t.Fatalf("api container must set allowPrivilegeEscalation=false")
+	}
+
+	web := buildWebDeployment(sqliteCR())
+	wsc := web.Spec.Template.Spec.SecurityContext
+	if wsc == nil || wsc.RunAsUser == nil || *wsc.RunAsUser != 1001 || wsc.FSGroup == nil || *wsc.FSGroup != 1001 {
+		t.Fatalf("web pod securityContext = %+v, want uid/fsGroup 1001", wsc)
+	}
+}
+
+func TestConfigChecksumRollsPods(t *testing.T) {
+	g := sqliteCR()
+	cs := buildAPIDeployment(g).Spec.Template.Annotations["geoqb.io/config-checksum"]
+	if cs == "" {
+		t.Fatalf("api pod template is missing the config checksum annotation")
+	}
+	g2 := sqliteCR()
+	limit := int32(7)
+	g2.Spec.Config.FreePlanLayerLimit = &limit
+	if configChecksum(g2) == configChecksum(g) {
+		t.Fatalf("config checksum must change when config changes, so pods roll")
 	}
 }

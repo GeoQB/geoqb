@@ -95,6 +95,9 @@ spec:
                   type: object
                   required:
                     - type
+                  x-kubernetes-validations:
+                    - rule: "self.type != 'Postgres' || has(self.postgres)"
+                      message: "database.postgres is required when database.type is Postgres"
                   properties:
                     type:
                       type: string
@@ -130,6 +133,7 @@ spec:
                           x-kubernetes-int-or-string: true
                         path:
                           type: string
+                          pattern: "^/"
                 ingress:
                   description: Ingress optionally exposes the stack outside the cluster.
                   type: object

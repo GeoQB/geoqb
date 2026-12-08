@@ -83,4 +83,13 @@ func TestEnvtestReconcile(t *testing.T) {
 	if got.Status.Phase == "" {
 		t.Errorf("status phase not persisted through the status subresource")
 	}
+
+	// The CRD CEL rule must make the apiserver reject type=Postgres with no block.
+	bad := &geoqbv1alpha1.GeoQB{
+		ObjectMeta: metav1.ObjectMeta{Name: "bad", Namespace: "geoqb"},
+		Spec:       geoqbv1alpha1.GeoQBSpec{Database: geoqbv1alpha1.DatabaseSpec{Type: geoqbv1alpha1.DatabasePostgres}},
+	}
+	if err := k8s.Create(ctx, bad); err == nil {
+		t.Errorf("apiserver should reject Postgres without a postgres block (CEL validation)")
+	}
 }
