@@ -60,9 +60,12 @@ When a layer failed because the data source was overloaded, or its build
 stopped (build_stopped true), remove it with geoqb_remove_layer and add it
 again. Adding it again without removing it leaves the failed layer in the
 stack. For the example's stack, call geoqb_set_up_example again instead: it
-builds the layer again in place, so the profile keeps its weight for it. Layers
-that are not completed are left out of answers and listed under
-layers_not_ready.
+builds the layer again in place, so the profile keeps its weight for it. The
+example's stack is the one whose id geoqb_list_examples returns as stack_id;
+check that before removing a layer, because a re-added layer gets a new id and a
+profile that weighed the old one (as the example's profile does) then counts the
+new layer with weight 0. Layers that are not completed are left out of answers
+and listed under layers_not_ready.
 
 Data comes from OpenStreetMap, which is incomplete in places: a missing feature
 is not proof that nothing is there. Every object counts as one point: a road, a
@@ -398,6 +401,9 @@ def geoqb_get_stack(stack_id: str, wait_seconds: int = 0) -> dict:
     build no longer runs, because the API was stopped or restarted during it.
     It stays like that until it is built again (see the instructions), so the
     wait ends early when only such layers are left; ready stays false.
+
+    To tell the example's own copy from other stacks, compare stack_id with the
+    stack_id geoqb_list_examples returns for the example.
     """
     deadline = time.monotonic() + max(0, min(wait_seconds, 120))
     while True:
@@ -424,7 +430,14 @@ def geoqb_list_stacks() -> dict:
 
 @mcp.tool()
 def geoqb_remove_layer(stack_id: str, layer_id: str) -> dict:
-    """Remove a layer and its data from a stack."""
+    """Remove a layer and its data from a stack.
+
+    A layer you add back gets a new id, so a profile that weighted the removed
+    layer (as the example's profile does) counts the new one with weight 0 until
+    you set the profile again for the new id with geoqb_set_profile. For the
+    example's stack (see geoqb_list_examples), geoqb_set_up_example rebuilds a
+    failed or stopped layer in place and keeps its weight.
+    """
     _call("DELETE", f"/workspaces/{stack_id}/layers/{layer_id}")
     return {"removed": layer_id}
 
