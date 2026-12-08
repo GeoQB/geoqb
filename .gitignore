@@ -162,3 +162,7 @@ next-env.d.ts
 
 # Reports written by demo/analysis/run_demo.py (sample-report.md is the recorded one)
 demo/analysis/report.md
+
+# Claude Code local state: transient agent worktrees and machine-local settings
+.claude/worktrees/
+.claude/settings.local.json
