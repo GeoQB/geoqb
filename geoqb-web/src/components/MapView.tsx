@@ -17,6 +17,14 @@ export interface MapArea {
   radiusKm: number
 }
 
+/** A translucent cell of an overlay, e.g. an H3 potential grid. */
+export interface MapOverlayCell {
+  boundary: [number, number][]
+  color: string
+  fillOpacity?: number
+  tooltip?: string
+}
+
 interface MapViewProps {
   /** A stack's area, drawn as a circle. */
   area?: MapArea | null
@@ -26,6 +34,8 @@ interface MapViewProps {
   /** A short label per point, e.g. a rank, drawn on the point. */
   pointLabels?: string[]
   pointColor?: string
+  /** Translucent cells drawn under the points, e.g. an H3 potential overlay. */
+  overlay?: MapOverlayCell[]
   /** Called with the clicked position; makes the map a position picker. */
   onPick?: (lat: number, lon: number) => void
   className?: string
@@ -41,6 +51,7 @@ export default function MapView({
   points,
   pointLabels,
   pointColor = '#fbbf24',
+  overlay,
   onPick,
   className = 'h-72',
 }: MapViewProps) {
@@ -98,6 +109,25 @@ export default function MapView({
       }
     }
     const renderer = L.canvas({ padding: 0.5 })
+
+    // The overlay cells go under the points. Many polygons, so one canvas renderer.
+    for (const cell of overlay ?? []) {
+      const poly = L.polygon(cell.boundary, {
+        renderer,
+        color: cell.color,
+        weight: 0.5,
+        fillColor: cell.color,
+        fillOpacity: cell.fillOpacity ?? 0.55,
+      }).addTo(overlays.current)
+      if (cell.tooltip) {
+        // textContent, never HTML: the tooltip carries layer names from the data.
+        const tip = document.createElement('div')
+        tip.style.whiteSpace = 'pre-line'
+        tip.textContent = cell.tooltip
+        poly.bindTooltip(tip, { sticky: true })
+      }
+    }
+
     for (const [index, [lat, lon]] of (points ?? []).entries()) {
       const label = pointLabels?.[index]
       if (label) {
@@ -184,7 +214,7 @@ export default function MapView({
 
   useEffect(() => {
     drawRef.current()
-  }, [area?.lat, area?.lon, area?.radiusKm, bbox, points, pointLabels, pointColor])
+  }, [area?.lat, area?.lon, area?.radiusKm, bbox, points, pointLabels, pointColor, overlay])
 
   return (
     <div

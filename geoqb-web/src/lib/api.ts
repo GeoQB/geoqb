@@ -439,6 +439,50 @@ export const statsApi = {
   },
 }
 
+// --- Potential grid (the overlay map) ----------------------------------------
+
+export interface PotentialGridLayer {
+  layer_id: string
+  name: string
+  /** The weight this layer scores with in the stack (0 keeps it out). */
+  weight: number
+}
+
+export interface PotentialGridCell {
+  h3_index: string
+  lat: number
+  lon: number
+  /** The H3 cell outline, [lat, lon] per corner. */
+  boundary: [number, number][]
+  /** Each layer's potential at this cell, 0 to 1, by layer id. */
+  potentials: Record<string, number>
+}
+
+export interface PotentialGrid {
+  workspace_id: string
+  workspace_name: string
+  resolution: number
+  cells_evaluated: number
+  layers: PotentialGridLayer[]
+  cells: PotentialGridCell[]
+  layers_not_ready: { layer_id: string; name: string; status: string }[]
+  provenance: Provenance
+}
+
+export const potentialGridApi = {
+  /** Counts as one query. Toggle layers client-side from the result; do not refetch. */
+  async get(
+    workspaceId: string,
+    params?: { reach_m?: number; profile?: string }
+  ): Promise<PotentialGrid> {
+    const response = await api.get<PotentialGrid>(
+      `/workspaces/${workspaceId}/query/potential-grid`,
+      { params }
+    )
+    return response.data
+  },
+}
+
 // --- Examples -----------------------------------------------------------------
 
 export interface ExampleLayer {

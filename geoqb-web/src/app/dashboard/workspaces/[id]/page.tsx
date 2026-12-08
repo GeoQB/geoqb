@@ -47,6 +47,9 @@ import {
 } from '@/components/layers/ui'
 
 const MapView = dynamic(() => import('@/components/MapView'), { ssr: false })
+const PotentialMap = dynamic(() => import('@/components/map/PotentialMap'), {
+  ssr: false,
+})
 
 export default function StackPage(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params)
@@ -319,6 +322,12 @@ export default function StackPage(props: { params: Promise<{ id: string }> }) {
           </div>
         )}
       </Card>
+
+      {hasArea && (
+        <section className="mt-6">
+          <PotentialMap workspaceId={params.id} area={area} />
+        </section>
+      )}
     </div>
   )
 }
