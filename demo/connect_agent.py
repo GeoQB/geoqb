@@ -65,14 +65,24 @@ def main() -> None:
         KEY_FILE.chmod(0o600)
 
     config = json.loads(MCP_CONFIG.read_text()) if MCP_CONFIG.exists() else {}
-    config.setdefault("mcpServers", {})["geoqb"] = {
+    servers = config.setdefault("mcpServers", {})
+    env = {"GEOQB_API_URL": api_url, "GEOQB_API_KEY": key}
+    changed = "geoqb" in servers and servers["geoqb"].get("env") != env
+    servers["geoqb"] = {
         "command": str(ROOT / "geoqb-mcp" / ".venv" / "bin" / "geoqb-mcp"),
-        "env": {"GEOQB_API_URL": api_url, "GEOQB_API_KEY": key},
+        "env": env,
     }
     MCP_CONFIG.write_text(json.dumps(config, indent=2) + "\n")
     MCP_CONFIG.chmod(0o600)
 
     print(f"Agent access is set up: {MCP_CONFIG}")
+    if changed:
+        # The MCP server reads both only when it starts (geoqb-mcp/geoqb_mcp/server.py)
+        print(
+            "The API's address or key changed. Restart an agent that is already "
+            "running (or its geoqb MCP server): until then its GeoQB tools fail, "
+            "with error 401 for an old key."
+        )
     print("Start your agent in the repository root to use the GeoQB tools.")
     print(f"Dashboard login: {DEMO_EMAIL} / {DEMO_PASSWORD}")
 

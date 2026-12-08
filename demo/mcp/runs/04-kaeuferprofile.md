@@ -2,7 +2,7 @@
 
 **Zielgruppe:** Marketing und Produkt eines Immobilienportals. **Frage:** Wie gut passt dieselbe Wohnung zu einer Familie, zu Studierenden und zu älteren Menschen?
 
-Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
+Lauf vom 2026-12-07 16:59 UTC gegen http://127.0.0.1:8071, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
 
 ## 1. Katalog ansehen, Stapel zusammenstellen
 
@@ -10,13 +10,13 @@ Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km 
 
 → `geoqb_search_tags` `{}`
 
-17 fertige Schichtdefinitionen in den Themen environment, learning, leisure, meeting, services, transport.
+22 fertige Schichtdefinitionen in den Themen demand, environment, learning, leisure, meeting, services, transport.
 
 → `geoqb_create_stack` `{"name": "Käuferprofile Erfurt", "center_lat": 50.9787, "center_lon": 11.0328, "radius_km": 6, "resolution": 9, "description": "Dieselbe Wohnung aus Sicht verschiedener Zielgruppen."}`
 
-Stapel `f4dfa592-6974-4cb6-b7db-da29b4c3629b` angelegt: „Käuferprofile Erfurt“.
+Stapel `5c57f569-0278-4d60-93a1-bfdfdc3c7376` angelegt: „Käuferprofile Erfurt“.
 
-**Agent:** Zu den Alltags-Schichten nehme ich Cafés und Hochschulen aus dem Katalog und definiere Bars und Kneipen selbst: Sie ziehen die einen an und stören die anderen.
+**Agent:** Zu den Alltags-Schichten nehme ich Cafés, Hochschulen sowie Bars und Kneipen aus dem Katalog. Bars ziehen die einen an und stören die anderen; das legen die Profile fest.
 
 | Schicht | Herkunft | Tags | Gewicht | Warum |
 |---|---|---|---|---|
@@ -24,13 +24,13 @@ Stapel `f4dfa592-6974-4cb6-b7db-da29b4c3629b` angelegt: „Käuferprofile Erfurt
 | ÖPNV-Haltestellen | Katalog `public_transport` | `{"public_transport": "station\|stop_position\|platform", "railway": "station\|halt\|tram_stop"}` | 1.0 | Anbindung |
 | Schulen | Katalog `schools` | `{"amenity": "school"}` | 1.0 | für Familien |
 | Kitas | Katalog `childcare` | `{"amenity": "kindergarten\|childcare"}` | 1.0 | für Familien |
-| Parks | eigene Tags | `{"leisure": "park"}` | 1.0 | nur öffentliche Parks; der Katalogeintrag zählt auch Gärten mit; Erholung |
+| Parks und Naturschutzgebiete | Katalog `parks` | `{"leisure": "park\|nature_reserve"}` | 1.0 | Erholung |
 | Ärzte und Apotheken | Katalog `healthcare` | `{"amenity": "hospital\|clinic\|doctors\|pharmacy"}` | 1.0 | Versorgung |
 | Spiel- und Sportplätze | Katalog `playgrounds_and_sports` | `{"leisure": "playground\|sports_centre\|pitch"}` | 1.0 | Freizeit |
 | Autobahnen und Schnellstraßen | Katalog `major_roads` | `{"highway": "motorway\|trunk"}` | −1.0 | Lärm, zählt negativ |
 | Cafés | Katalog `cafes` | `{"amenity": "cafe"}` | 1.0 | Treffpunkte |
 | Hochschulen | Katalog `higher_education` | `{"amenity": "university\|college"}` | 1.0 | für Studierende |
-| Bars und Kneipen | eigene Tags | `{"amenity": "bar\|pub\|nightclub"}` | 1.0 | Ausgehen oder Lärm, je nach Profil |
+| Bars und Kneipen | Katalog `nightlife` | `{"amenity": "bar\|pub\|nightclub"}` | 1.0 | Ausgehen oder Lärm, je nach Profil |
 
 → `geoqb_add_layer` „Lebensmittel“ `{"name": "Lebensmittel", "polarity": "positive", "weight": 1.0, "reach_m": 800, "max_count": 2}`
 
@@ -40,7 +40,7 @@ Stapel `f4dfa592-6974-4cb6-b7db-da29b4c3629b` angelegt: „Käuferprofile Erfurt
 
 → `geoqb_add_layer` „Kitas“ `{"name": "Kitas", "polarity": "positive", "weight": 1.0, "reach_m": 1000, "max_count": 2}`
 
-→ `geoqb_add_layer` „Parks“ `{"name": "Parks", "polarity": "positive", "weight": 1.0, "reach_m": 800, "max_count": 2}`
+→ `geoqb_add_layer` „Parks und Naturschutzgebiete“ `{"name": "Parks und Naturschutzgebiete", "polarity": "positive", "weight": 1.0, "reach_m": 800, "max_count": 2}`
 
 → `geoqb_add_layer` „Ärzte und Apotheken“ `{"name": "Ärzte und Apotheken", "polarity": "positive", "weight": 1.0, "reach_m": 1500, "max_count": 2}`
 
@@ -67,8 +67,8 @@ Wartezeit: 0 s.
 | ÖPNV-Haltestellen | completed | 1384 | – |
 | Schulen | completed | 93 | – |
 | Kitas | completed | 103 | – |
-| Parks | completed | 111 | – |
-| Ärzte und Apotheken | completed | 212 | – |
+| Parks und Naturschutzgebiete | completed | 118 | – |
+| Ärzte und Apotheken | completed | 207 | – |
 | Spiel- und Sportplätze | completed | 702 | – |
 | Autobahnen und Schnellstraßen | completed | 389 | – |
 | Cafés | completed | 89 | – |
@@ -78,7 +78,7 @@ Wartezeit: 0 s.
 
 ## 3. Sind die Schichten plausibel gefüllt?
 
-→ `geoqb_layer_stats` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b"}`
+→ `geoqb_layer_stats` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376"}`
 
 | Schicht | Objekte | Zellen mit Objekten | häufigste Werte |
 |---|---|---|---|
@@ -86,22 +86,22 @@ Wartezeit: 0 s.
 | ÖPNV-Haltestellen | 1384 | 334 | public_transport=platform (778), public_transport=stop_position (593), railway=platform (192) |
 | Schulen | 93 | 69 | amenity=school (93) |
 | Kitas | 103 | 84 | amenity=kindergarten (100), amenity=childcare (3) |
-| Parks | 111 | 78 | leisure=park (111) |
-| Ärzte und Apotheken | 212 | 81 | amenity=doctors (150), amenity=pharmacy (45), amenity=hospital (9) |
+| Parks und Naturschutzgebiete | 118 | 85 | leisure=park (111), leisure=nature_reserve (7) |
+| Ärzte und Apotheken | 207 | 81 | amenity=doctors (151), amenity=pharmacy (45), amenity=clinic (8) |
 | Spiel- und Sportplätze | 702 | 298 | leisure=pitch (339), leisure=playground (310), leisure=sports_centre (53) |
 | Autobahnen und Schnellstraßen | 389 | 141 | highway=motorway (197), highway=trunk (192) |
 | Cafés | 89 | 51 | amenity=cafe (89) |
 | Hochschulen | 29 | 23 | amenity=university (15), amenity=college (14) |
 | Bars und Kneipen | 63 | 33 | amenity=pub (33), amenity=bar (20), amenity=nightclub (10) |
 
-> Die Objektzahlen umfassen einen Rand um das Gebiet, der für korrekte Werte am Rand mitgeladen wird.
+> Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb sehen.
 
 
 ## 4. Drei Profile anlegen
 
 **Agent:** Ein Profil ist ein benannter Satz Gewichte. Dieselbe Schicht kann ein Profil anziehen und ein anderes abstoßen; was ein Profil nicht nennt, zählt für es nicht.
 
-Profil `familie`: Familie mit kleinen Kindern. Gewichte: `{"Kitas": 3, "Schulen": 2, "Spiel- und Sportplätze": 2, "Parks": 2, "Lebensmittel": 1, "ÖPNV-Haltestellen": 1, "Autobahnen und Schnellstraßen": -2, "Bars und Kneipen": -1}`
+Profil `familie`: Familie mit kleinen Kindern. Gewichte: `{"Kitas": 3, "Schulen": 2, "Spiel- und Sportplätze": 2, "Parks und Naturschutzgebiete": 2, "Lebensmittel": 1, "ÖPNV-Haltestellen": 1, "Autobahnen und Schnellstraßen": -2, "Bars und Kneipen": -1}`
 
 → `geoqb_set_profile` `familie`
 
@@ -109,7 +109,7 @@ Profil `studierende`: Studierende. Gewichte: `{"Hochschulen": 3, "Bars und Kneip
 
 → `geoqb_set_profile` `studierende`
 
-Profil `senioren`: Ältere Menschen, die kurze Wege brauchen. Gewichte: `{"Ärzte und Apotheken": 3, "Lebensmittel": 2, "ÖPNV-Haltestellen": 2, "Parks": 1, "Autobahnen und Schnellstraßen": -1, "Bars und Kneipen": -1}`
+Profil `senioren`: Ältere Menschen, die kurze Wege brauchen. Gewichte: `{"Ärzte und Apotheken": 3, "Lebensmittel": 2, "ÖPNV-Haltestellen": 2, "Parks und Naturschutzgebiete": 1, "Autobahnen und Schnellstraßen": -1, "Bars und Kneipen": -1}`
 
 → `geoqb_set_profile` `senioren`
 
@@ -137,9 +137,9 @@ Profil `senioren`: Ältere Menschen, die kurze Wege brauchen. Gewichte: `{"Ärzt
 
 ## 6. Wo sind sich Familie und Studierende uneinig?
 
-→ `geoqb_compare_profiles` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b", "profile_a": "familie", "profile_b": "studierende", "limit": 2}`
+→ `geoqb_compare_profiles` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376", "profile_a": "familie", "profile_b": "studierende", "limit": 2}`
 
-890 Zellen verglichen. Korrelation der beiden Karten: 0.73, mittlere Abweichung 0.106.
+904 Zellen verglichen. Korrelation der beiden Karten: 0.733, mittlere Abweichung 0.105.
 
 | klar bevorzugt von | Lage | Score familie | Score studierende |
 |---|---|---|---|
@@ -151,15 +151,15 @@ Profil `senioren`: Ältere Menschen, die kurze Wege brauchen. Gewichte: `{"Ärzt
 
 ## 7. Die beste Lage je Profil
 
-→ `geoqb_top_cells` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b", "limit": 1, "profile": "familie"}`
+→ `geoqb_top_cells` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376", "limit": 1, "profile": "familie"}`
 
-→ `geoqb_top_cells` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b", "limit": 1, "profile": "studierende"}`
+→ `geoqb_top_cells` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376", "limit": 1, "profile": "studierende"}`
 
-→ `geoqb_top_cells` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b", "limit": 1, "profile": "senioren"}`
+→ `geoqb_top_cells` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376", "limit": 1, "profile": "senioren"}`
 
 | Profil | beste Zelle | Score | stärkste Beiträge (Potenzial, − = stößt ab) |
 |---|---|---|---|
-| familie | nahe Haltestelle Lutherkirche (180 m) | 0.696 | Kitas 0.952, Spiel- und Sportplätze 0.951, Parks 0.873 |
+| familie | nahe Haltestelle Lutherkirche (180 m) | 0.696 | Kitas 0.952, Spiel- und Sportplätze 0.951, Parks und Naturschutzgebiete 0.873 |
 | studierende | nahe Haltestelle Anger (24 m) | 0.923 | Hochschulen 0.991, ÖPNV-Haltestellen 0.991, Cafés 0.848 |
 | senioren | nahe Haltestelle Melchendorfer Markt (39 m) | 0.711 | Ärzte und Apotheken 0.986, ÖPNV-Haltestellen 0.982, Lebensmittel 0.901 |
 
@@ -174,8 +174,8 @@ Profil `senioren`: Ältere Menschen, die kurze Wege brauchen. Gewichte: `{"Ärzt
 
 **Quelle:** OpenStreetMap via Overpass API. **Lizenz:** Open Database License (ODbL), © OpenStreetMap contributors.
 
-→ `geoqb_delete_stack` `{"stack_id": "f4dfa592-6974-4cb6-b7db-da29b4c3629b"}`
+→ `geoqb_delete_stack` `{"stack_id": "5c57f569-0278-4d60-93a1-bfdfdc3c7376"}`
 
 ---
 
-33 Werkzeugaufrufe in 7 s.
+33 Werkzeugaufrufe in 4 s.

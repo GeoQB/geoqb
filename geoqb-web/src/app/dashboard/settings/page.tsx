@@ -1,51 +1,21 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useAuthStore } from '@/lib/store'
-import { User, Mail, Lock, Save, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { User, Mail, Lock, Save } from 'lucide-react'
+
+// Neither the dashboard nor the API can change the profile, the password, 2FA or
+// notifications yet, so this page shows the account and keeps those forms disabled.
+const disabledButton =
+  'inline-flex items-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-lg transition font-medium disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed'
+
+const toggle =
+  "w-11 h-6 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 peer-disabled:opacity-60"
 
 export default function SettingsPage() {
-  const router = useRouter()
   const { user } = useAuthStore()
   const [activeTab, setActiveTab] = useState('profile')
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState('')
-
-  const [profileData, setProfileData] = useState({
-    full_name: user?.full_name || '',
-    email: user?.email || '',
-  })
-
-  const [passwordData, setPasswordData] = useState({
-    current_password: '',
-    new_password: '',
-    confirm_password: '',
-  })
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault()
-    // TODO: Implement profile update API
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
-  }
-
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (passwordData.new_password !== passwordData.confirm_password) {
-      setError('Passwords do not match')
-      return
-    }
-    if (passwordData.new_password.length < 8) {
-      setError('Password must be at least 8 characters')
-      return
-    }
-    // TODO: Implement password change API
-    setError('')
-    setSaved(true)
-    setPasswordData({ current_password: '', new_password: '', confirm_password: '' })
-    setTimeout(() => setSaved(false), 3000)
-  }
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: User },
@@ -55,26 +25,20 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-white mb-2">Settings</h1>
-        <p className="text-gray-400">Manage your account settings and preferences</p>
+      <div className="mb-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200">
+        <p className="font-semibold">This page is a design preview.</p>
+        <p className="text-sm">
+          It shows your account. Profile and password changes, two-factor authentication and
+          notifications are not implemented, neither here nor in the API, so these forms are
+          disabled. There is no supported way yet to change a password or e-mail address or to
+          delete an account.
+        </p>
       </div>
 
-      {/* Success Message */}
-      {saved && (
-        <div className="mb-6 p-4 bg-green-500/10 border border-green-500/50 rounded-lg flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-green-400" />
-          <p className="text-green-300">Settings saved successfully!</p>
-        </div>
-      )}
-
-      {/* Error Message */}
-      {error && (
-        <div className="mb-6 p-4 bg-red-500/10 border border-red-500/50 rounded-lg flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-red-400" />
-          <p className="text-red-300">{error}</p>
-        </div>
-      )}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-white mb-2">Settings</h1>
+        <p className="text-gray-400">Your account on this GeoQB server</p>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Sidebar */}
@@ -107,35 +71,35 @@ export default function SettingsPage() {
               <div>
                 <h2 className="text-xl font-bold text-white mb-6">Profile Information</h2>
 
-                <form onSubmit={handleSaveProfile} className="space-y-6">
+                <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label htmlFor="full_name" className="block text-sm font-medium text-gray-300 mb-2">
                       Full Name
                     </label>
                     <input
+                      id="full_name"
                       type="text"
-                      value={profileData.full_name}
-                      onChange={(e) => setProfileData({ ...profileData, full_name: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      readOnly
+                      value={user?.full_name ?? ''}
+                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white cursor-default focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
                       Email Address
                     </label>
                     <input
+                      id="email"
                       type="email"
-                      value={profileData.email}
-                      onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      readOnly
+                      value={user?.email ?? ''}
+                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white cursor-default focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
-                      Current Plan
-                    </label>
+                    <p className="block text-sm font-medium text-gray-300 mb-2">Current Plan</p>
                     <div className="flex items-center justify-between p-4 bg-gray-900/50 border border-gray-600 rounded-lg">
                       <div>
                         <p className="text-white font-semibold capitalize">{user?.plan} Plan</p>
@@ -143,90 +107,85 @@ export default function SettingsPage() {
                           Layer and query limits are set per plan in the API configuration.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => router.push('/dashboard/billing')}
-                        className="text-blue-400 hover:text-blue-300 text-sm font-medium"
+                      <Link
+                        href="/dashboard/billing"
+                        className="text-blue-400 hover:text-blue-300 text-sm font-medium whitespace-nowrap"
                       >
-                        Upgrade →
-                      </button>
+                        View plans →
+                      </Link>
                     </div>
                   </div>
 
                   <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
+                    type="button"
+                    disabled
+                    title="Not implemented: name and e-mail cannot be changed yet."
+                    className={disabledButton}
                   >
                     <Save className="w-4 h-4" />
                     Save Changes
                   </button>
-                </form>
+                </div>
               </div>
             )}
 
             {activeTab === 'security' && (
               <div>
-                <h2 className="text-xl font-bold text-white mb-6">Security Settings</h2>
+                <h2 className="text-xl font-bold text-white mb-2">Security Settings</h2>
+                <p className="text-sm text-gray-400 mb-6">
+                  The password cannot be changed yet, neither here nor in the API.
+                </p>
 
-                <form onSubmit={handleChangePassword} className="space-y-6">
+                <fieldset disabled className="space-y-6">
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label htmlFor="current_password" className="block text-sm font-medium text-gray-300 mb-2">
                       Current Password
                     </label>
                     <input
+                      id="current_password"
                       type="password"
-                      value={passwordData.current_password}
-                      onChange={(e) => setPasswordData({ ...passwordData, current_password: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
+                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label htmlFor="new_password" className="block text-sm font-medium text-gray-300 mb-2">
                       New Password
                     </label>
                     <input
+                      id="new_password"
                       type="password"
-                      value={passwordData.new_password}
-                      onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                      minLength={8}
+                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 disabled:cursor-not-allowed disabled:opacity-60"
                     />
-                    <p className="text-xs text-gray-500 mt-1">
-                      Must be at least 8 characters long
-                    </p>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label htmlFor="confirm_password" className="block text-sm font-medium text-gray-300 mb-2">
                       Confirm New Password
                     </label>
                     <input
+                      id="confirm_password"
                       type="password"
-                      value={passwordData.confirm_password}
-                      onChange={(e) => setPasswordData({ ...passwordData, confirm_password: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
+                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
-                  >
+                  <button type="button" className={disabledButton}>
                     <Lock className="w-4 h-4" />
                     Change Password
                   </button>
-                </form>
+                </fieldset>
 
                 <div className="mt-8 pt-8 border-t border-gray-700">
                   <h3 className="text-lg font-semibold text-white mb-4">Two-Factor Authentication</h3>
                   <p className="text-gray-400 mb-4">
-                    Add an extra layer of security to your account
+                    Not available: GeoQB has no two-factor authentication.
                   </p>
-                  <button className="text-blue-400 hover:text-blue-300 text-sm font-medium">
+                  <button
+                    type="button"
+                    disabled
+                    className="text-blue-400 text-sm font-medium disabled:text-gray-500 disabled:cursor-not-allowed"
+                  >
                     Enable 2FA →
                   </button>
                 </div>
@@ -235,58 +194,42 @@ export default function SettingsPage() {
 
             {activeTab === 'notifications' && (
               <div>
-                <h2 className="text-xl font-bold text-white mb-6">Notification Preferences</h2>
+                <h2 className="text-xl font-bold text-white mb-2">Notification Preferences</h2>
+                <p className="text-sm text-gray-400 mb-6">
+                  GeoQB sends no notifications. These switches only show the design.
+                </p>
 
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-white font-medium">Email Notifications</p>
-                      <p className="text-sm text-gray-400">Receive updates about your layers and workspace</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked />
-                      <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                    </label>
+                <fieldset disabled>
+                  <div className="space-y-6">
+                    {[
+                      ['Email Notifications', 'Receive updates about your layers and workspace', true],
+                      ['Layer Processing Complete', 'Get notified when layer ingestion completes', true],
+                      ['Usage Alerts', 'Alerts when approaching plan limits', true],
+                      ['Product Updates', 'New features and product announcements', false],
+                    ].map(([title, text, on]) => (
+                      <div key={String(title)} className="flex items-center justify-between">
+                        <div>
+                          <p className="text-white font-medium">{title}</p>
+                          <p className="text-sm text-gray-400">{text}</p>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-not-allowed">
+                          <input
+                            type="checkbox"
+                            className="sr-only peer"
+                            defaultChecked={Boolean(on)}
+                            aria-label={String(title)}
+                          />
+                          <div className={toggle}></div>
+                        </label>
+                      </div>
+                    ))}
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-white font-medium">Layer Processing Complete</p>
-                      <p className="text-sm text-gray-400">Get notified when layer ingestion completes</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked />
-                      <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                    </label>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-white font-medium">Usage Alerts</p>
-                      <p className="text-sm text-gray-400">Alerts when approaching plan limits</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked />
-                      <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                    </label>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-white font-medium">Product Updates</p>
-                      <p className="text-sm text-gray-400">New features and product announcements</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" />
-                      <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                    </label>
-                  </div>
-                </div>
-
-                <button className="mt-6 inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium">
-                  <Save className="w-4 h-4" />
-                  Save Preferences
-                </button>
+                  <button type="button" className={`mt-6 ${disabledButton}`}>
+                    <Save className="w-4 h-4" />
+                    Save Preferences
+                  </button>
+                </fieldset>
               </div>
             )}
           </div>

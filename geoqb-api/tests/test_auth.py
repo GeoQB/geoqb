@@ -1,5 +1,6 @@
 """Tests for authentication endpoints."""
 
+import pytest
 from fastapi import status
 
 
@@ -54,11 +55,19 @@ def test_signup_short_password(client):
         "/api/v1/auth/signup",
         json={
             "email": "test@example.com",
-            "password": "short",
+            "password": "shrt-pw",
             "full_name": "Test User",
         },
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    # The answer names the field, but repeats neither the request nor the password
+    errors = response.json()["detail"]
+    assert [(error["loc"], error["type"]) for error in errors] == [
+        (["body", "password"], "string_too_short")
+    ]
+    assert set(response.json()) == {"detail"}
+    assert set(errors[0]) == {"type", "loc", "msg"}
+    assert "shrt-pw" not in response.text
 
 
 def test_login_success(client, test_user):
@@ -119,3 +128,21 @@ def test_logout(client, auth_headers):
     response = client.post("/api/v1/auth/logout", headers=auth_headers)
     assert response.status_code == status.HTTP_200_OK
     assert "message" in response.json()
+
+
+def test_sql_errors_and_log_hide_parameter_values():
+    """The SQL log of DEBUG and database errors must not show e-mails or hashes."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from app.database import engine
+
+    assert engine.hide_parameters
+    with pytest.raises(OperationalError) as error:
+        with engine.connect() as connection:
+            connection.execute(
+                text("SELECT * FROM missing_table WHERE email = :email"),
+                {"email": "someone@example.com"},
+            )
+    assert "someone@example.com" not in str(error.value)
+    assert "parameters hidden" in str(error.value)

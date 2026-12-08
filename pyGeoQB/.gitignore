@@ -1,5 +1,6 @@
 ### pyGeoQB specific ignores ...
 workspace/**
+tempDUMP.tsv
 env/
 env1/**
 env2/**

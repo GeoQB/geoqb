@@ -38,7 +38,8 @@ def initTG( graph_name="OSMLayers_Demo",
   conn = tg.TigerGraphConnection(host=hostname, graphname=graph_name, password=password, apiToken=api_token)
 
   print( "---------------------------------------------" )
-  print( "API-Token  : ", api_token )
+  # The token grants access to the graph for an hour; it is not printed.
+  print( "API-Token  :  received, valid for one hour" )
   print( "Version    : ", tg.__version__ )
   print( "Connection : ", conn )
   print( "---------------------------------------------" )

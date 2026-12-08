@@ -11,6 +11,10 @@ on:
     paths:
       - 'geoqb-api/**'
 
+# The jobs only read the repository; deployment authenticates with its own GCP key.
+permissions:
+  contents: read
+
 env:
   REGISTRY: gcr.io
   GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}

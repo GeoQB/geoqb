@@ -29,6 +29,15 @@ class LayerIndex:
 
     layer: Layer
     by_cell: Dict[str, List[LayerFeature]] = field(default_factory=dict)
+    # Resolution of the stored cells. It differs from layer.resolution after a
+    # change that is not built yet; until then the stored features count.
+    resolution: int = field(init=False)
+
+    def __post_init__(self):
+        first = next(iter(self.by_cell), None)
+        self.resolution = (
+            h3.get_resolution(first) if first is not None else self.layer.resolution
+        )
 
     @property
     def sign(self) -> int:
@@ -36,12 +45,20 @@ class LayerIndex:
 
     def nearby(self, lat: float, lon: float, radius_m: float):
         """Yield (distance_m, feature) for features within radius_m of a point."""
-        cell = cell_of(lat, lon, self.layer.resolution)
+        cell = cell_of(lat, lon, self.resolution)
         for candidate in cells_within(cell, radius_m):
             for feature in self.by_cell.get(candidate, ()):
                 distance = haversine_m(lat, lon, feature.lat, feature.lon)
                 if distance <= radius_m:
                     yield distance, feature
+
+
+NOT_BUILT_NOTE = "Layer is not built yet and was left out of this answer."
+FAILED_NOTE = (
+    "Building this layer failed (see error_message), so it was left out of this "
+    "answer. It stays out until a rebuild succeeds: rebuild it, or remove it and "
+    "add it again."
+)
 
 
 def load_stack(
@@ -59,12 +76,13 @@ def load_stack(
 
     for layer in layers:
         if layer.status != LayerStatus.COMPLETED:
+            failed = layer.status == LayerStatus.FAILED
             notes.append(
                 {
                     "layer_id": layer.id,
                     "name": layer.name,
                     "status": layer.status.value,
-                    "note": "Layer is not built yet and was left out of this answer.",
+                    "note": FAILED_NOTE if failed else NOT_BUILT_NOTE,
                     "error_message": layer.error_message,
                 }
             )
@@ -79,7 +97,13 @@ def load_stack(
 
 
 def provenance(indexes: List[LayerIndex]) -> dict:
-    """Where the data behind an answer comes from."""
+    """
+    Where the data behind an answer comes from.
+
+    needs_rebuild is true for a layer whose tags, bbox, resolution or value tag
+    changed after its data was fetched: the answer used the old data, while name
+    and tags already show the new definition.
+    """
     layers = []
     for index in indexes:
         metadata = index.layer.extra_metadata or {}
@@ -91,6 +115,7 @@ def provenance(indexes: List[LayerIndex]) -> dict:
                 "source": metadata.get("source", OSM_SOURCE),
                 "license": metadata.get("license", OSM_LICENSE),
                 "fetched_at": metadata.get("fetched_at"),
+                "needs_rebuild": bool(metadata.get("needs_rebuild")),
             }
         )
     uses_osm = any(layer["source"] == OSM_SOURCE for layer in layers)
@@ -207,7 +232,7 @@ def stack_resolution(workspace: Workspace, indexes: List[LayerIndex]) -> int:
     if workspace.resolution is not None:
         return workspace.resolution
     if indexes:
-        counts = Counter(index.layer.resolution for index in indexes)
+        counts = Counter(index.resolution for index in indexes)
         return counts.most_common(1)[0][0]
     return DEFAULT_RESOLUTION
 
@@ -294,8 +319,9 @@ def compare_profiles(
     """
     Where two sets of weights disagree.
 
-    Scores every cell with both and reports how similar the two maps are and
-    which cells each one favors most over the other.
+    Scores the candidate cells (as top_cells does) with both and reports how
+    similar the two sets of scores are and which cells each one favors most
+    over the other.
     """
     cells = candidate_cells(workspace, indexes)
 
@@ -344,7 +370,7 @@ def layer_stats(index: LayerIndex, top_values: int = 5) -> dict:
 
     height_km, width_km = bbox_span_km(layer.bbox)
     cells_in_area = max(
-        1, round(height_km * width_km / cell_area_km2(layer.resolution))
+        1, round(height_km * width_km / cell_area_km2(index.resolution))
     )
 
     # Which values of the requested tag keys actually occur
@@ -364,7 +390,7 @@ def layer_stats(index: LayerIndex, top_values: int = 5) -> dict:
         "reach_m": layer.reach_m,
         "max_count": layer.max_count,
         "tags": layer.tags,
-        "resolution": layer.resolution,
+        "resolution": index.resolution,
         "feature_count": feature_count,
         "cells_with_features": cell_count,
         "cells_in_area": cells_in_area,

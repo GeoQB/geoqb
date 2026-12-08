@@ -54,11 +54,19 @@ def cell_center(cell: str) -> Tuple[float, float]:
 
 
 def cells_within(cell: str, distance_m: float) -> List[str]:
-    """All cells whose area can contain a point within distance_m of the given cell."""
-    resolution = h3.get_resolution(cell)
-    edge_m = h3.average_hexagon_edge_length(resolution, unit="m")
-    # Neighboring cell centers are about edge * sqrt(3) apart; add one ring as margin.
-    rings = int(math.ceil(distance_m / (edge_m * math.sqrt(3)))) + 1
+    """
+    All cells that can contain a point within distance_m of a point in the cell.
+
+    Each ring of hexagons with edge e reaches at least 1.5 * e farther in every
+    direction; between two neighbors' directions it is less than the 1.73 * e
+    between neighboring centers. The cell's shortest edge keeps this on the safe
+    side where cells are not regular, and one more ring covers the position of
+    the point inside its cell.
+    """
+    edge_m = min(
+        h3.edge_length(edge, unit="m") for edge in h3.origin_to_directed_edges(cell)
+    )
+    rings = int(math.ceil(distance_m / (1.5 * edge_m))) + 1
     return list(h3.grid_disk(cell, rings))
 
 

@@ -40,8 +40,8 @@ Docker-Volume `geoqb-demo-data` und überstehen Neustarts. Eine Meldung
 
 ### Demos im Container
 
-Die Demos laufen im Container und sprechen dort mit der API. Berichte gehen auf die
-Standardausgabe, der Fortschritt auf die Fehlerausgabe:
+Die Demos laufen im Container und sprechen dort mit der API. Berichte und Protokolle gehen
+auf die Standardausgabe, deshalb leitet man sie in eine Datei um:
 
 ```bash
 docker exec geoqb-demo geoqb-demo analysis > report.md
@@ -58,6 +58,11 @@ docker exec geoqb-demo geoqb-demo zielgruppen list
 ```bash
 docker exec geoqb-demo geoqb-demo zielgruppen 07-einzelhandel > einzelhandel.md
 ```
+
+Nur `analysis` meldet dazu den Fortschritt auf der Fehlerausgabe. `lernort` und
+`zielgruppen` schreiben nur das Protokoll; wer es beim Entstehen mitlesen will, nimmt
+`| tee lernort.md` statt `> lernort.md`. `zielgruppen --save` geht im Container nicht; die
+Umleitung ersetzt es.
 
 Was die Demos zeigen, steht unten bei [Demos](#demos). Alle Befehle zeigt
 `docker exec geoqb-demo geoqb-demo help`; den API-Key für curl gibt
@@ -96,8 +101,10 @@ nutzen Port 8000.
 
 ## Starten
 
-Voraussetzung ist Python 3.10 bis 3.12 (mit 3.13 lassen sich die festgelegten Pakete der API
-nicht installieren, und der MCP-Server braucht mindestens 3.10) und ein Internetzugang. Im Hauptverzeichnis:
+Voraussetzung ist Python 3.10 bis 3.12 mit dem Modul `venv` (unter Debian und Ubuntu das Paket
+`python3.12-venv` oder das zur eigenen Python-Version; mit 3.13 lassen sich die festgelegten
+Pakete der API nicht installieren, und der MCP-Server braucht mindestens 3.10), `curl` und ein
+Internetzugang. Im Hauptverzeichnis:
 
 ```bash
 demo/start.sh
@@ -106,7 +113,7 @@ demo/start.sh
 Das Skript installiert beim ersten Lauf API und MCP-Server in zwei getrennte virtuelle
 Umgebungen (etwa eine Minute), startet die API auf `http://127.0.0.1:8000`, legt ein
 Demo-Konto mit API-Key an und schreibt `.mcp.json` ins Hauptverzeichnis. Ein MCP-fähiger
-Agent, der dort gestartet wird (zum Beispiel Claude Code), hat damit Zugriff auf die 17
+Agent, der dort gestartet wird (zum Beispiel Claude Code), hat damit Zugriff auf die 19
 GeoQB-Werkzeuge und auf alle Stapel des Demo-Kontos.
 
 | | |
@@ -118,7 +125,8 @@ GeoQB-Werkzeuge und auf alle Stapel des Demo-Kontos.
 `demo/.data/` und `.mcp.json` enthalten den API-Key und sind von git ausgenommen.
 
 Die interaktive API-Dokumentation unter `/docs` ist in der Demo abgeschaltet. Wer sie
-braucht, startet die Demo so (die API schreibt dann jede SQL-Anweisung ins Protokoll):
+braucht, startet die Demo so (die API schreibt dann jede SQL-Anweisung ins Protokoll, ohne
+die Parameterwerte):
 
 ```bash
 DEBUG=true demo/start.sh
@@ -133,18 +141,55 @@ demo/start.sh stop
 Einstellungen wie `DEBUG` oder `OVERPASS_URLS` wirken nur beim Start der API. Läuft sie schon,
 vorher `demo/start.sh stop` aufrufen.
 
+`demo/start.sh stop` wartet bis zu 10 Sekunden, bis die API beendet ist. Baut sie noch
+Schichten, läuft sie weiter, bis alle laufenden und wartenden Aufbauten fertig sind, mit den
+alten Einstellungen; antworten die Overpass-Server nicht, dauert das viele Minuten. Nach den
+10 Sekunden meldet das Skript, dass die API noch baut, nennt den Prozess und endet mit Status
+1, und `demo/start.sh` startet keine zweite API, solange dieser Prozess läuft: Sonst teilten sich alte und neue API die Datenbank,
+und die alte überschriebe später den Status der Schichten, die sie noch baut. Später
+`demo/start.sh stop` noch einmal aufrufen; ist der Prozess beendet, meldet es „GeoQB API
+stopped.“ oder „GeoQB API is not running.“. Sofort beenden lässt sie sich mit dem
+`kill -9`-Befehl, den das Skript ausgibt; die Schichten, die sie gerade baute oder noch bauen
+wollte, bleiben dann `processing` oder `pending`, bis man sie mit `reingest` neu aufbaut. Die
+nächste API kennzeichnet sie mit `"build_stopped": true`, und das Dashboard zeigt sie als
+„Build stopped“ mit **Rebuild**.
+
 Neu anfangen: API beenden und `demo/.data/` löschen. Der nächste Start legt ein neues
-Demo-Konto mit neuem Key an.
+Demo-Konto mit neuem Key an und schreibt ihn in `.mcp.json`. Einen laufenden Agenten danach neu
+starten: Der MCP-Server liest den Key nur beim Start, mit dem alten antwortet jedes Werkzeug
+mit Fehler 401. Dasselbe gilt nach einem Start mit anderem `GEOQB_DEMO_PORT`. Das Skript
+erinnert daran, wenn es einen neuen Key oder eine neue Adresse in `.mcp.json` schreibt.
+
+Nach `git pull` die Demo mit `demo/start.sh stop` und `demo/start.sh` neu starten: Das Skript
+installiert die Pakete der API neu, wenn `geoqb-api/requirements.txt` neuer ist als die letzte
+Installation, aber nur, solange keine API läuft; die des MCP-Servers, wenn
+`geoqb-mcp/pyproject.toml` neuer ist. Einen laufenden Agenten danach neu starten, damit er den
+neuen MCP-Server nutzt. Ob die Datenbank neu angelegt
+werden muss, steht unter „Notes for upgrading“ im [CHANGELOG](../CHANGELOG.md) (englisch).
 
 ## Weboberfläche
 
+Voraussetzung ist Node.js 22.13 oder neuer. Bei laufender API:
+
 ```bash
-cd geoqb-web && npm install && npm run dev
+cd geoqb-web
+npm ci
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-Danach unter `http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt.
-Stapel, Schichtbibliothek und Schicht-Editor sind in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md)
-beschrieben. Voraussetzung ist Node.js 22.13 oder neuer.
+`npm ci` installiert genau die Versionen aus `package-lock.json`. Danach unter
+`http://localhost:3000` mit dem Login anmelden, den `demo/start.sh` ausgibt. Die Adresse mit
+`localhost` öffnen, nicht mit `127.0.0.1`: Die API erlaubt Anfragen aus dem Browser nur von
+`http://localhost:3000` (`CORS_ORIGINS`). Stapel, Schichtbibliothek und Schicht-Editor sind
+in [`docs/UI_CONCEPT.md`](../docs/UI_CONCEPT.md) beschrieben.
+
+Ein neues Konto ist leer. **Set up the example** auf der Übersicht legt den Beispielstapel
+„Learning places in Erfurt“ an: einen Stapel für 2 km um die Altstadt mit vier Schichten aus
+OpenStreetMap und dem Profil `lernreise`, also den Schichten und Gewichten des Bildes im README.
+Die Stapel-Seite erklärt das Beispiel, zeigt den Aufbau und auf Wunsch die fünf besten Orte. Ein
+Agent legt es auf Bitte an („Richte das GeoQB-Beispiel ein“), über die API geht es mit
+`POST /api/v1/examples/learning-places-erfurt`. Angelegt wird es nur auf Wunsch, auch im
+Demo-Konto.
 
 ## Demos
 
@@ -161,16 +206,20 @@ Das Dashboard zeigt die Stapel des Demo-Kontos; wie man es startet, steht in
 Die öffentlichen Overpass-Server sind zeitweise überlastet oder nicht erreichbar, und welcher
 gerade antwortet, wechselt von Stunde zu Stunde. Die API probiert alle der Reihe nach, in drei
 Runden mit Pause. Eine gescheiterte Schicht nennt in `error_message` jeden Server und den
-Fehler; erneut hinzufügen hilft oft.
+Fehler. Die Schicht neu aufbauen (`POST …/layers/{layer_id}/reingest`) oder löschen und neu
+hinzufügen hilft oft. Eine gescheiterte Schicht, die im Stapel bleibt, steht in jeder Antwort
+unter `layers_not_ready` und zählt zum Schichtlimit.
 
-Welche Server gerade antworten, zeigt dieser Test:
+Welche Server gerade antworten, zeigt dieser Test. Wie die API zählt er nur eine JSON-Antwort
+ohne `remark` als Erfolg:
 
 ```bash
 for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter \
          https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter; do
   printf '%s ' "$u"
   curl -s -m 30 --data-urlencode 'data=[out:json][timeout:25];node["amenity"="library"](50.97,11.02,50.99,11.04);out 1;' "$u" \
-    | grep -q '"elements"' && echo OK || echo FAIL
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if "elements" in d and not d.get("remark") else 1)' 2>/dev/null \
+    && echo OK || echo FAIL
 done
 ```
 
@@ -180,6 +229,10 @@ Dann die Liste vor dem Start auf die Server einschränken, die antworten:
 demo/start.sh stop
 OVERPASS_URLS='["https://maps.mail.ru/osm/tools/overpass/api/interpreter"]' demo/start.sh
 ```
+
+Die alte API baut die Schichten, deren Aufbau beim `stop` lief oder wartete, mit der alten
+Liste zu Ende. Bis dahin melden `stop` und der neue Start das und brechen ab; beide später
+wiederholen (siehe oben). Danach die gescheiterten Schichten mit `reingest` neu aufbauen.
 
 Antworten werden 24 Stunden in der Demo-Datenbank zwischengespeichert. Ein zweiter Lauf ist
 deshalb schnell und unabhängig von den Servern.

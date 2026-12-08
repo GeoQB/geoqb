@@ -1,5 +1,8 @@
 """Tests for uploaded layers, the two-step floating catchment area and the Huff model."""
 
+import json
+import math
+
 import h3
 import pytest
 from fastapi import status
@@ -157,6 +160,56 @@ def test_two_step_fca(client, auth_headers, base, clinics_and_residents):
     assert pressure[0]["demand_in_catchment"] == 400
 
 
+def test_two_step_fca_lists_only_the_ends_of_the_ranking(
+    client, auth_headers, base, clinics_and_residents
+):
+    response = client.post(
+        f"{base}/query/supply-demand",
+        headers=auth_headers,
+        json={
+            **clinics_and_residents,
+            "catchment_m": 1000,
+            "decay": "step",
+            "limit": 1,
+        },
+    )
+    data = response.json()
+    assert data["summary"]["demand_cells"] == 3
+    # Up to limit cells per list, not every demand cell
+    assert [cell["demand"] for cell in data["underserved_cells"]] == [50]
+    assert [cell["demand"] for cell in data["best_served_cells"]] == [100]
+    assert len(data["facilities_under_most_pressure"]) == 1
+
+
+def test_demand_in_catchment_is_weighted_by_the_decay(client, auth_headers, base):
+    lat, lon = center_of(A)
+    supply = upload(client, auth_headers, base, "Pharmacy", [((lat, lon), 1, "P")])
+    # 100 people at the pharmacy, about 400 m and about 700 m east of it
+    demand = upload(
+        client,
+        auth_headers,
+        base,
+        "Residents",
+        [((lat, lon + d), 100, None) for d in (0, 0.0057, 0.01)],
+    )
+    body = {"supply_layer_id": supply["id"], "demand_layer_id": demand["id"]}
+    within = {}
+    for decay in ("step", "gaussian"):
+        response = client.post(
+            f"{base}/query/supply-demand",
+            headers=auth_headers,
+            json={**body, "catchment_m": 1000, "decay": decay},
+        )
+        facility = response.json()["facilities_under_most_pressure"][0]
+        within[decay] = facility["demand_in_catchment"]
+        assert facility["capacity_per_demand"] == pytest.approx(
+            1 / within[decay], rel=1e-3
+        )
+    # Everybody lives within the catchment, but farther people count for less
+    assert within["step"] == 300
+    assert 100 < within["gaussian"] < 250
+
+
 def test_two_step_fca_conserves_capacity(
     client, auth_headers, base, clinics_and_residents
 ):
@@ -277,7 +330,8 @@ def test_huff_candidate_site(client, auth_headers, base):
             "candidate": {"lat": center[0], "lon": center[1], "label": "New shop"},
         },
     )
-    candidate = response.json()["candidate"]
+    data = response.json()
+    candidate = data["candidate"]
     # Right at the customers, against two stores about 700 m away
     assert candidate["market_share"] > 0.9
     assert candidate["rank_among_stores"] == 1
@@ -286,6 +340,9 @@ def test_huff_candidate_site(client, auth_headers, base):
     assert len(losses) == 2
     assert losses[0]["demand_lost"] == losses[1]["demand_lost"]
     assert losses[0]["share_lost"] > 0.9
+    # The store list describes the market without the candidate
+    assert [store["market_share"] for store in data["stores"]] == [0.5, 0.5]
+    assert [loss["demand_before"] for loss in losses] == [500, 500]
 
 
 def test_huff_reports_demand_out_of_reach(client, auth_headers, base):
@@ -298,3 +355,112 @@ def test_huff_reports_demand_out_of_reach(client, auth_headers, base):
     data = response.json()
     assert data["summary"]["demand_without_store_in_reach"] == 1000
     assert data["stores"] == []
+
+
+# ---------------------------------------------------------------------------
+# Numbers JSON does not have
+# ---------------------------------------------------------------------------
+
+
+def post_text(client, auth_headers, url, data):
+    """
+    Post data as JSON text with NaN and Infinity, which json.dumps writes and
+    the API's JSON reader accepts, although JSON has no such numbers.
+    """
+    return client.post(
+        url,
+        headers={**auth_headers, "Content-Type": "application/json"},
+        content=json.dumps(data),
+    )
+
+
+def test_non_finite_numbers_are_refused(client, auth_headers, base):
+    # An infinite value used to be stored, and listing the layers then failed
+    points = [{"lat": A[0], "lon": A[1], "value": math.inf}]
+    response = post_text(
+        client,
+        auth_headers,
+        f"{base}/layers/upload",
+        {"name": "Residents", "features": points},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    # The answer names the field, without the value
+    assert [error["loc"] for error in response.json()["detail"]] == [
+        ["body", "features", 0, "value"]
+    ]
+    response = client.get(f"{base}/layers", headers=auth_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+    # Large values add up to infinity: refused as well
+    points = [{"lat": A[0], "lon": A[1], "value": 1e308}] * 2
+    response = client.post(
+        f"{base}/layers/upload",
+        headers=auth_headers,
+        json={"name": "Residents", "features": points},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    # NaN fails a range check, and the answer that says so is valid JSON
+    response = post_text(
+        client,
+        auth_headers,
+        "/api/v1/workspaces",
+        {"name": "Erfurt", "center_lat": math.nan, "center_lon": 11.03, "radius_km": 3},
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert [error["loc"] for error in response.json()["detail"]] == [
+        ["body", "center_lat"]
+    ]
+
+    layers, center = stores_around_demand(client, auth_headers, base, 1)
+    for attractiveness in (math.inf, 1e300):
+        candidate = {
+            "lat": center[0],
+            "lon": center[1],
+            "attractiveness": attractiveness,
+        }
+        response = post_text(
+            client,
+            auth_headers,
+            f"{base}/query/huff",
+            {**layers, "alpha": 2, "candidate": candidate},
+        )
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    response = post_text(
+        client,
+        auth_headers,
+        f"{base}/query/score",
+        {
+            "locations": [{"lat": center[0], "lon": center[1]}],
+            "weights": {layers["store_layer_id"]: math.nan},
+        },
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_score_weights_are_bounded(client, auth_headers, base):
+    # Two weights of 1e308 add up to infinity, and the score is lost
+    layers, center = stores_around_demand(client, auth_headers, base, 1)
+    ids = [layers["store_layer_id"], layers["demand_layer_id"]]
+    location = [{"lat": center[0], "lon": center[1]}]
+    for weight in (1e308, -1.1e9):
+        response = client.post(
+            f"{base}/query/score",
+            headers=auth_headers,
+            json={"locations": location, "weights": {i: weight for i in ids}},
+        )
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    # Up to the limit only the ratio of the weights counts
+    scores = []
+    for weight in (1, 1e9):
+        response = client.post(
+            f"{base}/query/score",
+            headers=auth_headers,
+            json={"locations": location, "weights": {i: weight for i in ids}},
+        )
+        assert response.status_code == status.HTTP_200_OK, response.text
+        scores.append(response.json()["locations"][0]["score"])
+    assert scores[0] == scores[1] > 0

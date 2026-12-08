@@ -2,7 +2,7 @@
 
 **Zielgruppe:** Vertriebsleitung. **Frage:** Ein Anbieter von Praxissoftware plant Besuchstage. In welchen Gebieten erreicht der Außendienst die meisten Praxen auf engem Raum?
 
-Lauf vom 2026-12-07 11:59 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
+Lauf vom 2026-12-07 16:59 UTC gegen http://127.0.0.1:8071, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
 
 ## 1. Katalog ansehen, Stapel zusammenstellen
 
@@ -10,19 +10,19 @@ Lauf vom 2026-12-07 11:59 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km 
 
 → `geoqb_search_tags` `{}`
 
-17 fertige Schichtdefinitionen in den Themen environment, learning, leisure, meeting, services, transport.
+22 fertige Schichtdefinitionen in den Themen demand, environment, learning, leisure, meeting, services, transport.
 
 → `geoqb_create_stack` `{"name": "Vertriebsgebiet Praxen Erfurt", "center_lat": 50.9787, "center_lon": 11.0328, "radius_km": 6, "resolution": 9, "description": "Wo häufen sich Arztpraxen, Zahnärzte und Apotheken für Vertriebsbesuche?"}`
 
-Stapel `d0799c61-a742-4dfe-95df-b3454110349a` angelegt: „Vertriebsgebiet Praxen Erfurt“.
+Stapel `61eb4910-509f-415d-a029-af29bc3fe6c9` angelegt: „Vertriebsgebiet Praxen Erfurt“.
 
-**Agent:** Der Katalog fasst Gesundheit in einer Schicht zusammen. Der Vertrieb will Praxen, Zahnärzte und Apotheken getrennt zählen, also definiere ich drei Schichten mit eigenen Tags.
+**Agent:** Der Vertrieb will Praxen, Zahnärzte und Apotheken getrennt zählen. Der Katalog hat Ärzte (`doctors`) und Apotheken (`pharmacies`), aber keine Zahnärzte; die definiere ich selbst. Damit alle drei gleich zählen, setze ich für alle 800 m Reichweite und max_count 3.
 
 | Schicht | Herkunft | Tags | Gewicht | Warum |
 |---|---|---|---|---|
-| Arztpraxen | eigene Tags | `{"amenity": "doctors\|clinic"}` | 1 | Hauptzielgruppe |
+| Arztpraxen | Katalog `doctors` | `{"amenity": "doctors\|clinic"}` | 1 | Hauptzielgruppe |
 | Zahnarztpraxen | eigene Tags | `{"amenity": "dentist"}` | 1 | zweite Zielgruppe |
-| Apotheken | eigene Tags | `{"amenity": "pharmacy"}` | 0.5 | liegen oft neben Praxen, kleineres Potenzial |
+| Apotheken | Katalog `pharmacies` | `{"amenity": "pharmacy"}` | 0.5 | liegen oft neben Praxen, kleineres Potenzial |
 | ÖPNV-Haltestellen | Katalog `public_transport` | `{"public_transport": "station\|stop_position\|platform", "railway": "station\|halt\|tram_stop"}` | 0 | nur um Orte zu benennen, zählt nicht im Score |
 
 → `geoqb_add_layer` „Arztpraxen“ `{"name": "Arztpraxen", "polarity": "positive", "weight": 1, "reach_m": 800, "max_count": 3}`
@@ -50,7 +50,7 @@ Wartezeit: 0 s.
 
 ## 3. Sind die Schichten plausibel gefüllt?
 
-→ `geoqb_layer_stats` `{"stack_id": "d0799c61-a742-4dfe-95df-b3454110349a"}`
+→ `geoqb_layer_stats` `{"stack_id": "61eb4910-509f-415d-a029-af29bc3fe6c9"}`
 
 | Schicht | Objekte | Zellen mit Objekten | häufigste Werte |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Wartezeit: 0 s.
 | Apotheken | 45 | 40 | amenity=pharmacy (45) |
 | ÖPNV-Haltestellen | 1384 | 334 | public_transport=platform (778), public_transport=stop_position (593), railway=platform (192) |
 
-> Die Objektzahlen umfassen einen Rand um das Gebiet, der für korrekte Werte am Rand mitgeladen wird.
+> Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb sehen.
 
 **Agent:** Die Objektzahlen sind die Marktgröße, soweit OpenStreetMap sie kennt. Praxen sind dort erfahrungsgemäß unvollständig erfasst; die Zahl ist eine Untergrenze.
 
@@ -68,7 +68,7 @@ Wartezeit: 0 s.
 
 **Agent:** Ich suche die Zellen mit der höchsten Dichte und fasse Nachbarzellen zu Gebieten zusammen (mindestens 1500 m Abstand).
 
-→ `geoqb_top_cells` `{"stack_id": "d0799c61-a742-4dfe-95df-b3454110349a", "limit": 50}`
+→ `geoqb_top_cells` `{"stack_id": "61eb4910-509f-415d-a029-af29bc3fe6c9", "limit": 50}`
 
 743 Zellen bewertet, 4 getrennte Gebiete unter den besten 50.
 
@@ -138,8 +138,8 @@ Wartezeit: 0 s.
 
 **Quelle:** OpenStreetMap via Overpass API. **Lizenz:** Open Database License (ODbL), © OpenStreetMap contributors.
 
-→ `geoqb_delete_stack` `{"stack_id": "d0799c61-a742-4dfe-95df-b3454110349a"}`
+→ `geoqb_delete_stack` `{"stack_id": "61eb4910-509f-415d-a029-af29bc3fe6c9"}`
 
 ---
 
-18 Werkzeugaufrufe in 3 s.
+18 Werkzeugaufrufe in 2 s.

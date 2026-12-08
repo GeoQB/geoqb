@@ -6,7 +6,9 @@ is a ready-made layer definition; "polarity", "reach_m" and "max_count" are
 suggestions for scoring.
 """
 
-from typing import List, Optional
+import re
+import unicodedata
+from typing import List, Optional, Set, Tuple
 
 CATALOG = [
     # Learning places
@@ -181,7 +183,16 @@ CATALOG = [
         "label": "Parks and nature reserves",
         # leisure=garden is left out on purpose: in OpenStreetMap it mostly marks
         # private and allotment gardens (in Erfurt about 1,100 of 1,200 matches).
-        "keywords": ["park", "grün", "green", "erholung", "natur"],
+        "keywords": [
+            "park",
+            "grün",
+            "green",
+            "erholung",
+            "natur",
+            "parkanlage",
+            "grünanlage",
+            "grünfläche",
+        ],
         "tags": {"leisure": "park|nature_reserve"},
         "polarity": "positive",
         "reach_m": 800,
@@ -282,29 +293,110 @@ CATALOG += [
 ]
 
 
+# Plural endings, German and English, tried when a word is not found as it is
+_PLURAL_ENDINGS = ("en", "er", "es", "n", "e", "s")
+
+
+def _fold(text: str) -> str:
+    """Lower case without accents: "Universität" and "universitat" are equal."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def _forms(word: str) -> Set[str]:
+    """A word as it is and without a plural ending: "hotels" gives "hotel"."""
+    forms = {word}
+    for ending in _PLURAL_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            forms.add(word[: -len(ending)])
+    return forms
+
+
+def _names(entry: dict) -> Set[str]:
+    """The words that name an entry: id, topic, keywords and tag values."""
+    names = {entry["id"], entry["topic"], *entry["keywords"]}
+    for value in entry["tags"].values():
+        names.update(value.split("|"))
+    return {_fold(name) for name in names}
+
+
+# A keyword at the start of a longer word must have at least this many letters:
+# "Sportplatz" finds sports facilities, but "Parkplatz" does not find parks.
+_MIN_LEADING_KEYWORD = 5
+
+
+def _compound(word: str, keywords: List[Tuple[str, str]]) -> Set[str]:
+    """
+    Ids of the entries a compound word belongs to.
+
+    keywords holds (folded keyword, entry id) pairs. The keyword at the end of
+    the word counts first, as in "Stadtbibliothek"; only the longest one, so
+    "Musikhochschule" is a "hochschule", not a "schule". Without one, a keyword
+    of at least five letters at the start counts, as in "Industriegebiet".
+    """
+    keywords = [(k, i) for k, i in keywords if k != word]
+    for found in (
+        [(k, i) for k, i in keywords if word.endswith(k)],
+        [
+            (k, i)
+            for k, i in keywords
+            if word.startswith(k) and len(k) >= _MIN_LEADING_KEYWORD
+        ],
+    ):
+        if found:
+            longest = max(len(k) for k, _ in found)
+            return {i for k, i in found if len(k) == longest}
+    return set()
+
+
 def search(query: Optional[str] = None, topic: Optional[str] = None) -> List[dict]:
     """
     Find catalog entries.
 
+    If the whole query, in singular or plural, is an entry's id, topic, keyword
+    or tag value, those entries are the answer. Otherwise each word of the query
+    counts on its own: a word that is such a name finds its entries, and a word
+    that is none counts as a compound, with a keyword at its end
+    ("Stadtbibliothek") or, failing that, a keyword of at least five letters at
+    its start ("Industriegebiet"). The query as part of a label, id, keyword or
+    tag value ("bibli") counts too. So "Bushaltestelle Bibliothek" finds stops
+    and libraries, while "Parkplatz" and "Sparkasse" do not find parks.
+
     Args:
-        query: Free text matched against label, topic, keywords and tag values.
+        query: Free text in English or German.
         topic: Restrict to one topic.
     """
     entries = CATALOG
     if topic:
         entries = [e for e in entries if e["topic"] == topic.lower()]
-    if query:
-        needle = query.lower().strip()
-        entries = [
-            e
-            for e in entries
-            if needle in e["label"].lower()
-            or needle in e["topic"]
-            or needle in e["id"]
-            or any(needle in keyword or keyword in needle for keyword in e["keywords"])
-            or any(needle in value for value in e["tags"].values())
-        ]
-    return entries
+    needle = _fold(query or "").strip()
+    if not needle:
+        return entries
+
+    # Fold every name once per search, not once per word of the query
+    names = {e["id"]: _names(e) for e in entries}
+    found = [e for e in entries if _forms(needle) & names[e["id"]]]
+    if found:
+        return found
+
+    keywords = [
+        (keyword, e["id"])
+        for e in entries
+        for keyword in map(_fold, e["keywords"])
+        if " " not in keyword
+    ]
+    ids: Set[str] = set()
+    for word in set(re.findall(r"[^\W_]+", needle)):
+        forms = _forms(word)
+        named = {e["id"] for e in entries if forms & names[e["id"]]}
+        ids |= named or set().union(*(_compound(form, keywords) for form in forms))
+    return [
+        e
+        for e in entries
+        if e["id"] in ids
+        or needle in _fold(e["label"])
+        or any(needle in name for name in names[e["id"]])
+    ]
 
 
 def topics() -> List[str]:

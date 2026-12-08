@@ -16,8 +16,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY . .
+# Copy only what the compose setup and the Makefile use: the application, the tests and
+# their settings. A local .venv/, .env or SQLite database stays out of the image.
+COPY app/ ./app/
+COPY tests/ ./tests/
+COPY pytest.ini .
 
 # Expose port
 EXPOSE 8000

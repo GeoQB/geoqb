@@ -162,8 +162,9 @@ export default function PreviewPanel({
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-400 leading-snug">
-        Counts what these tags find in the stack&apos;s area, without building anything and without
-        using your layer quota. The answer is kept, so building right after does not load it again.
+        Counts what these tags find in the box a build loads: the stack&apos;s area and at least
+        2 km around it. Nothing is built and no quota is used. The answer is kept, so building
+        right after does not load it again.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +231,7 @@ export default function PreviewPanel({
               <p className="text-xl font-semibold text-white tabular-nums">
                 {formatPercent(preview.coverage)}
               </p>
-              <p className="text-xs text-gray-400">of the area has one</p>
+              <p className="text-xs text-gray-400">of the loaded box has one</p>
             </div>
           </div>
 
@@ -239,8 +240,9 @@ export default function PreviewPanel({
             {preview.points_complete
               ? 'Every feature is a dot.'
               : `${formatCount(preview.points.length)} of ${formatCount(preview.feature_count)} features shown as dots.`}{' '}
-            Circle: the stack&apos;s area. Dashed box: what is loaded, {' '}2 km wider so scores at
-            the edge are not too low.
+            Circle: the stack&apos;s area. Dashed box: what is loaded, at least 2 km beyond the
+            circle so scores at the edge are not too low. Features, cells and coverage count the
+            whole box.
           </p>
 
           <Reading preview={preview} reach={reach} maxCount={maxCount} />

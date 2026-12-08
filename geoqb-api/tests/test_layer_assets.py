@@ -48,7 +48,9 @@ def create_asset(client, auth_headers, **overrides):
 # ---------------------------------------------------------------------------
 
 
-def test_preview_summarizes_without_storing_a_layer(client, auth_headers, stack):
+def test_preview_summarizes_without_storing_a_layer(
+    client, auth_headers, stack, test_db
+):
     response = client.post(
         "/api/v1/layer-preview",
         headers=auth_headers,
@@ -75,6 +77,13 @@ def test_preview_summarizes_without_storing_a_layer(client, auth_headers, stack)
         f"/api/v1/workspaces/{stack['id']}/layers", headers=auth_headers
     ).json()
     assert layers == []
+
+    # A usage event is stored, which is not a query and not a layer
+    from app.models import UsageEvent
+
+    events = [event.event_type for event in test_db.query(UsageEvent)]
+    assert events.count("layer_previewed") == 1
+    assert "query_executed" not in events
 
 
 def test_preview_asks_for_the_same_area_as_a_build(
@@ -371,6 +380,45 @@ def test_changed_asset_is_applied_to_layer_and_rebuilds(
     assert asset["uses"][0]["asset_version"] == 3
 
 
+def test_apply_without_rebuild_keeps_the_layer_marked_until_built(
+    client, auth_headers, stack, fake_overpass
+):
+    asset = create_asset(client, auth_headers)
+    layer = client.post(
+        f"/api/v1/layer-assets/{asset['id']}/layers",
+        headers=auth_headers,
+        json={"workspace_id": stack["id"]},
+    ).json()
+    client.patch(
+        f"/api/v1/layer-assets/{asset['id']}",
+        headers=auth_headers,
+        json={"tags": {"amenity": "library|public_bookcase"}},
+    )
+    apply_url = f"/api/v1/layer-assets/{asset['id']}/apply/{stack['id']}/{layer['id']}"
+
+    response = client.post(f"{apply_url}?rebuild=false", headers=auth_headers)
+    data = response.json()
+    assert data["status"] == "completed"
+    assert data["tags"] == {"amenity": "library|public_bookcase"}
+    assert data["metadata"]["needs_rebuild"] is True
+    assert len(fake_overpass) == 1
+
+    # The definition is the same now, but the data is not: apply builds it
+    response = client.post(apply_url, headers=auth_headers)
+    assert response.json()["status"] == "pending"
+    assert len(fake_overpass) == 2
+    assert fake_overpass[1]["tags"] == {"amenity": "library|public_bookcase"}
+    layer = client.get(
+        f"/api/v1/workspaces/{stack['id']}/layers/{layer['id']}", headers=auth_headers
+    ).json()
+    assert layer["status"] == "completed"
+    assert not layer["metadata"].get("needs_rebuild")
+
+    # Once built, applying the same definition again builds nothing
+    client.post(apply_url, headers=auth_headers)
+    assert len(fake_overpass) == 2
+
+
 def test_asset_from_existing_layer(client, auth_headers, stack):
     layer = client.post(
         f"/api/v1/workspaces/{stack['id']}/layers",
@@ -465,10 +513,18 @@ def test_changing_tags_marks_layer_until_rebuilt(client, auth_headers, stack):
     assert data["feature_count"] == 3  # the old data is still there
     assert data["metadata"]["cell_count"] == 3  # and so is its provenance
 
+    # Answers use the old data and say so next to the new tags
+    stats_url = f"/api/v1/workspaces/{stack['id']}/query/stats"
+    source = client.get(stats_url, headers=auth_headers).json()["provenance"]
+    assert source["layers"][0]["tags"] == {"amenity": "library|school"}
+    assert source["layers"][0]["needs_rebuild"] is True
+
     client.post(f"{url}/reingest", headers=auth_headers)
     data = client.get(url, headers=auth_headers).json()
     assert data["status"] == "completed"
     assert not data["metadata"].get("needs_rebuild")
+    source = client.get(stats_url, headers=auth_headers).json()["provenance"]
+    assert source["layers"][0]["needs_rebuild"] is False
 
 
 def test_layer_update_validates_tags_and_sets_value_tag(client, auth_headers, stack):

@@ -409,8 +409,9 @@ class Walkthrough:
             )
         table(["Schicht", "Objekte", "Zellen", "Abdeckung", "häufigste Werte"], rows)
         note(
-            "Die Zahl der Objekte umfasst auch einen Rand um das Gebiet, der für "
-            "korrekte Werte am Rand mitgeladen wird."
+            "Die Zahl der Objekte umfasst auch einen Rand von mindestens 2 km um "
+            "das Gebiet (in den Ecken mehr). Er wird mitgeladen, damit Orte am "
+            "Rand auch Einrichtungen knapp außerhalb sehen."
         )
         thin = [layer["name"] for layer in data["layers"] if layer["feature_count"] < 10]
         if thin:
@@ -425,8 +426,9 @@ class Walkthrough:
     async def top_cells(self) -> List[dict]:
         step(7, "Wo häufen sich Lernorte?")
         agent(
-            "Ich lasse alle Zellen bewerten und hole die besten 30. Benachbarte "
-            "Zellen beschreiben dieselbe Gegend, deshalb fasse ich Zellen zusammen, "
+            "Ich lasse die Zellen um die Einrichtungen bewerten und hole die "
+            "besten 30. Benachbarte Zellen beschreiben dieselbe Gegend, deshalb "
+            "fasse ich Zellen zusammen, "
             f"die weniger als {MIN_AREA_DISTANCE_M} m auseinanderliegen."
         )
         data = await self.call(

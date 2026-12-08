@@ -16,16 +16,20 @@ Erwachsenenbildung, Gemeinde- und Nachbarschaftszentren, Makerspaces, Museen und
 
 1. Kläre Stadt und Schwerpunkt, falls sie nicht genannt sind. Bestimme die Koordinaten des
    Stadtzentrums und einen Radius, der die Stadt abdeckt (meist 5 bis 10 km).
-2. Suche mit `geoqb_search_tags` im Thema `learning` die passenden Schichten. Für die Planung
-   einer Reise sind zusätzlich `public_transport`, `cafes` und `accommodation` nützlich.
+2. Suche mit `geoqb_search_tags(topic="learning")` die passenden Schichten. Für die Planung
+   einer Reise sind zusätzlich die Katalogeinträge `public_transport` (Thema `transport`),
+   `cafes` und `accommodation` (Thema `meeting`) nützlich; finde sie mit `query`, etwa
+   `geoqb_search_tags(query="cafes")`.
 3. Lege mit `geoqb_create_stack` einen Stapel an und füge mit `geoqb_add_layer` je Aspekt eine
    Schicht hinzu. Gewichte die Schichten nach dem Schwerpunkt des Teams. Beschränke dich auf
    die Schichten, die für die Frage wirklich zählen.
-4. Warte mit `geoqb_get_stack` und `wait_seconds` auf den Aufbau. Füge eine fehlgeschlagene
-   Schicht einmal erneut hinzu. Wenn sie wieder scheitert, arbeite ohne sie und sage das.
+4. Warte mit `geoqb_get_stack` und `wait_seconds`, bis `ready` wahr ist, und prüfe dann den
+   Status jeder Schicht. Entferne eine fehlgeschlagene Schicht mit `geoqb_remove_layer` und
+   füge sie einmal erneut hinzu. Wenn sie wieder scheitert, arbeite ohne sie und sage das.
 5. Prüfe mit `geoqb_layer_stats`, ob die Schichten plausibel gefüllt sind.
-6. Finde mit `geoqb_top_cells` die Gegenden, in denen sich Lernorte häufen, und sieh dir die
-   besten mit `geoqb_describe_location` genauer an.
+6. Finde mit `geoqb_top_cells` die Gegenden, in denen verschiedene Arten von Lernorten nah
+   beieinanderliegen; je Schicht zählen nur die nächsten `max_count` Orte. Sieh dir die besten
+   mit `geoqb_describe_location` genauer an: Dort steht, wie viele Orte es tatsächlich gibt.
 7. Vergleiche konkrete Kandidaten, etwa mögliche Treffpunkte, mit `geoqb_score_locations`.
 8. Wenn das Team mehrere Zielgruppen hat (etwa Lernreisende und Studierende), lege mit
    `geoqb_set_profile` je Gruppe ein Profil an und zeige mit `geoqb_compare_profiles`, wo
@@ -49,6 +53,9 @@ Gib dem Team eine kurze Empfehlung:
   Einrichtung heißt nicht, dass es sie nicht gibt.
 - Entfernungen sind Luftlinien. Gewichte und Reichweiten sind Annahmen; nenne die, die du
   verwendet hast.
+- Jedes Objekt zählt als ein Punkt: Flächen und Wege (ein Campus, ein Park, eine Straße)
+  zählen in der Mitte ihres umschließenden Rechtecks. Entfernungen zu großen Anlagen sind
+  deshalb oft zu lang.
 - Nenne am Ende Quelle und Lizenz aus dem Feld `provenance`: „© OpenStreetMap-Mitwirkende,
-  ODbL“.
+  ODbL“, und wann die Daten abgerufen wurden (`fetched_at`).
 - Lösche den Stapel nicht, damit das Team ihn im Dashboard ansehen kann.

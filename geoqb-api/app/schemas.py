@@ -1,8 +1,18 @@
 """Pydantic schemas for request/response validation."""
 
 from datetime import datetime
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, EmailStr, Field, model_validator, validator
+from typing import Annotated, Optional, List, Dict, Any
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field,
+    FiniteFloat,
+    computed_field,
+    model_validator,
+    validator,
+)
+
+from app.services import ingestion
 
 # ============================================================================
 # Authentication Schemas
@@ -75,6 +85,13 @@ class UserUpdate(BaseModel):
 # ============================================================================
 
 
+# H3 resolutions GeoQB accepts: 7 (cells about 2.4 km across) to 10 (about 130 m).
+# Finer grids make every query much slower, coarser ones leave no cell center
+# inside a small area.
+MIN_RESOLUTION = 7
+MAX_RESOLUTION = 10
+
+
 class WorkspaceCreate(BaseModel):
     """Workspace creation request."""
 
@@ -85,7 +102,7 @@ class WorkspaceCreate(BaseModel):
     center_lat: Optional[float] = Field(None, ge=-90, le=90)
     center_lon: Optional[float] = Field(None, ge=-180, le=180)
     radius_km: Optional[float] = Field(None, gt=0)
-    resolution: Optional[int] = Field(None, ge=0, le=15)
+    resolution: Optional[int] = Field(None, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
 
     @model_validator(mode="after")
     def validate_area(self):
@@ -130,6 +147,36 @@ class WorkspaceResponse(BaseModel):
 # ============================================================================
 
 
+BBOX_DESCRIPTION = (
+    "[lat_min, lon_min, lat_max, lon_max]: latitude first, unlike GeoJSON"
+)
+
+
+def check_bbox(
+    v: Optional[List[float]], allow_point: bool = False
+) -> Optional[List[float]]:
+    """
+    A bounding box [lat_min, lon_min, lat_max, lon_max], latitude first.
+
+    With allow_point a box without height or width passes too: an upload of a
+    single point has one.
+    """
+    if v is None:
+        return v
+    if len(v) != 4:
+        raise ValueError(
+            "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
+        )
+    lat_min, lon_min, lat_max, lon_max = v
+    lat_ok = lat_min <= lat_max if allow_point else lat_min < lat_max
+    lon_ok = lon_min <= lon_max if allow_point else lon_min < lon_max
+    if not (-90 <= lat_min and lat_max <= 90 and lat_ok):
+        raise ValueError("Invalid latitude range")
+    if not (-180 <= lon_min and lon_max <= 180 and lon_ok):
+        raise ValueError("Invalid longitude range")
+    return v
+
+
 class LayerCreate(BaseModel):
     """Layer creation request."""
 
@@ -137,8 +184,10 @@ class LayerCreate(BaseModel):
     layer_type: str = Field(..., min_length=1, max_length=100)
     tags: Dict[str, str] = Field(..., min_items=1)
     # May be omitted when the workspace defines an area
-    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
-    resolution: int = Field(default=9, ge=0, le=15)
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
@@ -148,18 +197,7 @@ class LayerCreate(BaseModel):
     @validator("bbox")
     def validate_bbox(cls, v):
         """Validate bounding box coordinates."""
-        if v is None:
-            return v
-        if len(v) != 4:
-            raise ValueError(
-                "bbox must have exactly 4 coordinates [lat_min, lon_min, lat_max, lon_max]"
-            )
-        lat_min, lon_min, lat_max, lon_max = v
-        if not (-90 <= lat_min < lat_max <= 90):
-            raise ValueError("Invalid latitude range")
-        if not (-180 <= lon_min < lon_max <= 180):
-            raise ValueError("Invalid longitude range")
-        return v
+        return check_bbox(v)
 
 
 class LayerUpdate(BaseModel):
@@ -167,13 +205,20 @@ class LayerUpdate(BaseModel):
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     tags: Optional[Dict[str, str]] = None
-    bbox: Optional[List[float]] = None
-    resolution: Optional[int] = Field(None, ge=0, le=15)
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
+    resolution: Optional[int] = Field(None, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: Optional[str] = Field(None, pattern="^(positive|negative)$")
     weight: Optional[float] = Field(None, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
     max_count: Optional[int] = Field(None, ge=1, le=5)
     value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+
+    @validator("bbox")
+    def validate_bbox(cls, v):
+        """A layer's own bbox may be sent back; a new one is checked as on creation."""
+        return check_bbox(v, allow_point=True)
 
 
 class LayerResponse(BaseModel):
@@ -199,6 +244,16 @@ class LayerResponse(BaseModel):
     metadata: Optional[Dict[str, Any]] = Field(None, validation_alias="extra_metadata")
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def build_stopped(self) -> bool:
+        """
+        True if the layer is pending or processing but its build no longer
+        runs: the API process that was to build it has stopped. Rebuild it
+        with POST .../reingest.
+        """
+        return ingestion.build_stopped(self)
 
     class Config:
         from_attributes = True
@@ -248,7 +303,8 @@ class LayerAssetUseResponse(BaseModel):
     status: str
     feature_count: int
     asset_version: int
-    # False when the asset's definition changed after this layer was made
+    # False whenever the layer's settings differ from the asset's definition:
+    # the definition changed since (asset_version tells) or the layer was changed
     is_current: bool
 
 
@@ -299,8 +355,10 @@ class LayerPreviewRequest(BaseModel):
     value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
     # The area: a workspace with an area, or an explicit bounding box
     workspace_id: Optional[str] = None
-    bbox: Optional[List[float]] = Field(None, min_items=4, max_items=4)
-    resolution: int = Field(default=9, ge=0, le=15)
+    bbox: Optional[List[float]] = Field(
+        None, min_items=4, max_items=4, description=BBOX_DESCRIPTION
+    )
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     sample_size: int = Field(default=20, ge=0, le=100)
     max_points: int = Field(default=2000, ge=0, le=5000)
 
@@ -370,6 +428,11 @@ class APIKeyCreated(APIKeyResponse):
 # ============================================================================
 
 
+# Largest value of an uploaded point, largest attractiveness of a Huff candidate and
+# largest absolute weight in a score request, so that sums and powers stay finite
+MAX_VALUE = 1e9
+
+
 class Location(BaseModel):
     """A point, optionally with a label to recognize it in the answer."""
 
@@ -394,8 +457,12 @@ class ScoreRequest(BaseModel):
     reach_m: float = Field(default=1000, gt=0, le=10000)
     # Name of a profile of this workspace whose weights to use
     profile: Optional[str] = None
-    # Signed weights for this request only: {layer_id: weight}
-    weights: Optional[Dict[str, float]] = None
+    # Signed weights for this request only: {layer_id: weight}. Finite and bounded, so
+    # that the sum of their absolute values stays finite: with two weights of 1e308
+    # every score was 0.
+    weights: Optional[
+        Dict[str, Annotated[FiniteFloat, Field(ge=-MAX_VALUE, le=MAX_VALUE)]]
+    ] = None
 
 
 class UploadFeature(BaseModel):
@@ -403,7 +470,8 @@ class UploadFeature(BaseModel):
 
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
-    value: float = Field(default=1.0, ge=0)
+    # Bounded, so that the sum of up to 50 000 values stays a finite number
+    value: FiniteFloat = Field(default=1.0, ge=0, le=MAX_VALUE)
     name: Optional[str] = Field(None, max_length=255)
 
 
@@ -415,7 +483,7 @@ class LayerUpload(BaseModel):
     # What the values mean, e.g. "residents" or "beds"
     value_unit: Optional[str] = Field(None, max_length=64)
     source: Optional[str] = Field(None, max_length=255)
-    resolution: int = Field(default=9, ge=0, le=15)
+    resolution: int = Field(default=9, ge=MIN_RESOLUTION, le=MAX_RESOLUTION)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     weight: float = Field(default=1.0, ge=0, le=100)
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
@@ -437,7 +505,8 @@ class HuffCandidate(BaseModel):
 
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
-    attractiveness: float = Field(default=1.0, gt=0)
+    # Bounded, so that attractiveness ** alpha stays a finite number
+    attractiveness: FiniteFloat = Field(default=1.0, gt=0, le=MAX_VALUE)
     label: Optional[str] = Field(None, max_length=255)
 
 
@@ -481,6 +550,70 @@ class ProfileResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ============================================================================
+# Example Schemas
+# ============================================================================
+
+
+class ExampleLayer(BaseModel):
+    """A layer of an example: a catalog entry with its settings."""
+
+    catalog_id: str
+    name: str
+    # Why the layer is part of the example
+    role: str
+    tags: Dict[str, str]
+    polarity: str
+    reach_m: Optional[float]
+    max_count: int
+
+
+class ExampleProfile(BaseModel):
+    """A profile of an example, with weights by catalog id."""
+
+    name: str
+    description: str
+    weights: Dict[str, float]
+
+
+class ExampleQuestion(BaseModel):
+    """A question the example answers, and the query with its arguments."""
+
+    question: str
+    # stats, top-cells, describe or score
+    query: str
+    arguments: Dict[str, Any]
+
+
+class ExampleResponse(BaseModel):
+    """A ready-made stack that can be set up in your account."""
+
+    id: str
+    name: str
+    summary: str
+    description: str
+    center_lat: float
+    center_lon: float
+    radius_km: float
+    resolution: int
+    layers: List[ExampleLayer]
+    profiles: List[ExampleProfile]
+    questions: List[ExampleQuestion]
+    # Your copy of the example, or null
+    workspace_id: Optional[str] = None
+
+
+class ExampleSetupResponse(BaseModel):
+    """The stack of an example in your account."""
+
+    # False when the account already had the example; nothing was created then
+    created: bool
+    example: ExampleResponse
+    workspace: WorkspaceResponse
+    layers: List[LayerResponse]
+    profiles: List[ProfileResponse]
 
 
 # ============================================================================

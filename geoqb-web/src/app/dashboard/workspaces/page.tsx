@@ -7,11 +7,18 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { workspaceApi } from '@/lib/api'
 import CreateStackModal from '@/components/stacks/CreateStackModal'
+import { Notice } from '@/components/layers/ui'
+import {
+  ExampleBadge,
+  SetUpExampleButton,
+  useExampleCopies,
+} from '@/components/examples/SetUpExample'
 
 export default function WorkspacesPage() {
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [exampleError, setExampleError] = useState<string | null>(null)
   const router = useRouter()
 
   const { data: workspaces, isLoading } = useQuery({
@@ -23,8 +30,15 @@ export default function WorkspacesPage() {
     mutationFn: workspaceApi.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      // A deleted example can be set up again
+      queryClient.invalidateQueries({ queryKey: ['examples'] })
+      // A failed set-up said what to delete; that message is out of date now
+      setExampleError(null)
     },
   })
+
+  // The account's copy of an example is marked; without one, the example is offered
+  const examples = useExampleCopies()
 
   const filteredWorkspaces = workspaces?.filter((ws) =>
     ws.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -40,14 +54,28 @@ export default function WorkspacesPage() {
             A stack is a set of layers for one area, the basis of every score and analysis
           </p>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="mt-4 sm:mt-0 inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
-        >
-          <Plus className="w-5 h-5" />
-          New stack
-        </button>
+        <div className="mt-4 sm:mt-0 flex flex-wrap items-start gap-3">
+          {workspaces && workspaces.length > 0 && (
+            <SetUpExampleButton
+              onError={setExampleError}
+              className="inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-5 py-3 rounded-lg transition font-medium disabled:opacity-50"
+            />
+          )}
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
+          >
+            <Plus className="w-5 h-5" />
+            New stack
+          </button>
+        </div>
       </div>
+
+      {exampleError && (
+        <div className="mb-6">
+          <Notice tone="error">{exampleError}</Notice>
+        </div>
+      )}
 
       {/* Search */}
       <div className="mb-6">
@@ -82,6 +110,7 @@ export default function WorkspacesPage() {
                 >
                   <h3 className="text-xl font-semibold text-white group-hover:text-blue-400 transition mb-2">
                     {workspace.name}
+                    {examples.isCopy(workspace.id) && <ExampleBadge />}
                   </h3>
                   {workspace.description && (
                     <p className="text-sm text-gray-400 line-clamp-2">
@@ -91,7 +120,10 @@ export default function WorkspacesPage() {
                 </Link>
                 <button
                   onClick={() => {
-                    if (confirm('Are you sure you want to delete this stack and all its layers?')) {
+                    const question = examples.isCopy(workspace.id)
+                      ? 'Delete the example stack and its layers? You can set it up again at any time.'
+                      : 'Are you sure you want to delete this stack and all its layers?'
+                    if (confirm(question)) {
                       deleteMutation.mutate(workspace.id)
                     }
                   }}
@@ -132,16 +164,20 @@ export default function WorkspacesPage() {
           <p className="text-gray-500 mb-6">
             {searchTerm
               ? 'Try a different search term'
-              : 'Create your first stack: choose an area, then add layers from the library'}
+              : 'Create your first stack: choose an area, then add layers from the library.'}
+            {!searchTerm && examples.offer && ' Or set up the example to start from a ready-made one.'}
           </p>
           {!searchTerm && (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
-            >
-              <Plus className="w-5 h-5" />
-              Create stack
-            </button>
+            <div className="flex flex-wrap items-start justify-center gap-3">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition font-medium"
+              >
+                <Plus className="w-5 h-5" />
+                Create stack
+              </button>
+              <SetUpExampleButton className="inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-6 py-3 rounded-lg transition font-medium disabled:opacity-50" />
+            </div>
           )}
         </div>
       )}

@@ -19,12 +19,17 @@ export const buttonQuiet =
 export function Card({
   children,
   className = '',
+  id,
 }: {
   children: React.ReactNode
   className?: string
+  /** An anchor to link to. */
+  id?: string
 }) {
   return (
-    <div className={`bg-gray-800 border border-gray-700 rounded-xl ${className}`}>{children}</div>
+    <div id={id} className={`bg-gray-800 border border-gray-700 rounded-xl ${className}`}>
+      {children}
+    </div>
   )
 }
 
@@ -114,21 +119,32 @@ const STATUS: Record<LayerStatus, { label: string; className: string }> = {
   failed: { label: 'Build failed', className: 'text-red-300 bg-red-500/15' },
 }
 
-export function StatusBadge({ status }: { status: LayerStatus }) {
-  const { label, className } = STATUS[status] ?? STATUS.pending
-  const Icon =
-    status === 'completed'
+const STOPPED = { label: 'Build stopped', className: 'text-amber-200 bg-amber-500/15' }
+
+export function StatusBadge({
+  status,
+  stopped = false,
+}: {
+  status: LayerStatus
+  /** The layer waits for a build that stopped with the API process (build_stopped). */
+  stopped?: boolean
+}) {
+  const { label, className } = stopped ? STOPPED : (STATUS[status] ?? STATUS.pending)
+  const Icon = stopped
+    ? AlertCircle
+    : status === 'completed'
       ? CheckCircle2
       : status === 'processing'
         ? Loader2
         : status === 'failed'
           ? AlertCircle
           : Clock
+  const spin = status === 'processing' && !stopped
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${className}`}
     >
-      <Icon className={`w-3.5 h-3.5 ${status === 'processing' ? 'animate-spin' : ''}`} />
+      <Icon className={`w-3.5 h-3.5 ${spin ? 'animate-spin' : ''}`} />
       {label}
     </span>
   )
@@ -174,8 +190,9 @@ export function ScoringSummary({
         {negative ? 'lowers score' : 'raises score'}
       </span>
       <span>
-        reach {formatMeters(definition.reach_m ?? LIMITS.defaultReach)}
-        {definition.reach_m == null && ' (default)'}
+        {definition.reach_m == null
+          ? `reach from the query (default ${formatMeters(LIMITS.defaultReach)})`
+          : `reach ${formatMeters(definition.reach_m)}`}
       </span>
       <span>
         nearest {definition.max_count} {definition.max_count === 1 ? 'counts' : 'count'}

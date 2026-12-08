@@ -12,6 +12,17 @@ Run the demo once; it creates the virtual environments you need:
 demo/start.sh
 ```
 
+`demo/start.sh` installs the API's packages again when `geoqb-api/requirements.txt` is newer
+than its last install, though only while no API runs, and the MCP server's when
+`geoqb-mcp/pyproject.toml` is newer; it installs the MCP server without its `test` extra. Install that extra for the MCP tests, and
+after pulling changes to either file run these commands if you do not restart the demo, or the
+tests and linters run with old versions:
+
+```bash
+geoqb-api/.venv/bin/pip install -r geoqb-api/requirements.txt
+geoqb-mcp/.venv/bin/pip install -e 'geoqb-mcp[test]'
+```
+
 Then read [Development](docs/DEVELOPMENT.md) for the layout, the tests and how to make common
 changes, such as adding a catalog entry or an endpoint.
 
@@ -24,7 +35,7 @@ changes, such as adding a catalog entry or an endpoint.
 | MCP server | `geoqb-mcp/` | Keep it thin: logic belongs in the API. |
 | Dashboard | `geoqb-web/` | Preview; check with lint, type check and build. |
 | Documentation | `docs/`, READMEs | English, except the German documents for the internal demo team. |
-| Deployment and CI | compose files, `k8s/`, `terraform/`, `.github/workflows/` | Drafts; see [Deployment](docs/DEPLOYMENT.md) for what is broken. |
+| Deployment and CI | `docker-compose.dev.yml`, `docker-compose.prod.yml`, `k8s/`, `terraform/`, `.github/workflows/` | Drafts; see [Deployment](docs/DEPLOYMENT.md) for what is broken. |
 | pyGeoQB | `pyGeoQB/` | Kept for reference. Not published; changes are welcome but not a priority. |
 
 ## Before you open a pull request
@@ -32,20 +43,25 @@ changes, such as adding a catalog entry or an endpoint.
 - [ ] API tests pass: `cd geoqb-api && .venv/bin/python -m pytest -q`
 - [ ] Lint passes with the pinned versions: `.venv/bin/black --check .` and
       `.venv/bin/ruff check .` in `geoqb-api/`
+- [ ] For MCP server changes: `.venv/bin/python -m pytest` in `geoqb-mcp/` (with the `test`
+      extra installed, see above)
 - [ ] For dashboard changes: `npm run lint`, `npm run type-check` and `npm run build` in
       `geoqb-web/`
 - [ ] For endpoint changes: `geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py` and
       commit the updated `docs/API.md`
 - [ ] Links and anchors in Markdown files are intact: `python3 docs/scripts/check_links.py`
-- [ ] For model changes: say in the pull request that databases must be recreated (there are
-      no migrations)
+- [ ] For changes to existing tables in `app/models.py` (columns, types, constraints): say in
+      the pull request that databases must be recreated (there are no migrations). New tables
+      need nothing; they are created at startup.
 - [ ] Documentation updated, and an entry under `[Unreleased]` in [CHANGELOG](CHANGELOG.md)
-- [ ] Nothing secret or local committed: no `.env`, `demo/.data/`, `.mcp.json`, API keys,
-      `node_modules/` or virtual environments
+- [ ] Nothing secret or local committed: no `.env` files, `demo/.data/`, `.mcp.json`, local
+      databases such as `geoqb-api/geoqb.db` or dumps in `backups/`, API keys, screenshots
+      that show any of these, `node_modules/` or virtual environments
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) as in the
-existing history: `feat: …`, `fix: …`, `docs: …`, `chore: …`, `style: …`, optionally with a
-scope such as `feat(demo): …`.
+Start the subject of a commit message with the part of the repository it changes, as the
+recent history does: `api: …`, `web: …`, `mcp: …`, `demo: …`, `docs: …`, `ci: …` or
+`pyGeoQB: …`, optionally with a scope such as `docs(methods): …`. Older commits use
+[Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`).
 
 ## Documentation
 

@@ -82,6 +82,7 @@ export default function CatalogBrowser({
               <input
                 value={search}
                 onChange={(e) => onSearch(e.target.value)}
+                maxLength={100}
                 placeholder="Search the catalog: library, bibliothek, transit, lärm …"
                 aria-label="Search the catalog"
                 className={`${inputClass} pl-9`}

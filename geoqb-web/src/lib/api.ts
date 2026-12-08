@@ -54,6 +54,8 @@ export interface Layer {
   metadata: Record<string, unknown> | null
   created_at: string
   updated_at: string
+  /** Pending or processing, but the API process that was to build it has stopped. */
+  build_stopped: boolean
 }
 
 export interface LoginData {
@@ -118,7 +120,9 @@ export interface LayerAssetUse {
   layer_name: string
   status: LayerStatus
   feature_count: number
+  /** The version of the definition the layer was built or last updated from. */
   asset_version: number
+  /** False whenever layer and definition differ, for any reason; see libraryState(). */
   is_current: boolean
 }
 
@@ -220,9 +224,28 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
+/**
+ * True when a request got no answer at all: the API is not running, or the browser blocked
+ * the request because the API does not allow this page's origin (CORS_ORIGINS).
+ */
+export function noAnswer(error: unknown): boolean {
+  return axios.isAxiosError(error) && !error.response && error.code !== 'ERR_CANCELED'
+}
+
+/** errorMessage(), with a hint on what to check when the API did not answer at all. */
+export function loginErrorMessage(error: unknown): string {
+  if (!noAnswer(error) || typeof window === 'undefined') return errorMessage(error)
+  return `${errorMessage(error)} Check that it is running and that its CORS_ORIGINS setting lists ${window.location.origin}.`
+}
+
 function getToken(): string | null {
   if (typeof window === 'undefined') return null
   return window.localStorage.getItem(TOKEN_KEY)
+}
+
+/** True when a login token is stored. Without one, every dashboard request is refused. */
+export function hasToken(): boolean {
+  return getToken() !== null
 }
 
 function setToken(token: string | null) {
@@ -392,7 +415,7 @@ export const assetApi = {
     return response.data
   },
 
-  /** Bring a layer up to the asset's definition; rebuilds when the tags differ. */
+  /** Bring a layer up to the asset's definition; rebuilds when the tags or the value tag differ. */
   async applyToLayer(id: string, workspaceId: string, layerId: string): Promise<Layer> {
     const response = await api.post<Layer>(
       `/layer-assets/${id}/apply/${workspaceId}/${layerId}`
@@ -412,6 +435,142 @@ export const statsApi = {
   /** Counts as one query against the quota, so call it on demand, not in a loop. */
   async get(workspaceId: string): Promise<StackStats> {
     const response = await api.get<StackStats>(`/workspaces/${workspaceId}/query/stats`)
+    return response.data
+  },
+}
+
+// --- Examples -----------------------------------------------------------------
+
+export interface ExampleLayer {
+  catalog_id: string
+  name: string
+  /** Why the layer is part of the example. */
+  role: string
+  tags: Record<string, string>
+  polarity: Polarity
+  reach_m: number | null
+  max_count: number
+}
+
+export interface ExampleProfile {
+  name: string
+  description: string
+  /** By catalog id. */
+  weights: Record<string, number>
+}
+
+export interface ExampleQuestion {
+  question: string
+  /** The query that answers it: stats, top-cells, describe or score. */
+  query: string
+  arguments: Record<string, unknown>
+}
+
+export interface Example {
+  id: string
+  name: string
+  summary: string
+  description: string
+  center_lat: number
+  center_lon: number
+  radius_km: number
+  resolution: number
+  layers: ExampleLayer[]
+  profiles: ExampleProfile[]
+  questions: ExampleQuestion[]
+  /** The account's copy of the example, or null. */
+  workspace_id: string | null
+}
+
+export interface Profile {
+  name: string
+  description: string | null
+  /** By layer id. */
+  weights: Record<string, number>
+  updated_at: string
+}
+
+export interface ExampleSetup {
+  /** False when the account already had the example; nothing was created then. */
+  created: boolean
+  example: Example
+  workspace: Workspace
+  layers: Layer[]
+  profiles: Profile[]
+}
+
+export const exampleApi = {
+  async list(): Promise<Example[]> {
+    const response = await api.get<Example[]>('/examples')
+    return response.data
+  },
+
+  /** Creates the example's stack, or returns the account's copy if it has one. */
+  async setUp(id: string): Promise<ExampleSetup> {
+    const response = await api.post<ExampleSetup>(`/examples/${id}`)
+    return response.data
+  },
+}
+
+export const profileApi = {
+  async list(workspaceId: string): Promise<Profile[]> {
+    const response = await api.get<Profile[]>(`/workspaces/${workspaceId}/profiles`)
+    return response.data
+  },
+}
+
+// --- Best places ----------------------------------------------------------------
+
+export interface ScoreContribution {
+  layer_id: string
+  name: string
+  weight: number
+  reach_m: number
+  nearest_distance_m: number | null
+  count_within_reach: number
+  potential: number
+  contribution: number
+}
+
+export interface TopCell {
+  h3_index: string
+  lat: number
+  lon: number
+  score: number
+  breakdown: ScoreContribution[]
+}
+
+/** Where the data behind an answer comes from. */
+export interface Provenance {
+  source: string | null
+  license: string | null
+  layers: {
+    layer_id: string
+    name: string
+    source: string
+    license: string | null
+    /** UTC, without a time zone. */
+    fetched_at: string | null
+  }[]
+}
+
+export interface TopCells {
+  profile: string | null
+  /** The signed weight each layer was ranked with, by layer id. */
+  weights: Record<string, number>
+  resolution: number
+  cells_evaluated: number
+  cells: TopCell[]
+  layers_not_ready: { layer_id: string; name: string; status: string }[]
+  provenance: Provenance
+}
+
+export const topCellsApi = {
+  /** Counts as one query against the quota, so call it on demand, not in a loop. */
+  async get(workspaceId: string, params: { profile?: string; limit?: number }): Promise<TopCells> {
+    const response = await api.get<TopCells>(`/workspaces/${workspaceId}/query/top-cells`, {
+      params,
+    })
     return response.data
   },
 }

@@ -9,10 +9,16 @@ virtual environment:
     geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check  # exit 1 if stale
 
 The schema is taken from the application object, so no server and no database
-with data is needed. Placeholder settings are used only if none are set.
+with data is needed. Placeholder settings are used only if none are set. No file
+.env is read: the settings would read one from the current directory and stop at
+names they do not know, such as POSTGRES_PASSWORD in the .env for
+docker-compose.prod.yml in the repository root. An endpoint is marked as needing
+authentication when its operation in the schema has a security requirement.
 """
+
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,9 +37,15 @@ for name, value in {
     os.environ.setdefault(name, value)
 sys.path.insert(0, str(ROOT / "geoqb-api"))
 
-from app.main import app  # noqa: E402
+# Import the app from an empty directory, so that no .env is read (see above).
+_cwd = os.getcwd()
+with tempfile.TemporaryDirectory() as _empty:
+    os.chdir(_empty)
+    try:
+        from app.main import app  # noqa: E402
+    finally:
+        os.chdir(_cwd)
 
-PUBLIC = {"/health", "/", "/api/v1/auth/signup", "/api/v1/auth/login"}
 ORDER = ["get", "post", "put", "patch", "delete"]
 
 
@@ -53,7 +65,7 @@ def table() -> str:
     ]
     for path, operations in schema["paths"].items():
         for method in sorted(operations, key=ORDER.index):
-            auth = "no" if path in PUBLIC else "yes"
+            auth = "yes" if operations[method].get("security") else "no"
             summary = first_line(operations[method]).replace("|", "\\|")
             rows.append(f"| `{method.upper()}` | `{path}` | {auth} | {summary} |")
     return "\n".join(rows)

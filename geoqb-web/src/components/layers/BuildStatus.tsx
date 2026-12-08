@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { BarChart3, Loader2, RefreshCw } from 'lucide-react'
 import { Layer, LayerStats, errorMessage, layerApi, statsApi } from '@/lib/api'
 import { Notice, StatusBadge, buttonSecondary, formatCount, formatPercent } from './ui'
 
@@ -37,7 +37,7 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
           <p className="text-xl font-semibold text-white tabular-nums">
             {formatPercent(stats.coverage)}
           </p>
-          <p className="text-xs text-gray-400">coverage</p>
+          <p className="text-xs text-gray-400">coverage of the loaded box</p>
         </div>
       </div>
       {stats.feature_count === 0 && (
@@ -67,8 +67,10 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
         </div>
       )}
       <p className="text-xs text-gray-400 leading-snug">
-        Coverage is the share of H3 cells in the loaded area that hold at least one feature. Low
-        coverage can mean the topic is rare there, or that OpenStreetMap is incomplete.
+        Features, cells and coverage count the whole loaded box, which for a stack with an area
+        reaches at least 2 km beyond it. Coverage is the share of its H3 cells that hold at least one
+        feature. Low coverage can mean the topic is rare there, or that OpenStreetMap is
+        incomplete. Loading these statistics counts as one query of your plan.
       </p>
       {layer?.metadata?.source ? (
         <p className="text-xs text-gray-500">
@@ -82,8 +84,8 @@ export function StatsBlock({ stats, layer }: { stats: LayerStats; layer?: Layer 
 }
 
 /**
- * Follows one layer of a stack while it builds and shows its statistics when
- * it is done.
+ * Follows one layer of a stack while it builds and, once it is built, shows its
+ * statistics on request.
  */
 export default function BuildStatus({
   workspaceId,
@@ -103,11 +105,15 @@ export default function BuildStatus({
   })
 
   const built = layer?.status === 'completed'
-  // Statistics count as a query, so they are fetched once per build, not polled.
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ['layer-stats', workspaceId, layerId, layer?.ingestion_completed_at],
+  // Statistics count as a query, so they load only on request, as on the stack page, and
+  // once per build: a rebuild asks again before it loads them.
+  const build = layer?.ingestion_completed_at ?? null
+  const [statsFor, setStatsFor] = useState<string | null | undefined>(undefined)
+  const statsRequested = built && statsFor === build
+  const { data: stats, isFetching: statsLoading } = useQuery({
+    queryKey: ['layer-stats', workspaceId, layerId, build],
     queryFn: () => statsApi.get(workspaceId),
-    enabled: built,
+    enabled: statsRequested,
     staleTime: Infinity,
   })
   const layerStats = stats?.layers.find((entry) => entry.layer_id === layerId)
@@ -143,15 +149,33 @@ export default function BuildStatus({
           <p className="text-sm font-medium text-white truncate">{layer.name}</p>
           {stackName && <p className="text-xs text-gray-400 truncate">in {stackName}</p>}
         </div>
-        <StatusBadge status={layer.status} />
+        <StatusBadge status={layer.status} stopped={layer.build_stopped} />
       </div>
 
-      {building && (
+      {building && !layer.build_stopped && (
         <p className="text-sm text-gray-300">
           Loading features from OpenStreetMap and sorting them into H3 cells … {seconds} s. This
           takes seconds when the data was previewed, otherwise up to a few minutes. You can leave
           this page; the build continues.
         </p>
+      )}
+
+      {layer.build_stopped && (
+        <>
+          <Notice tone="warning">
+            The build stopped because the API was stopped or restarted during it. Nothing builds
+            this layer any more until you start the build again.
+          </Notice>
+          <button
+            type="button"
+            onClick={() => rebuild.mutate()}
+            disabled={rebuild.isPending}
+            className={buttonSecondary}
+          >
+            <RefreshCw className="w-4 h-4" />
+            Build again
+          </button>
+        </>
       )}
 
       {layer.status === 'failed' && (
@@ -196,11 +220,27 @@ export default function BuildStatus({
         (layerStats ? (
           <StatsBlock stats={layerStats} layer={layer} />
         ) : statsLoading ? (
-          <p className="text-sm text-gray-400">Loading statistics …</p>
-        ) : (
+          <p className="flex items-center gap-2 text-sm text-gray-400">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Loading statistics …
+          </p>
+        ) : statsRequested ? (
           <p className="text-sm text-gray-400">
             {formatCount(layer.feature_count)} features. Detailed statistics are not available.
           </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-gray-400">{formatCount(layer.feature_count)} features.</p>
+            <button
+              type="button"
+              onClick={() => setStatsFor(build)}
+              title="Cells, coverage and the most frequent tag values. Counts as one query."
+              className={buttonSecondary}
+            >
+              <BarChart3 className="w-4 h-4" />
+              Show statistics
+            </button>
+          </div>
         ))}
     </div>
   )

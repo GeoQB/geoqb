@@ -8,11 +8,12 @@ import { Hammer, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import {
   CatalogEntry,
   LayerAsset,
+  LayerDefinition,
   assetApi,
   errorMessage,
   workspaceApi,
 } from '@/lib/api'
-import { sameTags } from '@/lib/layerDefinition'
+import { libraryState, sameDefinition } from '@/lib/layerDefinition'
 import CatalogBrowser, { TopicChips } from '@/components/layers/CatalogBrowser'
 import {
   Card,
@@ -68,19 +69,23 @@ function Library() {
       let asset = source.asset
       if (!asset && source.entry) {
         const entry = source.entry
-        // An unchanged copy of the catalog entry is reused, not duplicated
+        const definition: LayerDefinition = {
+          tags: entry.tags,
+          polarity: entry.polarity,
+          weight: 1,
+          reach_m: entry.reach_m,
+          max_count: entry.max_count,
+          value_tag: entry.value_tag,
+        }
+        // An unchanged copy of the catalog entry is reused, not duplicated. A copy that was
+        // adapted keeps its catalog_id, so the whole definition has to match.
         asset =
-          assets?.find((a) => a.catalog_id === entry.id && sameTags(a.tags, entry.tags)) ??
+          assets?.find((a) => a.catalog_id === entry.id && sameDefinition(a, definition)) ??
           (await assetApi.create({
             name: entry.label,
             description: null,
             topic: entry.topic,
-            tags: entry.tags,
-            polarity: entry.polarity,
-            weight: 1,
-            reach_m: entry.reach_m,
-            max_count: entry.max_count,
-            value_tag: entry.value_tag,
+            ...definition,
             catalog_id: entry.id,
           }))
       }
@@ -124,7 +129,7 @@ function Library() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search your layers and the catalog: library, bibliothek, transit, lärm …"
+              placeholder="Search your layers and the catalog (the catalog also in German: bibliothek, lärm …)"
               aria-label="Search layers"
               className={`${inputClass} pl-9`}
             />
@@ -181,7 +186,9 @@ function Library() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {shown.map((asset) => {
-              const outdated = asset.uses.filter((use) => !use.is_current).length
+              const states = asset.uses.map((use) => libraryState(asset, use))
+              const outdated = states.filter((state) => state === 'outdated').length
+              const local = states.filter((state) => state === 'local').length
               const inStack = asset.uses.some((use) => use.workspace_id === stackId)
               return (
                 <Card key={asset.id} className="p-4 flex flex-col gap-2.5">
@@ -206,7 +213,22 @@ function Library() {
                       ? 'Not built in any stack yet'
                       : `Built in: ${Array.from(new Set(asset.uses.map((u) => u.workspace_name))).join(', ')}`}
                     {outdated > 0 && (
-                      <span className="text-amber-200"> · {outdated} out of date</span>
+                      <span
+                        className="text-amber-200"
+                        title="Built from an older version of this definition"
+                      >
+                        {' '}
+                        · {outdated} out of date
+                      </span>
+                    )}
+                    {local > 0 && (
+                      <span
+                        className="text-amber-200"
+                        title="Changed in the stack after it was built from this definition"
+                      >
+                        {' '}
+                        · {local} {local === 1 ? 'differs' : 'differ'} from library
+                      </span>
                     )}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-auto pt-1">

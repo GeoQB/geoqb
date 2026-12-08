@@ -9,6 +9,7 @@ import {
   CatalogEntry,
   Layer,
   LayerAsset,
+  LayerAssetUse,
   LayerDefinition,
   Workspace,
   assetApi,
@@ -20,11 +21,15 @@ import {
 import {
   COMMON_VALUE_TAGS,
   LIMITS,
+  LibraryState,
   TagRow,
+  applyQuestion,
   describeTags,
+  libraryState,
   loadsDifferentData,
   newRow,
   rowsFromTags,
+  sameDefinition,
   tagProblems,
   tagsFromRows,
   valueTagProblem,
@@ -58,6 +63,8 @@ interface FormState {
   polarity: 'positive' | 'negative'
   weight: string
   reach: string
+  /** The definition has no reach of its own; a score uses the reach given in the query. */
+  reachFromQuery: boolean
   maxCount: number
   catalogId: string | null
 }
@@ -71,6 +78,7 @@ const EMPTY: FormState = {
   polarity: 'positive',
   weight: '1',
   reach: String(LIMITS.defaultReach),
+  reachFromQuery: false,
   maxCount: 3,
   catalogId: null,
 }
@@ -85,7 +93,9 @@ function formFromDefinition(
     valueTag: definition.value_tag ?? '',
     polarity: definition.polarity,
     weight: String(definition.weight ?? 1),
+    // A missing reach stays missing until the user sets one
     reach: String(definition.reach_m ?? LIMITS.defaultReach),
+    reachFromQuery: definition.reach_m == null,
     maxCount: definition.max_count,
     ...rest,
   }
@@ -96,20 +106,33 @@ function definitionOf(form: FormState): LayerDefinition {
     tags: tagsFromRows(form.rows),
     polarity: form.polarity,
     weight: Number(form.weight),
-    reach_m: Number(form.reach),
+    reach_m: form.reachFromQuery ? null : Number(form.reach),
     max_count: form.maxCount,
     value_tag: form.valueTag.trim() || null,
   }
 }
 
-/** What "saved" means: everything the form holds, without the row ids. */
-function snapshot(form: FormState): string {
-  return JSON.stringify({
+/** What the form would save: everything it holds, without the row ids. */
+function payloadOf(form: FormState) {
+  return {
     name: form.name.trim(),
-    description: form.description.trim(),
-    topic: form.topic.trim(),
+    description: form.description.trim() || null,
+    topic: form.topic.trim() || null,
     ...definitionOf(form),
-  })
+  }
+}
+
+type Payload = ReturnType<typeof payloadOf>
+
+/** The fields that differ from the last saved state, so that a save sends only those. */
+function changedFields(before: Payload | null, after: Payload): Partial<Payload> {
+  const changes: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(after)) {
+    if (!before || JSON.stringify(before[key as keyof Payload]) !== JSON.stringify(value)) {
+      changes[key] = value
+    }
+  }
+  return changes as Partial<Payload>
 }
 
 function stackArea(stack: Workspace): string {
@@ -131,7 +154,8 @@ function Editor() {
   const layerMode = Boolean(layerId && layerWorkspaceId)
 
   const [form, setForm] = useState<FormState>(() => ({ ...EMPTY, rows: [newRow()] }))
-  const [saved, setSaved] = useState<string | null>(null)
+  // The form as last loaded or saved; null for something new
+  const [saved, setSaved] = useState<Payload | null>(null)
   const [ready, setReady] = useState(!assetId && !catalogId && !layerMode)
   const initialisedFor = useRef('')
   const [showCatalog, setShowCatalog] = useState(!assetId && !catalogId && !layerMode)
@@ -191,13 +215,12 @@ function Editor() {
   }
 
   // Fill the form once per thing being edited
-  /* eslint-disable react-hooks/set-state-in-effect -- runs once per loaded layer, asset or catalog entry */
   useEffect(() => {
     if (layerMode && layer && initialisedFor.current !== `layer:${layer.id}`) {
       initialisedFor.current = `layer:${layer.id}`
       const next = formFromDefinition(layer, { name: layer.name })
       setForm(next)
-      setSaved(snapshot(next))
+      setSaved(payloadOf(next))
       setReady(true)
     } else if (!layerMode && asset && initialisedFor.current !== `asset:${asset.id}`) {
       initialisedFor.current = `asset:${asset.id}`
@@ -208,12 +231,13 @@ function Editor() {
         catalogId: asset.catalog_id,
       })
       setForm(next)
-      setSaved(snapshot(next))
+      setSaved(payloadOf(next))
       setReady(true)
     } else if (!layerMode && !assetId && catalogId && catalog && !initialisedFor.current) {
       initialisedFor.current = `catalog:${catalogId}`
       const entry = catalog.entries.find((e) => e.id === catalogId)
       if (entry) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once per catalog entry
         setForm(formFromDefinition(entry, { name: entry.label, topic: entry.topic, catalogId }))
         setStartedFrom(entry.label)
       } else {
@@ -222,7 +246,6 @@ function Editor() {
       setReady(true)
     }
   }, [layerMode, layer, asset, assetId, catalogId, catalog])
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const definition = useMemo(() => definitionOf(form), [form])
   const rowProblems = useMemo(() => (isUpload ? {} : tagProblems(form.rows)), [form.rows, isUpload])
@@ -235,7 +258,10 @@ function Editor() {
       : null
   const tagsValid = Object.keys(rowProblems).length === 0 && !valueTagError
   const valid = tagsValid && Object.keys(scoringErrors).length === 0 && !nameError
-  const dirty = saved === null || snapshot(form) !== saved
+  const dirty = saved === null || JSON.stringify(payloadOf(form)) !== JSON.stringify(saved)
+  // Same test as the API's: only a change to these fields raises the version of a library
+  // definition. Name, description and topic do not.
+  const definitionChanged = saved !== null && !sameDefinition(definition, saved)
 
   // A message about the form is out of date as soon as the form changes
   const [messagesFor, setMessagesFor] = useState(form)
@@ -273,18 +299,14 @@ function Editor() {
   // --- Library layer -------------------------------------------------------
 
   const saveAsset = async (): Promise<LayerAsset> => {
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
-      topic: form.topic.trim() || null,
-      ...definition,
-    }
+    const payload = payloadOf(form)
+    // Only what changed, so that an edited description does not touch the definition
     const result = assetId
-      ? await assetApi.update(assetId, payload)
+      ? await assetApi.update(assetId, changedFields(saved, payload))
       : await assetApi.create({ ...payload, catalog_id: form.catalogId })
     queryClient.setQueryData(['asset', result.id], result)
     queryClient.invalidateQueries({ queryKey: ['assets'] })
-    setSaved(snapshot(form))
+    setSaved(payload)
     if (!assetId) {
       initialisedFor.current = `asset:${result.id}`
       router.replace(
@@ -300,7 +322,8 @@ function Editor() {
 
   const saveAndBuild = () =>
     run('build', async () => {
-      const result = await saveAsset()
+      // A saved definition without changes is built as it is, without an empty PATCH
+      const result = assetId && asset && !dirty ? asset : await saveAsset()
       const created = await assetApi.addToStack(result.id, stackId)
       setWatched({ workspaceId: stackId, layerId: created.id })
       queryClient.invalidateQueries({ queryKey: ['asset', result.id] })
@@ -308,14 +331,20 @@ function Editor() {
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     })
 
-  const applyToUse = (workspaceId: string, useLayerId: string) =>
-    run(`apply:${useLayerId}`, async () => {
+  const applyToUse = (use: LayerAssetUse, state: Exclude<LibraryState, 'current'>) => {
+    const question = applyQuestion(state, form.name.trim(), use.layer_name, use.workspace_name)
+    if (!confirm(dirty ? `${question}\n\nYour unsaved changes are saved first.` : question)) {
+      return
+    }
+    const { workspace_id: workspaceId, layer_id: useLayerId } = use
+    return run(`apply:${useLayerId}`, async () => {
       const result = dirty ? await saveAsset() : (asset as LayerAsset)
       const updated = await assetApi.applyToLayer(result.id, workspaceId, useLayerId)
       queryClient.setQueryData(['layer', workspaceId, useLayerId], updated)
       setWatched({ workspaceId, layerId: useLayerId })
       queryClient.invalidateQueries({ queryKey: ['asset', result.id] })
     })
+  }
 
   // --- Layer of a stack ----------------------------------------------------
 
@@ -325,23 +354,31 @@ function Editor() {
   const saveLayer = () =>
     run('layer', async () => {
       const current = layer as Layer
-      const { tags, value_tag, ...scoring } = definition
-      let updated = await layerApi.update(current.workspace_id, current.id, {
-        name: form.name.trim(),
-        ...scoring,
-        ...(isUpload ? {} : { tags, value_tag }),
-      })
-      if (dataChanged) {
+      const payload = payloadOf(form)
+      // Only what changed. A layer has no description or topic, an uploaded one no tags.
+      const changes = changedFields(saved, payload)
+      delete changes.description
+      delete changes.topic
+      if (isUpload) {
+        delete changes.tags
+        delete changes.value_tag
+      }
+      let updated = await layerApi.update(current.workspace_id, current.id, changes)
+      // After a change the API can no longer tell that the layer's build had stopped (it
+      // compares the time of the last change with its start), so start the build now.
+      if (dataChanged || current.build_stopped) {
         updated = await layerApi.reingest(current.workspace_id, current.id)
       }
       queryClient.setQueryData(['layer', current.workspace_id, current.id], updated)
       queryClient.invalidateQueries({ queryKey: ['layers', current.workspace_id] })
       queryClient.invalidateQueries({ queryKey: ['assets'] })
-      setSaved(snapshot(form))
+      setSaved(payload)
       setMessage(
         dataChanged
           ? 'Saved. The layer is being built again with the new definition.'
-          : 'Saved. The new settings apply to the next score.'
+          : current.build_stopped
+            ? 'Saved. Its build had stopped, so the layer is being built again.'
+            : 'Saved. The new settings apply to the next score.'
       )
     })
 
@@ -519,7 +556,7 @@ function Editor() {
             <Section
               step={2}
               title="What gets loaded"
-              subtitle="OpenStreetMap describes every place with tags: a key and a value, such as amenity = library. The layer loads every place in the stack's area that matches."
+              subtitle="OpenStreetMap describes every place with tags: a key and a value, such as amenity = library. The layer loads every matching place in the stack's area and at least 2 km around it."
             >
               <div className="space-y-5">
                 <div>
@@ -571,6 +608,7 @@ function Editor() {
             <ScoringFields
               values={form}
               onChange={(values) => setForm({ ...form, ...values })}
+              canUseQueryReach={layerMode ? layer?.reach_m === null : asset?.reach_m === null}
             />
           </Section>
         </div>
@@ -706,7 +744,9 @@ function Editor() {
                       className={`${buttonPrimary} max-w-full`}
                     >
                       {busy === 'build' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Hammer className="w-4 h-4" />}
-                      <span className="truncate">Save and build in {stack.name}</span>
+                      <span className="truncate">
+                        {assetId && !dirty ? 'Build' : 'Save and build'} in {stack.name}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -716,11 +756,11 @@ function Editor() {
                     there too.
                   </p>
                 )}
-                {asset && dirty && asset.uses.length > 0 && (
-                  <p className="text-sm text-amber-200 leading-snug">
-                    Saving does not change the {asset.uses.length === 1 ? 'layer' : `${asset.uses.length} layers`}{' '}
-                    already built from this definition. They are listed below as out of date until
-                    you update them.
+                {asset && definitionChanged && asset.uses.length > 0 && (
+                  <p className="text-sm text-amber-200 leading-snug" data-testid="uses-note">
+                    {asset.uses.length === 1
+                      ? 'Saving does not change the layer already built from this definition. If it differs from the new definition, it is listed below as out of date until you update it.'
+                      : `Saving does not change the ${asset.uses.length} layers already built from this definition. Those that differ from the new definition are listed below as out of date until you update them.`}
                   </p>
                 )}
               </>
@@ -751,40 +791,49 @@ function Editor() {
             <Card className="p-5">
               <h2 className="text-base font-semibold text-white mb-1">Used in</h2>
               <p className="text-sm text-gray-400 mb-3 leading-snug">
-                Layers built from this definition. Updating one applies the saved definition; if the
-                tags differ, that layer is rebuilt.
+                Layers built from this definition. “Out of date”: the definition changed after the
+                layer was built or last updated. “Differs from library”: the layer was changed in
+                its stack. Updating or resetting applies the saved definition after you confirm; if
+                the tags or the size tag differ, the layer is rebuilt.
               </p>
               <ul className="space-y-2">
-                {asset.uses.map((use) => (
-                  <li key={use.layer_id} className="rounded-lg bg-gray-900 px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/dashboard/workspaces/${use.workspace_id}`}
-                        className="text-sm text-white hover:underline truncate"
-                      >
-                        {use.workspace_name}
-                      </Link>
-                      <StatusBadge status={use.status} />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <span className="text-xs text-gray-400 truncate">
-                        {use.layer_name} · {formatCount(use.feature_count)} features
-                      </span>
-                      {use.is_current ? (
-                        <span className="text-xs text-green-300 whitespace-nowrap">up to date</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => applyToUse(use.workspace_id, use.layer_id)}
-                          disabled={busy !== null}
-                          className="text-xs font-medium text-amber-200 underline hover:text-white whitespace-nowrap disabled:opacity-50"
+                {asset.uses.map((use) => {
+                  const state = libraryState(asset, use)
+                  return (
+                    <li key={use.layer_id} className="rounded-lg bg-gray-900 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link
+                          href={`/dashboard/workspaces/${use.workspace_id}`}
+                          className="text-sm text-white hover:underline truncate"
                         >
-                          {busy === `apply:${use.layer_id}` ? 'Updating …' : 'Out of date · update'}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                          {use.workspace_name}
+                        </Link>
+                        <StatusBadge status={use.status} />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <span className="text-xs text-gray-400 truncate">
+                          {use.layer_name} · {formatCount(use.feature_count)} features
+                        </span>
+                        {state === 'current' ? (
+                          <span className="text-xs text-green-300 whitespace-nowrap">up to date</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => applyToUse(use, state)}
+                            disabled={busy !== null}
+                            className="text-xs font-medium text-amber-200 underline hover:text-white whitespace-nowrap disabled:opacity-50"
+                          >
+                            {busy === `apply:${use.layer_id}`
+                              ? 'Updating …'
+                              : state === 'outdated'
+                                ? 'Out of date · update'
+                                : 'Differs from library · reset'}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </Card>
           )}

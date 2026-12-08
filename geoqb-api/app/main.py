@@ -6,15 +6,24 @@ A FastAPI application providing spatial knowledge graph services.
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.datastructures import MutableHeaders
 import time
 
 from app.config import get_settings
 from app.database import init_db
-from app.api.v1 import api_keys, auth, catalog, layer_assets, layers, query, workspaces
+from app.api.v1 import (
+    api_keys,
+    auth,
+    catalog,
+    examples,
+    layer_assets,
+    layers,
+    query,
+    workspaces,
+)
 
 settings = get_settings()
 
@@ -37,29 +46,55 @@ app.add_middleware(
 )
 
 
-# Request timing middleware
-@app.middleware("http")
-async def add_process_time_header(request: Request, call_next):
-    """Add X-Process-Time header to all responses."""
-    start_time = time.time()
-    response = await call_next(request)
-    process_time = time.time() - start_time
-    response.headers["X-Process-Time"] = str(process_time)
-    return response
+class ProcessTimeMiddleware:
+    """
+    Add the X-Process-Time header: seconds until the answer starts.
+
+    A plain ASGI middleware on purpose. Starlette's BaseHTTPMiddleware, which
+    @app.middleware("http") uses, finishes an answer only after the request's
+    background tasks, such as layer builds: a client that sends its next
+    request over the same connection would wait until they are done.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start_time = time.time()
+
+        async def send_with_time(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.append("X-Process-Time", str(time.time() - start_time))
+            await send(message)
+
+        await self.app(scope, receive, send_with_time)
+
+
+app.add_middleware(ProcessTimeMiddleware)
 
 
 # Exception handlers
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Handle validation errors."""
+    """
+    Handle validation errors.
+
+    Each error names its field, type and message. The answer does not repeat the
+    request or the refused value, which can be a password; nor the error context,
+    which can hold an exception the JSON encoder cannot write.
+    """
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        # Custom validators put the raised exception into the error context,
-        # which the plain JSON encoder cannot serialize.
-        content=jsonable_encoder(
-            {"detail": exc.errors(), "body": exc.body},
-            custom_encoder={Exception: str},
-        ),
+        content={
+            "detail": [
+                {"type": error["type"], "loc": list(error["loc"]), "msg": error["msg"]}
+                for error in exc.errors()
+            ]
+        },
     )
 
 
@@ -116,6 +151,7 @@ app.include_router(query.router, prefix=f"{settings.API_V1_PREFIX}/workspaces")
 app.include_router(api_keys.router, prefix=settings.API_V1_PREFIX)
 app.include_router(catalog.router, prefix=settings.API_V1_PREFIX)
 app.include_router(layer_assets.router, prefix=settings.API_V1_PREFIX)
+app.include_router(examples.router, prefix=settings.API_V1_PREFIX)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,8 @@ Start with the [README](../README.md) for an overview and with
 
 | Document | For | Language | Content |
 |---|---|---|---|
-| [Getting started](GETTING_STARTED.md) | everyone | English | Run the demo; build and query a stack with curl, an agent and the dashboard; Overpass troubleshooting |
-| [Concepts](CONCEPTS.md) | everyone | English | Stack and workspace, layers, features and values, H3 cells, catalog, profiles, queries, provenance |
+| [Getting started](GETTING_STARTED.md) | everyone | English | Run the demo; set up the example; build and query a stack with curl and an agent, look at it in the dashboard; Overpass troubleshooting |
+| [Concepts](CONCEPTS.md) | everyone | English | Stack and workspace, the example stack, layers, features and values, H3 cells, catalog, profiles, queries, provenance |
 | [Methods](METHODS.md) | analysts, anyone who reports results | English | Potential score, 2SFCA, Huff: formulas as implemented, limitations, references |
 | [API](API.md) | developers, script authors | English | Authentication, ownership, quotas, errors, endpoint list (generated) |
 | [Agents](AGENTS.md) | people who connect agents | English | MCP server, workflow, tools, what agents should conclude |
@@ -28,17 +28,19 @@ Start with the [README](../README.md) for an overview and with
 
 ## Components
 
-| Document | Language | Content |
-|---|---|---|
-| [`geoqb-api/README.md`](../geoqb-api/README.md) | English | The REST API |
-| [`geoqb-mcp/README.md`](../geoqb-mcp/README.md) | English | MCP server: tool reference and setup |
-| [`geoqb-web/README.md`](../geoqb-web/README.md) | English | Dashboard: what works, what is a design preview, map tiles |
-| [`workspace/README.md`](../workspace/README.md) | English | Sample pyGeoQB output: files, sources, licenses |
-| [`pyGeoQB/README.md`](../pyGeoQB/README.md) | English | The original 2022 library (not published) and the hackathon story |
-| [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | English | Setting up pyGeoQB with TigerGraph Cloud |
+| Document | For | Language | Content |
+|---|---|---|---|
+| [`geoqb-api/README.md`](../geoqb-api/README.md) | developers, operators | English | The REST API |
+| [`geoqb-mcp/README.md`](../geoqb-mcp/README.md) | people who connect agents, developers | English | MCP server: tool reference and setup |
+| [`geoqb-web/README.md`](../geoqb-web/README.md) | dashboard users, developers | English | Dashboard: what works, what is a design preview, map tiles |
+| [`workspace/README.md`](../workspace/README.md) | anyone who reuses the sample data | English | Sample pyGeoQB output: files, sources, licenses and the credit they need |
+| [`pyGeoQB/README.md`](../pyGeoQB/README.md) | pyGeoQB users | English | The original 2022 library (not published), its third-party files and the hackathon story |
+| [`pyGeoQB/docs/QUICKSTART.md`](../pyGeoQB/docs/QUICKSTART.md) | pyGeoQB users | English | Setting up pyGeoQB with TigerGraph Cloud |
+| [`pyGeoQB/geoanalysis/README.md`](../pyGeoQB/geoanalysis/README.md) | pyGeoQB users | English | Short package description that pyGeoQB's `setup.py` reads |
 
-Deployment drafts (`k8s/`, `terraform/`, the compose files) have no README of their own; they
-are covered in [Deployment](DEPLOYMENT.md).
+Deployment drafts (`docker-compose.dev.yml`, `docker-compose.prod.yml`, `k8s/`, `terraform/`)
+have no README of their own; they are covered in [Deployment](DEPLOYMENT.md). The Docker demo
+(`compose.yaml` in the repository root) is described in [`demo/README.md`](../demo/README.md).
 
 ## For the internal demo team (German)
 

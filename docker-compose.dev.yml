@@ -1,5 +1,9 @@
 version: '3.8'
 
+# Local development only. The ports are published on 127.0.0.1, so that the database
+# (fixed password below), Redis (no password) and the API (DEBUG on) are not reachable
+# from other machines.
+
 services:
   # PostgreSQL Database
   postgres:
@@ -10,7 +14,7 @@ services:
       POSTGRES_PASSWORD: geoqb_local_password
       POSTGRES_DB: geoqb
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +28,7 @@ services:
     image: redis:7-alpine
     container_name: geoqb-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -40,7 +44,7 @@ services:
       dockerfile: Dockerfile.dev
     container_name: geoqb-api
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       # Application
       APP_NAME: "GeoQB API"
@@ -94,7 +98,6 @@ services:
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
       - ./geoqb-api/app:/app/app
-      - ./pyGeoQB:/app/pyGeoQB
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -108,7 +111,7 @@ services:
       dockerfile: Dockerfile.dev
     container_name: geoqb-web
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: "http://localhost:8000"
       NODE_ENV: "development"

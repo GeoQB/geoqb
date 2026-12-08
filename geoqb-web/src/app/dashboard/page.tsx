@@ -5,6 +5,12 @@ import { Layers, MapPin, Activity, TrendingUp, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { workspaceApi, layerApi } from '@/lib/api'
 import { useAuthStore } from '@/lib/store'
+import {
+  ExampleBadge,
+  ExampleQuickAction,
+  SetUpExampleButton,
+  useExampleCopies,
+} from '@/components/examples/SetUpExample'
 
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user)
@@ -13,6 +19,9 @@ export default function DashboardPage() {
     queryKey: ['workspaces'],
     queryFn: workspaceApi.list,
   })
+
+  // The account's copy of an example is marked; without one, the example is offered
+  const examples = useExampleCopies()
 
   // Get total layer count across all workspaces
   const totalLayers = workspaces?.reduce((sum, ws) => sum + ws.layer_count, 0) || 0
@@ -33,15 +42,8 @@ export default function DashboardPage() {
       bgColor: 'bg-purple-500/10',
     },
     {
-      name: 'Queries This Month',
-      value: 0, // TODO: Implement usage tracking
-      icon: Activity,
-      color: 'text-green-400',
-      bgColor: 'bg-green-500/10',
-    },
-    {
       name: 'Current Plan',
-      value: user?.plan.toUpperCase() || 'FREE',
+      value: user?.plan ?? 'free',
       icon: TrendingUp,
       color: 'text-yellow-400',
       bgColor: 'bg-yellow-500/10',
@@ -56,62 +58,75 @@ export default function DashboardPage() {
           Welcome back, {user?.full_name}!
         </h1>
         <p className="text-gray-400">
-          Here&apos;s an overview of your spatial knowledge graphs
+          Here&apos;s an overview of your stacks
         </p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {stats.map((stat) => {
-          const Icon = stat.icon
-          return (
-            <div
-              key={stat.name}
-              className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6 hover:border-blue-500/50 transition"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                  <Icon className={`w-6 h-6 ${stat.color}`} />
+      {/* Below lg the counters stack, so the quick actions come first: they are what a
+          new account needs */}
+      <div className="flex flex-col">
+        {/* Stats Grid: three columns only from lg, where "Professional" fits a tile next to
+            the sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {stats.map((stat) => {
+            const Icon = stat.icon
+            return (
+              <div
+                key={stat.name}
+                className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-6 hover:border-blue-500/50 transition"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className={`p-3 rounded-lg ${stat.bgColor}`}>
+                    <Icon className={`w-6 h-6 ${stat.color}`} />
+                  </div>
                 </div>
+                <p className="text-gray-400 text-sm mb-1">{stat.name}</p>
+                <p className="text-2xl font-bold text-white capitalize [overflow-wrap:anywhere]">
+                  {stat.value}
+                </p>
               </div>
-              <p className="text-gray-400 text-sm mb-1">{stat.name}</p>
-              <p className="text-2xl font-bold text-white">{stat.value}</p>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <Link
-          href="/dashboard/workspaces"
-          className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
-              <p className="text-blue-100">
-                Start a new project and organize your spatial layers
-              </p>
+        {/* Quick Actions: three in a row only from xl; next to the sidebar a third of the row
+            is too narrow for "Documentation" and an icon */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-8 max-lg:order-first">
+          <Link
+            href="/dashboard/workspaces"
+            className="group bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-8 hover:from-blue-700 hover:to-blue-800 transition"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-white mb-2">Create a stack</h3>
+                <p className="text-blue-100">
+                  Start a new project and organize your spatial layers
+                </p>
+              </div>
+              <Plus className="w-8 h-8 text-white group-hover:scale-110 transition-transform flex-shrink-0" />
             </div>
-            <Plus className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
-          </div>
-        </Link>
+          </Link>
 
-        <Link
-          href="/docs"
-          className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
-              <p className="text-purple-100">
-                Learn how to build spatial knowledge graphs
-              </p>
+          <a
+            href="https://github.com/GeoQB/geoqb/tree/main/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="group bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-8 hover:from-purple-700 hover:to-purple-800 transition"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-white mb-2">View Documentation</h3>
+                <p className="text-purple-100">
+                  Learn how to build and query layer stacks (on GitHub)
+                </p>
+              </div>
+              <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform flex-shrink-0" />
             </div>
-            <Activity className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
-          </div>
-        </Link>
+          </a>
+
+          {/* Last, so that nothing moves when it appears after the list of examples loads */}
+          <ExampleQuickAction />
+        </div>
       </div>
 
       {/* Recent Workspaces */}
@@ -141,8 +156,9 @@ export default function DashboardPage() {
                 <div className="flex items-start justify-between mb-2">
                   <h3 className="text-white font-semibold group-hover:text-blue-400 transition">
                     {workspace.name}
+                    {examples.isCopy(workspace.id) && <ExampleBadge />}
                   </h3>
-                  <span className="text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
+                  <span className="flex-shrink-0 whitespace-nowrap text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
                     {workspace.layer_count} layers
                   </span>
                 </div>
@@ -164,44 +180,22 @@ export default function DashboardPage() {
               No stacks yet
             </h3>
             <p className="text-gray-500 mb-6">
-              Create your first stack: an area plus the layers that give a question its context
+              Create your first stack: an area plus the layers that give a question its context.
+              {examples.offer && ' Or set up the example to start from a ready-made one.'}
             </p>
-            <Link
-              href="/dashboard/workspaces"
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              Create a stack
-            </Link>
+            <div className="flex flex-wrap items-start justify-center gap-3">
+              <Link
+                href="/dashboard/workspaces"
+                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
+              >
+                <Plus className="w-4 h-4" />
+                Create a stack
+              </Link>
+              <SetUpExampleButton className="inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition font-medium disabled:opacity-50" />
+            </div>
           </div>
         )}
       </div>
-
-      {/* Plan Usage */}
-      {user?.plan === 'free' && (
-        <div className="mt-8 bg-gradient-to-r from-blue-600/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                Upgrade to Professional
-              </h3>
-              <p className="text-gray-300 mb-4">
-                Get 50 layers, 10,000 queries/month, and priority support
-              </p>
-              <Link
-                href="/dashboard/billing"
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition font-medium"
-              >
-                View Plans
-              </Link>
-            </div>
-            <div className="text-right">
-              <p className="text-3xl font-bold text-white mb-1">$99</p>
-              <p className="text-gray-400 text-sm">per month</p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

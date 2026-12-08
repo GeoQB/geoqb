@@ -8,7 +8,7 @@ services:
     container_name: geoqb-postgres-prod
     environment:
       POSTGRES_USER: geoqb
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: geoqb
     volumes:
       - postgres_prod_data:/var/lib/postgresql/data
@@ -41,9 +41,9 @@ services:
     environment:
       ENVIRONMENT: "production"
       DEBUG: "False"
-      DATABASE_URL: "postgresql://geoqb:${POSTGRES_PASSWORD:-change-this-password}@postgres:5432/geoqb"
+      DATABASE_URL: "postgresql://geoqb:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/geoqb"
       REDIS_URL: "redis://redis:6379/0"
-      SECRET_KEY: ${SECRET_KEY:-generate-a-secure-key-here}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env, for example to the output of openssl rand -hex 32}
       FRONTEND_URL: "http://localhost:3000"
       CORS_ORIGINS: '["http://localhost:3000"]'
     depends_on:

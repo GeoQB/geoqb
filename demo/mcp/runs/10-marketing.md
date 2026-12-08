@@ -2,7 +2,7 @@
 
 **Zielgruppe:** Marketingleitung. **Frage:** In welchen Lagen der Stadt häufen sich Orte, die Studierende oder Familien aufsuchen?
 
-Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
+Lauf vom 2026-12-07 17:00 UTC gegen http://127.0.0.1:8071, Gebiet: Erfurt, 6 km um das Zentrum. Jeder Schritt ist ein echter Werkzeugaufruf über MCP (stdio); die Zahlen und Namen stammen aus den Antworten.
 
 ## 1. Katalog ansehen, Stapel zusammenstellen
 
@@ -10,11 +10,11 @@ Lauf vom 2026-12-07 12:00 UTC gegen http://127.0.0.1:8000, Gebiet: Erfurt, 6 km 
 
 → `geoqb_search_tags` `{}`
 
-17 fertige Schichtdefinitionen in den Themen environment, learning, leisure, meeting, services, transport.
+22 fertige Schichtdefinitionen in den Themen demand, environment, learning, leisure, meeting, services, transport.
 
 → `geoqb_create_stack` `{"name": "Lokales Marketing Erfurt", "center_lat": 50.9787, "center_lon": 11.0328, "radius_km": 6, "resolution": 9, "description": "In welchen Lagen häufen sich Orte, die eine Zielgruppe aufsucht?"}`
 
-Stapel `e3bf8b3f-69b6-4494-80b6-f9cc1cea6814` angelegt: „Lokales Marketing Erfurt“.
+Stapel `ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9` angelegt: „Lokales Marketing Erfurt“.
 
 **Agent:** Ich stelle einen Stapel für zwei Zielgruppen zusammen. Welche Schicht für wen zählt, legen danach die Profile fest.
 
@@ -23,7 +23,7 @@ Stapel `e3bf8b3f-69b6-4494-80b6-f9cc1cea6814` angelegt: „Lokales Marketing Erf
 | Hochschulen | Katalog `higher_education` | `{"amenity": "university\|college"}` | 1.0 |  |
 | Bibliotheken | Katalog `libraries` | `{"amenity": "library"}` | 1.0 |  |
 | Cafés | Katalog `cafes` | `{"amenity": "cafe"}` | 1.0 |  |
-| Bars und Kneipen | eigene Tags | `{"amenity": "bar\|pub\|nightclub"}` | 1.0 |  |
+| Bars und Kneipen | Katalog `nightlife` | `{"amenity": "bar\|pub\|nightclub"}` | 1.0 |  |
 | Fitnessstudios | eigene Tags | `{"leisure": "fitness_centre"}` | 1.0 |  |
 | Kitas | Katalog `childcare` | `{"amenity": "kindergarten\|childcare"}` | 1.0 |  |
 | Schulen | Katalog `schools` | `{"amenity": "school"}` | 1.0 |  |
@@ -74,7 +74,7 @@ Wartezeit: 0 s.
 
 ## 3. Sind die Schichten plausibel gefüllt?
 
-→ `geoqb_layer_stats` `{"stack_id": "e3bf8b3f-69b6-4494-80b6-f9cc1cea6814"}`
+→ `geoqb_layer_stats` `{"stack_id": "ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9"}`
 
 | Schicht | Objekte | Zellen mit Objekten | häufigste Werte |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Wartezeit: 0 s.
 | Lebensmittel | 120 | 89 | shop=supermarket (81), shop=convenience (32), shop=greengrocer (7) |
 | ÖPNV-Haltestellen | 1384 | 334 | public_transport=platform (778), public_transport=stop_position (593), railway=platform (192) |
 
-> Die Objektzahlen umfassen einen Rand um das Gebiet, der für korrekte Werte am Rand mitgeladen wird.
+> Die Objektzahlen umfassen einen Rand von 2 km um das Gebiet. Er wird mitgeladen, damit Orte am Rand auch Einrichtungen knapp außerhalb sehen.
 
 
 ## 4. Zwei Zielgruppen als Profile
@@ -107,9 +107,9 @@ Profil `familien`: Orte, die Familien mit Kindern aufsuchen. Gewichte: `{"Kitas"
 
 **Agent:** Je Profil die besten Zellen, zusammengefasst zu Lagen mit mindestens 800 m Abstand.
 
-→ `geoqb_top_cells` `{"stack_id": "e3bf8b3f-69b6-4494-80b6-f9cc1cea6814", "limit": 40, "profile": "studierende"}`
+→ `geoqb_top_cells` `{"stack_id": "ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9", "limit": 40, "profile": "studierende"}`
 
-→ `geoqb_top_cells` `{"stack_id": "e3bf8b3f-69b6-4494-80b6-f9cc1cea6814", "limit": 40, "profile": "familien"}`
+→ `geoqb_top_cells` `{"stack_id": "ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9", "limit": 40, "profile": "familien"}`
 
 | Zielgruppe | Rang | Lage | Score | stärkste Beiträge (Potenzial) |
 |---|---|---|---|---|
@@ -123,7 +123,7 @@ Profil `familien`: Orte, die Familien mit Kindern aufsuchen. Gewichte: `{"Kitas"
 
 ## 6. Wo unterscheiden sich die Zielgruppen am stärksten?
 
-→ `geoqb_compare_profiles` `{"stack_id": "e3bf8b3f-69b6-4494-80b6-f9cc1cea6814", "profile_a": "studierende", "profile_b": "familien", "limit": 3}`
+→ `geoqb_compare_profiles` `{"stack_id": "ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9", "profile_a": "studierende", "profile_b": "familien", "limit": 3}`
 
 840 Zellen verglichen. Korrelation der beiden Karten: 0.676, mittlere Abweichung 0.186.
 
@@ -147,8 +147,8 @@ Profil `familien`: Orte, die Familien mit Kindern aufsuchen. Gewichte: `{"Kitas"
 
 **Quelle:** OpenStreetMap via Overpass API. **Lizenz:** Open Database License (ODbL), © OpenStreetMap contributors.
 
-→ `geoqb_delete_stack` `{"stack_id": "e3bf8b3f-69b6-4494-80b6-f9cc1cea6814"}`
+→ `geoqb_delete_stack` `{"stack_id": "ef3fcfe7-fc77-4be5-8aeb-7b2c47f16ea9"}`
 
 ---
 
-32 Werkzeugaufrufe in 5 s.
+32 Werkzeugaufrufe in 3 s.

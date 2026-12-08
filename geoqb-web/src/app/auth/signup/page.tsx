@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Globe, Mail, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react'
-import { authApi } from '@/lib/api'
+import { authApi, loginErrorMessage } from '@/lib/api'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -50,8 +50,9 @@ export default function SignupPage() {
       })
 
       router.push('/dashboard')
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Signup failed. Please try again.')
+    } catch (err) {
+      // FastAPI sends "detail" as text or, for invalid input, as a list
+      setError(loginErrorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -99,7 +100,7 @@ export default function SignupPage() {
             <span className="text-3xl font-bold text-white">GeoQB</span>
           </Link>
           <h1 className="text-2xl font-bold text-white mb-2">Create Your Account</h1>
-          <p className="text-gray-400">Start building spatial knowledge graphs today</p>
+          <p className="text-gray-400">Start building layer stacks</p>
         </div>
 
         {/* Signup Form */}
@@ -221,25 +222,6 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <div className="flex items-start">
-              <input
-                id="terms"
-                type="checkbox"
-                required
-                className="w-4 h-4 mt-1 rounded border-gray-600 bg-gray-900/50 text-blue-600 focus:ring-blue-500"
-              />
-              <label htmlFor="terms" className="ml-2 text-sm text-gray-300">
-                I agree to the{' '}
-                <Link href="/terms" className="text-blue-400 hover:text-blue-300">
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link href="/privacy" className="text-blue-400 hover:text-blue-300">
-                  Privacy Policy
-                </Link>
-              </label>
-            </div>
-
             <button
               type="submit"
               disabled={loading}
@@ -259,27 +241,13 @@ export default function SignupPage() {
           </div>
         </div>
 
-        {/* Features */}
+        {/* The limits depend on the server's configuration, so none are named here */}
         <div className="mt-8 bg-gray-800/30 backdrop-blur-sm border border-gray-700 rounded-xl p-6">
-          <h3 className="text-white font-semibold mb-3">What&apos;s included in free plan:</h3>
-          <ul className="space-y-2 text-sm text-gray-300">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              5 spatial layers
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              100 queries per month
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              Full API access
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-400" />
-              Community support
-            </li>
-          </ul>
+          <h3 className="text-white font-semibold mb-3">The free plan</h3>
+          <p className="text-sm text-gray-300">
+            New accounts start on the free plan. How many layers and queries it allows is set in
+            the API configuration of this GeoQB server.
+          </p>
         </div>
       </motion.div>
     </div>
