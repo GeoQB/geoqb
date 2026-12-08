@@ -17,6 +17,7 @@ from app.schemas import (
     LayerUpload,
     check_bbox,
 )
+from app.services import connectors
 from app.services.quota import check_layer_quota
 from app.services.ingestion import ingest_layer_task
 from app.services.geo import bbox_from_center, bbox_span_km, cell_of
@@ -87,9 +88,23 @@ async def create_layer(
             detail="layer_type 'upload' is reserved for uploaded layers",
         )
 
-    # Tags become part of an Overpass query, so they must be plain identifiers
+    # Resolve the Data Market source; an unknown one has no connector to build it.
+    source = layer_data.source or "osm"
     try:
-        validate_tags(layer_data.tags)
+        connector = connectors.get_connector(source)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"unknown source {source!r}",
+        )
+
+    # Validate the layer's query for its source: OSM tags become part of an Overpass
+    # query, so they must be plain identifiers; another source checks its own config.
+    try:
+        if source == "osm":
+            validate_tags(layer_data.tags)
+        else:
+            connector.validate(layer_data.source_config or {})
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
@@ -136,6 +151,8 @@ async def create_layer(
         reach_m=layer_data.reach_m,
         max_count=layer_data.max_count,
         value_tag=layer_data.value_tag,
+        source=source,
+        source_config=layer_data.source_config,
         status=LayerStatus.PENDING,
     )
 

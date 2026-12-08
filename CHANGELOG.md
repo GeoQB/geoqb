@@ -11,6 +11,12 @@ this work.
 
 ### Added
 
+- **Data Market source on layers.** A layer carries a `source` — the connector that builds its
+  facts — and an optional `source_config`. `osm` is the default and the only source today; it
+  fetches from Overpass using the layer's `tags`, as before. `POST …/layers` accepts `source`,
+  returns it with `source_config`, and refuses an unknown source (422). Ingestion dispatches to
+  the named connector, so adding a provider later is adding a connector, not changing the build.
+  OSM layers are unchanged.
 - **Potential overlay.** `GET …/query/potential-grid` returns every scorable cell with its H3
   boundary and each built layer's potential there (0 to 1), plus each layer's weight. A client
   colours the cells by the score (the weighted mean of the potentials) and can switch a layer
@@ -387,6 +393,8 @@ this work.
   `layer_features`); this includes every database from `main` before this work. Databases
   created by `demo/start.sh` are newer. The layer library only adds tables, which are created
   at startup, so databases from after that change keep working.
+- The Data Market source (see Added) adds the columns `source` and `source_config` to the table
+  `layers`; as there are no migrations, recreate any database created before it.
 - The API's pinned packages changed (see Changed). `demo/start.sh` installs the API's packages
   again when `geoqb-api/requirements.txt` is newer than its last install, though only while no
   API runs, and the MCP server's when `geoqb-mcp/pyproject.toml` is newer; virtual
