@@ -68,14 +68,14 @@ cd geoqb-api
 ```
 
 ```
-161 passed, 2359 warnings in 54.86s
+165 passed, 2477 warnings in 56.74s
 ```
 
 The tests use an in-memory SQLite database and never contact Overpass; Overpass answers are
 replaced with fixed features. `tests/test_overpass_cache.py` uses a temporary SQLite file
 instead, so that two threads can share it. `pytest.ini` adds coverage reports (`htmlcov/`,
 `coverage.xml`, both ignored by git). The warnings are deprecation warnings, and all but two of
-them (2 357 of the 2 359 above) come from GeoQB's own code on Python 3.12: `datetime.utcnow()`
+them (2 475 of the 2 477 above) come from GeoQB's own code on Python 3.12: `datetime.utcnow()`
 in `app/`, also as column default in `app/models.py`, where SQLAlchemy raises the warning;
 Pydantic's class-based `Config`, `@validator` and `min_items`/`max_items` in `app/config.py`
 and `app/schemas.py`; FastAPI's `on_event` in `app/main.py`; and the old import of

@@ -40,9 +40,9 @@ way, except that
 - the demo scripts run with `docker exec geoqb-demo geoqb-demo analysis`, `... lernort` and
   `... zielgruppen <name>`,
 - an agent is connected with `docker exec geoqb-demo geoqb-demo mcp-config > .mcp.json`
-  ([section 5](#5-ask-an-agent)),
-- the dashboard of [section 6](#6-run-the-dashboard) already runs at `http://localhost:3000`,
-- [section 7](#7-stop-and-reset) is `docker compose down`, and `docker compose down -v` to
+  ([section 6](#6-ask-an-agent)),
+- the dashboard of [section 7](#7-run-the-dashboard) already runs at `http://localhost:3000`,
+- [section 8](#8-stop-and-reset) is `docker compose down`, and `docker compose down -v` to
   start from scratch
   ([Beenden, zurücksetzen, aktualisieren](../demo/README.md#beenden-zurücksetzen-aktualisieren),
   German).
