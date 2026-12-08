@@ -611,7 +611,10 @@ def geoqb_upload_layer(
         name: What the layer shows, e.g. "Residents".
         features: Up to 50000 points, each {"lat": ..., "lon": ..., "value": ...,
             "name": ...}. value is the size of the point (people, capacity),
-            0 to 1e9; it defaults to 1.
+            0 to 1e9; it defaults to 1. Add "observed_at" (an ISO 8601 UTC time)
+            to give a point a time, and "entity_id" to follow one thing (a
+            vehicle, an asset) across time; queries can then be limited to a time
+            window around a moment.
         value_unit: What the values count, e.g. "residents".
         source: Where the data comes from. Shown in the provenance of answers.
         polarity: "positive" if being near these points is good for the
