@@ -143,4 +143,9 @@ else
   fi
 fi
 
+# Make sure the demo login exists and matches the current credentials.
+DATABASE_URL="sqlite:///$DATA/geoqb-demo.db" \
+  "$ROOT/geoqb-api/.venv/bin/python" "$ROOT/demo/ensure_demo_user.py" \
+  || echo "Warning: could not ensure the demo login." >&2
+
 "$ROOT/geoqb-api/.venv/bin/python" "$ROOT/demo/connect_agent.py" "$API_URL"

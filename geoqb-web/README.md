@@ -51,7 +51,7 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
 Open `http://localhost:3000` and log in. With the demo the account is
-`demo@geoqb.local.example.com` with the password `geoqb-local-demo`. The first page load
+`demo@geoqb.io` with the password `demodemo`. The first page load
 compiles the app and takes a while.
 
 The API must list the dashboard's origin in `CORS_ORIGINS` (default `http://localhost:3000`),
