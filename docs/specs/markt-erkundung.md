@@ -1,15 +1,20 @@
-# SPEC — ER1 fact layers (GeoQB's first fact connector)
+# SPEC — Markt-Erkundung (Market Exploration): fact layers from ER1
 
 **Status:** Draft for review. No code until approved.
 **Where:** geoqb-api (model, a connector, the build task, create/query) + geoqb-mcp. Additive.
-**Why:** GeoQB asks ER1 for geo-relevant items and turns them into a **fact layer** — points
-carrying a relevance score, a coordinate, and a **link back to the real ER1 context**. This is
-the first concrete "fact connector" from the gap analysis, reuses the time-per-fact spec, and
-feeds the potential-overlay map with clickable, sourced facts.
+**Feature name:** *Markt-Erkundung* — exploring a market or area by pulling **geo-relevant,
+scored, linked facts** onto the map so the user can focus on what matters now. ER1 is its first
+data source; the connector pattern is reusable for further sources (LLM facts, photos).
+
+**Why:** GeoQB asks ER1 for geo-relevant items and turns them into a **Markt-Erkundung fact
+layer** — points carrying a relevance score, a coordinate, and a **link back to the real ER1
+context**. This is the first concrete "fact connector" from the gap analysis, reuses the
+time-per-fact spec, feeds the potential-overlay map with clickable, sourced facts, and is the
+engine behind the field-rep "Markt-Erkundung" use case.
 
 ## 1. Goal
-A new kind of layer whose features come from **ER1's API** instead of OpenStreetMap: each fact is
-an ER1 item with `{lat, lon, relevance, title, link}` (and an optional time). The layer is built
+**Markt-Erkundung** is a new kind of layer whose features come from **ER1's API** instead of
+OpenStreetMap: each fact is an ER1 item with `{lat, lon, relevance, title, link}` (and an optional time). The layer is built
 and rebuilt like an OSM layer, scores and queries like any other layer, and every fact keeps a
 `source_ref` back to its ER1 item.
 
