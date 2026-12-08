@@ -73,6 +73,11 @@ Default `OVERPASS_URLS`:
 ]
 ```
 
+The `learning-places-erfurt` example stack falls back to a bundled snapshot
+(`geoqb-api/app/data/example_fixture.json`, rebuilt with `demo/build_example_fixture.py`) when
+Overpass is unreachable or returns nothing, so its map fills offline; those layers are marked
+`GeoQB bundled sample` in their provenance. Every other layer always fetches live.
+
 These are public, shared servers with usage policies and no guarantee of service. Their
 availability changes from day to day; [Getting started](GETTING_STARTED.md#when-layers-fail-overpass)
 shows how to check which one answers. For anything beyond demos, run your own Overpass
