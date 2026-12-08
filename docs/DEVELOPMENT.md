@@ -119,6 +119,30 @@ server reads the key only when it starts, and with the old one every tool answer
 401. Setting up Alembic is a precondition for any deployment that keeps data across versions
 (see [RELEASING](../RELEASING.md)).
 
+### Reset a user's password
+
+There is no password-reset endpoint or CLI: passwords are bcrypt hashes (passlib) in the
+`password_hash` column of the `users` table, so you reset one by writing a new hash into the
+database. List the accounts, then set a new password for one by e-mail (from the repository
+root, after `demo/start.sh`):
+
+```bash
+# list the accounts
+geoqb-api/.venv/bin/python -c 'import sqlite3; [print(r[0]) for r in sqlite3.connect("demo/.data/geoqb-demo.db").execute("SELECT email FROM users")]'
+
+# set a new password for one of them
+EMAIL="demo@geoqb.local.example.com"
+NEWPASS="choose-a-new-password"
+HASH=$(geoqb-api/.venv/bin/python -c 'import sys;from passlib.context import CryptContext;print(CryptContext(schemes=["bcrypt"],deprecated="auto").hash(sys.argv[1]))' "$NEWPASS")
+geoqb-api/.venv/bin/python -c "import sqlite3,sys;c=sqlite3.connect('demo/.data/geoqb-demo.db');n=c.execute('UPDATE users SET password_hash=? WHERE email=?',(sys.argv[1],sys.argv[2])).rowcount;c.commit();print('rows updated:',n)" "$HASH" "$EMAIL"
+```
+
+`rows updated: 1` confirms it. The API reads the hash on each login, so no restart is needed;
+already-issued JWTs stay valid until they expire. With Docker the database is inside the
+`geoqb-demo` container at `/data/geoqb-demo.db`, so run the same two Python commands with
+`docker exec geoqb-demo /opt/geoqb/geoqb-api/.venv/bin/python …`. A harmless `error reading
+bcrypt version` line comes from passlib 1.7.4 with bcrypt 4.x and does not affect the hash.
+
 ### Add a catalog entry
 
 Catalog entries live in `CATALOG` in `geoqb-api/app/catalog.py`. An entry:
