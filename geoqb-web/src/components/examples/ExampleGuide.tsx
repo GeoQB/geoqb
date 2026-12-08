@@ -250,7 +250,7 @@ export default function ExampleGuide({
           <Notice tone="error">{best.error}</Notice>
         </div>
       )}
-      {best.data && <BestPlaces result={best.data} />}
+      {best.data && <BestPlaces result={best.data} profile={profile} />}
 
       <div className="mt-4 pt-4 border-t border-gray-700 space-y-2 text-sm text-gray-400 leading-relaxed">
         <p>
@@ -279,9 +279,23 @@ function day(fetchedAt: string): string {
   return new Date(`${fetchedAt}Z`).toLocaleDateString()
 }
 
-function BestPlaces({ result }: { result: TopCells }) {
+function BestPlaces({
+  result,
+  profile,
+}: {
+  result: TopCells
+  profile: Profile | null
+}) {
   // A negative weight lowers the score, so it can fall below 0
   const signed = Object.values(result.weights).some((weight) => weight < 0)
+  // When a profile ranks the places, a layer it does not weight changes nothing, so do
+  // not ask the user to wait for it. result.weights holds only built layers, so use the
+  // profile's own weights; a layer the profile leaves out has no entry. Without a profile
+  // every layer that is not built still counts.
+  const waitingFor =
+    result.profile && profile
+      ? result.layers_not_ready.filter((l) => (profile.weights[l.layer_id] ?? 0) !== 0)
+      : result.layers_not_ready
   const days = Array.from(
     new Set(
       result.provenance.layers
@@ -305,11 +319,11 @@ function BestPlaces({ result }: { result: TopCells }) {
           : 'Best places by the layers’ own weights'}
         {rows && ', numbered on the map above'}
       </h3>
-      {ranked && result.layers_not_ready.length > 0 && (
+      {ranked && waitingFor.length > 0 && (
         <div className="mb-2">
           <Notice tone="warning">
             Left out because they are not built:{' '}
-            {result.layers_not_ready.map((l) => l.name).join(', ')}. Show the best places again
+            {waitingFor.map((l) => l.name).join(', ')}. Show the best places again
             when they are.
           </Notice>
         </div>
