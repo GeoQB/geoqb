@@ -191,6 +191,12 @@ Agent legt es auf Bitte an („Richte das GeoQB-Beispiel ein“), über die API 
 `POST /api/v1/examples/learning-places-erfurt`. Angelegt wird es nur auf Wunsch, auch im
 Demo-Konto.
 
+Das Beispiel füllt sich auch ohne Overpass: Erreichen die Server es nicht oder antworten sie
+leer, nehmen seine vier Schichten ein mitgeliefertes Abbild echter Erfurter Orte
+(`geoqb-api/app/data/example_fixture.json`, gebaut mit `demo/build_example_fixture.py`). Solche
+Schichten weisen in ihrer Herkunft `GeoQB bundled sample` aus; eigene Schichten holen weiter
+live von Overpass. So ist das Beispiel nie leer.
+
 ## Demos
 
 | Demo | Inhalt |

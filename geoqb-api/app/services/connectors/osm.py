@@ -16,6 +16,9 @@ from app.services.connectors.base import Area, GeoFact, TimeWindow, register
 # Provenance text, unchanged from the build task it moved out of.
 OSM_SOURCE = "OpenStreetMap via Overpass API"
 OSM_LICENSE = "Open Database License (ODbL), © OpenStreetMap contributors"
+# Used when a layer is filled from the bundled offline snapshot (example stacks
+# where Overpass is unreachable); see app/services/example_fixture.py.
+BUNDLED_SOURCE = "GeoQB bundled sample (OpenStreetMap data for Erfurt)"
 
 
 class OSMConnector:
@@ -42,11 +45,13 @@ class OSMConnector:
         # tests replace that attribute with a fake, and the cache needs the session.
         # OSM facts are timeless, so the time window does not apply.
         result = overpass.fetch_osm_features(query["tags"], area.bbox, db)
+        bundled = result.get("bundled", False)
         self._provenance = {
-            "source": OSM_SOURCE,
+            "source": BUNDLED_SOURCE if bundled else OSM_SOURCE,
             "license": OSM_LICENSE,
             "fetched_at": result["fetched_at"],
             "from_cache": result["from_cache"],
+            "bundled": bundled,
         }
         for feature in result["features"]:
             yield GeoFact(

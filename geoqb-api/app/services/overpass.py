@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import OverpassCache
+from app.services import example_fixture
 
 settings = get_settings()
 
@@ -197,11 +198,45 @@ def fetch_osm_features(tags: Dict[str, str], bbox: List[float], db: Session) -> 
         if answer is not None:
             return answer
 
-        elements = _request(build_query(tags, bbox))
+        # Live Overpass is the source of truth. Only where it cannot deliver —
+        # it errors (unreachable, rate limited) or answers with nothing — does an
+        # example stack fall back to its bundled snapshot, so its map still fills
+        # offline. The snapshot is keyed by this exact cache key, so only a
+        # snapshotted example layer can match; every other layer behaves as before
+        # (an error propagates and fails the build; an empty answer is cached).
+        try:
+            elements = _request(build_query(tags, bbox))
+        except OverpassError:
+            fallback = example_fixture.features_for(key)
+            if fallback is None:
+                raise
+            return _bundled_answer(fallback)
+
         features = parse_elements(elements)
+        if not features:
+            fallback = example_fixture.features_for(key)
+            if fallback is not None:
+                return _bundled_answer(fallback)
+
         fetched_at = datetime.utcnow()
         # Insert the answer, or replace an expired one
         db.merge(OverpassCache(cache_key=key, fetched_at=fetched_at, features=features))
         db.commit()
 
-    return {"features": features, "fetched_at": fetched_at, "from_cache": False}
+    return {
+        "features": features,
+        "fetched_at": fetched_at,
+        "from_cache": False,
+        "bundled": False,
+    }
+
+
+def _bundled_answer(features: List[dict]) -> dict:
+    """A fetch result served from the bundled example snapshot (not cached, so a
+    deployment that can reach Overpass picks up live data on the next build)."""
+    return {
+        "features": features,
+        "fetched_at": datetime.utcnow(),
+        "from_cache": False,
+        "bundled": True,
+    }

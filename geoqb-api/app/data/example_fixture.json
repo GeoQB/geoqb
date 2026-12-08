@@ -1,0 +1,999 @@
+{
+  "_about": "Offline snapshot for the learning-places-erfurt example. Keyed by the Overpass cache key (sha256 of {tags, bbox}). Real OSM data (cafes, libraries, public transport) from workspace/sample1d, aggregated to H3 r9 cell centers; community spaces are sample points. Rebuild with demo/build_example_fixture.py.",
+  "example": "learning-places-erfurt",
+  "layers": {
+    "0449c7a3368a2c5e3bc22787a725cf21011beb8a8d76e0200825ab4c3d39245f": {
+      "catalog_id": "community_spaces",
+      "tags": {
+        "amenity": "community_centre|social_centre"
+      },
+      "feature_count": 6,
+      "features": [
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad313cbffff",
+          "name": "Community space (sample)",
+          "lat": 50.97897,
+          "lon": 11.03228,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad31353ffff",
+          "name": "Community space (sample)",
+          "lat": 50.97667,
+          "lon": 11.03499,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad313c3ffff",
+          "name": "Community space (sample)",
+          "lat": 50.98166,
+          "lon": 11.03446,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad31227ffff",
+          "name": "Community space (sample)",
+          "lat": 50.97627,
+          "lon": 11.03011,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad313dbffff",
+          "name": "Community space (sample)",
+          "lat": 50.98126,
+          "lon": 11.02958,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/community_centre/891fad313cfffff",
+          "name": "Community space (sample)",
+          "lat": 50.97937,
+          "lon": 11.03717,
+          "tags": {
+            "amenity": "community_centre",
+            "name": "Community space (sample)"
+          }
+        }
+      ]
+    },
+    "55a5459bd57b5d8d3b3fb43975bbba9f4da6b8b672cbcd61f1d6296fa4d42440": {
+      "catalog_id": "libraries",
+      "tags": {
+        "amenity": "library"
+      },
+      "feature_count": 1,
+      "features": [
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/library/891fad31237ffff",
+          "name": null,
+          "lat": 50.97857,
+          "lon": 11.0274,
+          "tags": {
+            "amenity": "library"
+          }
+        }
+      ]
+    },
+    "f3cae0613c7b9f8aeeed911985fd7314aa762392e737bdfd3d049d6485beff60": {
+      "catalog_id": "public_transport",
+      "tags": {
+        "public_transport": "station|stop_position|platform",
+        "railway": "station|halt|tram_stop"
+      },
+      "feature_count": 78,
+      "features": [
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad31023ffff",
+          "name": null,
+          "lat": 50.99473,
+          "lon": 11.04046,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad310afffff",
+          "name": null,
+          "lat": 50.99972,
+          "lon": 11.03993,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad31333ffff",
+          "name": null,
+          "lat": 50.98096,
+          "lon": 11.05671,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad31387ffff",
+          "name": null,
+          "lat": 50.98785,
+          "lon": 11.04858,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3138fffff",
+          "name": null,
+          "lat": 50.98515,
+          "lon": 11.04641,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3a883ffff",
+          "name": null,
+          "lat": 50.95251,
+          "lon": 11.04742,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3a89bffff",
+          "name": null,
+          "lat": 50.95212,
+          "lon": 11.04253,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3ac0fffff",
+          "name": null,
+          "lat": 50.959,
+          "lon": 11.03441,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3ac17ffff",
+          "name": null,
+          "lat": 50.964,
+          "lon": 11.03388,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3ac47ffff",
+          "name": null,
+          "lat": 50.95591,
+          "lon": 11.02735,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/stop_position/891fad3ac8fffff",
+          "name": null,
+          "lat": 50.96629,
+          "lon": 11.03117,
+          "tags": {
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad04927ffff",
+          "name": null,
+          "lat": 51.00839,
+          "lon": 10.99218,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3100bffff",
+          "name": null,
+          "lat": 50.99353,
+          "lon": 11.0258,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31013ffff",
+          "name": null,
+          "lat": 50.99852,
+          "lon": 11.02527,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31047ffff",
+          "name": null,
+          "lat": 50.99084,
+          "lon": 11.02363,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3104bffff",
+          "name": null,
+          "lat": 50.98775,
+          "lon": 11.01657,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3106bffff",
+          "name": null,
+          "lat": 50.98625,
+          "lon": 11.02904,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31077ffff",
+          "name": null,
+          "lat": 50.99164,
+          "lon": 11.0334,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3107bffff",
+          "name": null,
+          "lat": 50.98855,
+          "lon": 11.02634,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31083ffff",
+          "name": null,
+          "lat": 51.00351,
+          "lon": 11.02474,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31087ffff",
+          "name": null,
+          "lat": 51.00391,
+          "lon": 11.02962,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3108fffff",
+          "name": null,
+          "lat": 51.00122,
+          "lon": 11.02745,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad310b3ffff",
+          "name": null,
+          "lat": 51.00431,
+          "lon": 11.03451,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3114fffff",
+          "name": null,
+          "lat": 50.99094,
+          "lon": 11.05564,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3116fffff",
+          "name": null,
+          "lat": 50.98944,
+          "lon": 11.06812,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31177ffff",
+          "name": null,
+          "lat": 50.99443,
+          "lon": 11.06759,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3117bffff",
+          "name": null,
+          "lat": 50.99134,
+          "lon": 11.06053,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31193ffff",
+          "name": null,
+          "lat": 51.0086,
+          "lon": 11.05623,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3120bffff",
+          "name": null,
+          "lat": 50.97467,
+          "lon": 11.01058,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3121bffff",
+          "name": null,
+          "lat": 50.97697,
+          "lon": 11.00787,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3122fffff",
+          "name": null,
+          "lat": 50.97358,
+          "lon": 11.02793,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31233ffff",
+          "name": null,
+          "lat": 50.97817,
+          "lon": 11.02252,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31237ffff",
+          "name": null,
+          "lat": 50.97857,
+          "lon": 11.0274,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31273ffff",
+          "name": null,
+          "lat": 50.97238,
+          "lon": 11.01328,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3127bffff",
+          "name": null,
+          "lat": 50.96968,
+          "lon": 11.01111,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31297ffff",
+          "name": null,
+          "lat": 50.98735,
+          "lon": 11.01168,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad312afffff",
+          "name": null,
+          "lat": 50.98086,
+          "lon": 11.02469,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31323ffff",
+          "name": null,
+          "lat": 50.97866,
+          "lon": 11.05941,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31343ffff",
+          "name": null,
+          "lat": 50.97438,
+          "lon": 11.0377,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3134bffff",
+          "name": null,
+          "lat": 50.97168,
+          "lon": 11.03552,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3134fffff",
+          "name": null,
+          "lat": 50.97208,
+          "lon": 11.04041,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31363ffff",
+          "name": null,
+          "lat": 50.97288,
+          "lon": 11.05018,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3136bffff",
+          "name": null,
+          "lat": 50.97018,
+          "lon": 11.048,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad313b3ffff",
+          "name": null,
+          "lat": 50.98825,
+          "lon": 11.05347,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad313c7ffff",
+          "name": null,
+          "lat": 50.98206,
+          "lon": 11.03934,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad313dbffff",
+          "name": null,
+          "lat": 50.98126,
+          "lon": 11.02958,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3143bffff",
+          "name": null,
+          "lat": 51.01039,
+          "lon": 11.01661,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31443ffff",
+          "name": null,
+          "lat": 51.0065,
+          "lon": 10.99978,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3144fffff",
+          "name": null,
+          "lat": 51.0042,
+          "lon": 11.00249,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31453ffff",
+          "name": null,
+          "lat": 51.00879,
+          "lon": 10.99707,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31463ffff",
+          "name": null,
+          "lat": 51.005,
+          "lon": 11.01226,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad314c3ffff",
+          "name": null,
+          "lat": 51.01378,
+          "lon": 10.99653,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad314dbffff",
+          "name": null,
+          "lat": 51.01337,
+          "lon": 10.99165,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3150bffff",
+          "name": null,
+          "lat": 51.01239,
+          "lon": 11.04104,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3154bffff",
+          "name": null,
+          "lat": 51.0066,
+          "lon": 11.0318,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31627ffff",
+          "name": null,
+          "lat": 50.99233,
+          "lon": 11.01115,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad316a7ffff",
+          "name": null,
+          "lat": 50.99962,
+          "lon": 11.00791,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad316b7ffff",
+          "name": null,
+          "lat": 51.00191,
+          "lon": 11.0052,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31e9bffff",
+          "name": null,
+          "lat": 50.98984,
+          "lon": 11.07301,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad31ed3ffff",
+          "name": null,
+          "lat": 50.98675,
+          "lon": 11.06595,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a18bffff",
+          "name": null,
+          "lat": 50.96309,
+          "lon": 10.99212,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a18fffff",
+          "name": null,
+          "lat": 50.96349,
+          "lon": 10.997,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a1c3ffff",
+          "name": null,
+          "lat": 50.95999,
+          "lon": 10.98506,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a1c7ffff",
+          "name": null,
+          "lat": 50.96039,
+          "lon": 10.98994,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a50fffff",
+          "name": null,
+          "lat": 50.97227,
+          "lon": 10.98128,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a523ffff",
+          "name": null,
+          "lat": 50.97307,
+          "lon": 10.99105,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3a90fffff",
+          "name": null,
+          "lat": 50.94571,
+          "lon": 11.08754,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3ac07ffff",
+          "name": null,
+          "lat": 50.9617,
+          "lon": 11.03659,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3ac83ffff",
+          "name": null,
+          "lat": 50.96859,
+          "lon": 11.02847,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3ac8bffff",
+          "name": null,
+          "lat": 50.96589,
+          "lon": 11.02629,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3aca3ffff",
+          "name": null,
+          "lat": 50.96709,
+          "lon": 11.04094,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3acabffff",
+          "name": null,
+          "lat": 50.96439,
+          "lon": 11.03876,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3acb7ffff",
+          "name": null,
+          "lat": 50.96978,
+          "lon": 11.04312,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3acc3ffff",
+          "name": null,
+          "lat": 50.9628,
+          "lon": 11.01923,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3acd3ffff",
+          "name": null,
+          "lat": 50.96509,
+          "lon": 11.01653,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3acd7ffff",
+          "name": null,
+          "lat": 50.96549,
+          "lon": 11.02141,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3ad6fffff",
+          "name": null,
+          "lat": 50.95451,
+          "lon": 11.07183,
+          "tags": {
+            "public_transport": "platform"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/platform/891fad3ad7bffff",
+          "name": null,
+          "lat": 50.9564,
+          "lon": 11.06424,
+          "tags": {
+            "public_transport": "platform"
+          }
+        }
+      ]
+    },
+    "59d3edb7e5bb4cf51a2d269a12923571fe0de536dfbc9c689dd25b0ae38c6d6b": {
+      "catalog_id": "cafes",
+      "tags": {
+        "amenity": "cafe"
+      },
+      "feature_count": 10,
+      "features": [
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad04927ffff",
+          "name": null,
+          "lat": 51.00839,
+          "lon": 10.99218,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad31223ffff",
+          "name": null,
+          "lat": 50.97587,
+          "lon": 11.02523,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3122fffff",
+          "name": null,
+          "lat": 50.97358,
+          "lon": 11.02793,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad312b3ffff",
+          "name": null,
+          "lat": 50.98545,
+          "lon": 11.01928,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3134bffff",
+          "name": null,
+          "lat": 50.97168,
+          "lon": 11.03552,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3134fffff",
+          "name": null,
+          "lat": 50.97208,
+          "lon": 11.04041,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad31353ffff",
+          "name": null,
+          "lat": 50.97667,
+          "lon": 11.03499,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3140bffff",
+          "name": null,
+          "lat": 51.00959,
+          "lon": 11.00684,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3aca3ffff",
+          "name": null,
+          "lat": 50.96709,
+          "lon": 11.04094,
+          "tags": {
+            "amenity": "cafe"
+          }
+        },
+        {
+          "osm_type": "sample",
+          "osm_id": "sample/cafe/891fad3ad9bffff",
+          "name": null,
+          "lat": 50.97098,
+          "lon": 11.05777,
+          "tags": {
+            "amenity": "cafe"
+          }
+        }
+      ]
+    }
+  }
+}
