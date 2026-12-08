@@ -390,7 +390,8 @@ GraphStudio export, `graph_studio_solution/export_952978104.tar.gz` (TigerGraph 
 2022): the graph `OSMLayers_Demo6a` with all vertex and edge types, including `fact` and
 `observed_at` for population data, and the queries `loadLayer`, `loadAll` and
 `osm_tag_histogram`, which are also in `geoanalysis/gsql/`. Keep the graph name: the queries
-and the scripts use it. The export also holds other graphs and files of TigerGraph (see
+and the scripts use it. The export now holds only GeoQB's own schema and queries; the
+TigerGraph sample graph `MyGraph` and source files it used to contain were removed (see
 [Third-party files](#third-party-files)). Importing it into a current TigerGraph was not
 tried. If you try, use an empty instance: TigerGraph's
 [documentation](https://docs.tigergraph.com/gui/current/graphstudio/export-and-import-solution)
@@ -568,12 +569,8 @@ Missing data can be seen as an indicator of missing awareness. Once the data rea
 <!-- TOC --><a name="third-party-files"></a>
 # Third-party files
 
-The Apache License of this repository covers the pyGeoQB code. It does not cover this file,
-which comes from third parties:
-
-| File | Origin | Terms |
-|---|---|---|
-| `graph_studio_solution/export_952978104.tar.gz` | An export of the 2022 TigerGraph Cloud solution from GraphStudio. Besides GeoQB's schema and queries it holds three source files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), a graph `MyGraph` of airports and flight routes with loading jobs, queries and saved explorations, and six icons. The loading jobs and four of the icons carry dates from January and February 2020, before GeoQB. | The TigerGraph files say "Copyright (c) … TigerGraph Inc. All rights reserved." The graph and the icons have no recorded source or license. |
+The Apache License of this repository covers the pyGeoQB code. A few things come from third
+parties and are not covered by it.
 
 Some diagrams in `docs/images/`, for example `img_2.png` and `Last screen.png`, show
 TigerGraph's logo. No permission to use it is recorded, and the Apache License does not
@@ -584,8 +581,16 @@ downloaded by hand from HDX into the workspace folder (see [Preparation](#prepar
 licensed under CC BY 4.0; the credit it needs is in
 [`workspace/README.md`](../workspace/README.md#sources-and-licenses).
 
-These files were removed, because no permission to share them was recorded:
+These files, and third-party content inside them, were removed because no permission to share
+them was recorded:
 
+- From the GraphStudio export `graph_studio_solution/export_952978104.tar.gz`: three source
+  files of TigerGraph (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`), each marked
+  "Copyright (c) … TigerGraph Inc. All rights reserved."; the sample graph `MyGraph` of
+  airports and flight routes with its loading jobs, queries, saved explorations and six icons;
+  and the `Airport` vertex and `flight_route` edge they used. The export now holds only
+  GeoQB's own schema and queries for the `OSMLayers_Demo6`, `OSMLayers_Demo6a` and
+  `OSMLayers_Demo6b` graphs.
 - `data/raw/German-Zip-Codes.csv`, the list of German postcodes that `geoqb_zipcodes.py`
   reads: a copy of the GitHub gist
   [German-Zip-Codes.csv](https://gist.github.com/jbspeakr/4565964) of January 2013, which

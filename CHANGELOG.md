@@ -327,6 +327,13 @@ this work.
   `pyGeoQB/data/raw/German-Zip-Codes.csv`, a copy of a GitHub gist that names no license, and
   `pyGeoQB/docs/images/Places-like-this.png` and `Places-like-this-large.png`, an unused
   drawing marked "© semanpix.de".
+- Third-party content inside the GraphStudio export
+  `pyGeoQB/graph_studio_solution/export_952978104.tar.gz`: three TigerGraph source files
+  (`ExprFunctions.hpp`, `ExprUtil.hpp`, `TokenBank.cpp`, marked "All rights reserved"), the
+  sample graph `MyGraph` of airports and flight routes with its loading jobs, queries, saved
+  explorations and six icons, and the `Airport` vertex and `flight_route` edge they used. The
+  export now holds only GeoQB's own schema and queries for the `OSMLayers_Demo6`,
+  `OSMLayers_Demo6a` and `OSMLayers_Demo6b` graphs (411 KB to 3 KB).
 - Leftovers in pyGeoQB: `pyGeoQB/docs/TODO.md`, a to-do note from 2022; the CLI figures
   `pyGeoQB/img.png` and `pyGeoQB/docs/img.png`, which named commands that do not exist;
   `pyGeoQB/tempDUMP.tsv` and the placeholder tests in `pyGeoQB/test/`; and the path of a local
