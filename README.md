@@ -81,6 +81,32 @@ draft that starts the development stack in `docker-compose.dev.yml`, with Postgr
 public Overpass servers, which are often slow or down;
 [Getting started](docs/GETTING_STARTED.md#when-layers-fail-overpass) shows what to do.
 
+### Test the setup
+
+`demo/start.sh` (above) already created the API's and the MCP server's virtual environments,
+so their tests run straight away. These are the checks CI runs; from the repository root:
+
+```bash
+# API — 165 tests, in-memory SQLite, no network
+(cd geoqb-api && .venv/bin/python -m pytest -q)
+
+# MCP server — 11 tests, with the API replaced by a fake
+(cd geoqb-mcp && .venv/bin/python -m pytest -q)
+
+# Dashboard — lint, types and a production build (Next.js 16, Node.js 22)
+(cd geoqb-web && npm ci && npm run lint && npm run type-check && npm run build)
+
+# Docs — the Markdown links and the API endpoint table
+geoqb-api/.venv/bin/python docs/scripts/check_links.py
+geoqb-api/.venv/bin/python docs/scripts/api_endpoints.py --check
+```
+
+With Docker you can check the running stack instead: after `docker compose up` the API answers
+at `http://127.0.0.1:8000/health` and the dashboard at `http://127.0.0.1:3000`, and
+`docker exec geoqb-demo geoqb-demo info` prints the demo's URLs, login and API key.
+[Development](docs/DEVELOPMENT.md) covers a fresh setup without the demo script, the supported
+Python versions and what the test warnings mean.
+
 ## What you can do
 
 | Question | Query | Method |
