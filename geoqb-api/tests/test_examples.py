@@ -522,3 +522,60 @@ def test_example_without_layer_limit(client, auth_headers, test_user, test_db):
     test_user.plan = UserPlan.ENTERPRISE
     test_db.commit()
     assert _set_up(client, auth_headers)["created"] is True
+
+
+def test_restart_clears_build_stopped_for_a_queued_layer(
+    client, auth_headers, test_db, fake_overpass, monkeypatch
+):
+    """
+    A layer that was only queued when the API stopped (pending, no features, no
+    timestamps) must stop reporting build_stopped once its build is restarted,
+    even though reingest changes no other field of the row. Regression: reingest
+    did not touch updated_at, so SQLAlchemy issued no UPDATE for an unchanged
+    pending layer and build_stopped (updated_at < PROCESS_STARTED_AT) stayed true.
+    """
+    from datetime import timedelta
+
+    from app.api.v1 import layers as layers_api
+    from app.models import Layer, LayerStatus
+    from app.services.ingestion import PROCESS_STARTED_AT
+
+    data = _set_up(client, auth_headers)
+    workspace_id = data["workspace"]["id"]
+    stale = PROCESS_STARTED_AT - timedelta(minutes=5)
+
+    def to_queued_before_start(layer):
+        # The exact state reingest sets, so only updated_at can differ: this is a
+        # layer that was waiting in the queue when the API process ended.
+        layer.status = LayerStatus.PENDING
+        layer.error_message = None
+        layer.feature_count = 0
+        layer.ingestion_started_at = None
+        layer.ingestion_completed_at = None
+        layer.updated_at = stale
+
+    # Keep the restarted builds from completing, so the queued layers stay pending
+    # and their build_stopped flag is what the response reports.
+    monkeypatch.setattr(layers_api, "ingest_layer_task", lambda *a, **k: None)
+
+    layers = test_db.query(Layer).filter(Layer.workspace_id == workspace_id).all()
+    for layer in layers:
+        to_queued_before_start(layer)
+    test_db.commit()
+
+    # Asking for the example again restarts the stopped builds.
+    again = _set_up(client, auth_headers, expected=status.HTTP_200_OK)
+    assert all(layer["status"] == "pending" for layer in again["layers"])
+    assert all(layer["build_stopped"] is False for layer in again["layers"])
+
+    # The direct reingest endpoint clears it too, with no other field changing.
+    one = test_db.query(Layer).filter(Layer.workspace_id == workspace_id).first()
+    to_queued_before_start(one)
+    test_db.commit()
+    resp = client.post(
+        f"/api/v1/workspaces/{workspace_id}/layers/{one.id}/reingest",
+        headers=auth_headers,
+    )
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.json()["status"] == "pending"
+    assert resp.json()["build_stopped"] is False

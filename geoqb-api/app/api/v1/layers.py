@@ -563,12 +563,16 @@ async def reingest_layer(
             detail="Uploaded layers cannot be re-ingested. Upload the data again.",
         )
 
-    # Reset layer status
+    # Reset layer status. Bump updated_at explicitly: a layer that is already
+    # pending because its build stopped when the API was restarted keeps its
+    # old timestamp otherwise, since the status does not change, and would still
+    # count as a stopped build (see ingestion.build_stopped).
     layer.status = LayerStatus.PENDING
     layer.error_message = None
     layer.feature_count = 0
     layer.ingestion_started_at = None
     layer.ingestion_completed_at = None
+    layer.updated_at = datetime.utcnow()
 
     db.commit()
     db.refresh(layer)
