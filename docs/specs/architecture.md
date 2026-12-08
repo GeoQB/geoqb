@@ -3,7 +3,9 @@
 **Status:** overview of the whole solution, with a checked "built / specified / open" map against
 the code on `main`. Read the per-feature SPECs for detail:
 [time-per-fact](time-per-fact.md), [Markt-Erkundung](markt-erkundung.md),
-[potential-overlay-map](potential-overlay-map.md).
+[potential-overlay-map](potential-overlay-map.md), [Geo-Relevanz Extraktion](geo-relevanz.md),
+[Data Market](data-market-connectors.md), [Query Topic](query-topic.md). The Geo-Relevanz layer is
+backed by a deep-research report ([geo-relevanz-extraction](../research/geo-relevanz-extraction.md)).
 
 ## The idea
 A **situational map ("Lage-Radar")**: facts relevant to *you*, *now*, blended onto a map and
@@ -38,7 +40,7 @@ time *X ± y*?".
 | **Geo-Relevanz Scoring** | Gravity potential and ranking across all layers of a stack | **Built** | `load_stack`, `score_location`, `top_cells`, `potential_grid` (`app/services/query.py`), the overlay map |
 | **…and Tracking** | Facts carry a time; queries filter to a window; latest position per entity | **Built** | `LayerFeature.observed_at`/`entity_id`, the time filter, `GET …/query/positions` |
 | **Fact Layers from Data Market ← OSM** | Layers built from a data provider | **Partly built** | OSM via Overpass only (`OSM_SOURCE`); the layer library is a first "market", multi-provider is open |
-| **Geo-Relevanz Extraktion → Personal Fact Layer** | Turn ER1 items (observations/ideas/contacts) into scored, linked geo-facts | **Specified, not built** | none yet; see [Markt-Erkundung](markt-erkundung.md) |
+| **Geo-Relevanz Extraktion → Personal Fact Layer** | Turn ER1 items (observations/ideas/contacts) into scored, linked geo-facts | **Specified, not built** | none yet; see [Geo-Relevanz Extraktion](geo-relevanz.md) (research done) and [Markt-Erkundung](markt-erkundung.md) |
 | **MCP Server** | Agent interface over the API | **Built** | `geoqb-mcp/` |
 | **Knowledge / Data Manager Agent** | Agents with skills over GeoQB | **Open** | not built |
 
@@ -54,19 +56,22 @@ time *X ± y*?".
 
 ## Open decisions (before the left-hand path is "in line" with the design)
 1. **A `personal` vs `market` origin on layers.** The model has no such field today (only
-   `layer_type` = osm-tags or `upload`). A small additive `origin: personal | market` would make
-   the two kinds of fact layers first-class, as the diagram draws them.
-2. **Where Geo-Relevanz extraction happens.** The diagram puts it inside GeoQB; the Markt-Erkundung
-   SPEC assumes ER1 returns `{lat, lon, relevance, url}` ready-made. If GeoQB extracts instead
-   (geocode a contact, find a place in an observation, score an idea's relevance), it needs an
-   **entity-extraction + OSM-tag↔own-tag mapping module** and a **verification gate** before a
-   derived fact reaches the map. This is the subject of the deep research that accompanies this
-   document.
+   `layer_type` = osm-tags or `upload`). The connector SPECs address this per fact rather than with
+   a bare flag: [Markt-Erkundung](markt-erkundung.md) and [Data Market](data-market-connectors.md)
+   add a per-fact `source`/`source_ref` and a layer `source`, and
+   [Geo-Relevanz Extraktion](geo-relevanz.md) adds a lawful-basis field — so "personal vs market" is
+   derivable from provenance. A small additive `origin` enum stays optional if a first-class flag is
+   wanted.
+2. **Where Geo-Relevanz extraction happens — decided: inside GeoQB.** ER1 stays the system of record
+   for the user's world; GeoQB geocodes, tags, scores and verifies. It needs an **entity-extraction
+   + OSM-tag↔own-tag mapping module** and a **verification gate** before a derived fact reaches the
+   map. The design is [Geo-Relevanz Extraktion](geo-relevanz.md), backed by the deep-research report
+   [geo-relevanz-extraction](../research/geo-relevanz-extraction.md).
 
 ## Roadmap
 1. **time-per-fact** — temporal substrate. *(merged)*
 2. **potential-overlay-map** — the scoring made visible. *(merged / in review)*
 3. **Markt-Erkundung** — the first fact connector (ER1 → personal fact layer).
-4. **Geo-Relevanz Extraktion** — entity extraction, OSM↔own-tag mapping, relevance (research first).
+4. **Geo-Relevanz Extraktion** — entity extraction, OSM↔own-tag mapping, relevance. *(research done; [SPEC](geo-relevanz.md))*
 5. **Data Market** — more providers behind the market path.
 6. **Agents** — Knowledge and Data Manager agents with skills.
