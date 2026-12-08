@@ -193,6 +193,9 @@ class LayerCreate(BaseModel):
     reach_m: Optional[float] = Field(None, gt=0, le=10000)
     max_count: int = Field(default=3, ge=1, le=5)
     value_tag: Optional[str] = Field(None, pattern="^[A-Za-z0-9_:\\-]{1,64}$")
+    # The Data Market connector that builds the layer; "osm" (default) uses `tags`.
+    source: str = Field(default="osm", min_length=1, max_length=32)
+    source_config: Optional[Dict[str, Any]] = None
 
     @validator("bbox")
     def validate_bbox(cls, v):
@@ -236,6 +239,8 @@ class LayerResponse(BaseModel):
     reach_m: Optional[float] = None
     max_count: int = 3
     value_tag: Optional[str] = None
+    source: str = "osm"
+    source_config: Optional[Dict[str, Any]] = None
     status: str
     error_message: Optional[str]
     feature_count: int

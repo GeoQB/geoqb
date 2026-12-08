@@ -66,18 +66,19 @@ def ingest_layer_task(layer_id: str, db: Session):
         layer.error_message = None
         db.commit()
 
-        # Dispatch to the Data Market connector for the layer's source. Only OSM
-        # builds through this path today (uploads do not ingest); the layer.source
-        # column that lets other sources dispatch is a later step.
-        connector = connectors.get_connector("osm")
+        # Dispatch to the Data Market connector named by the layer's source.
+        # OSM's query is its tags; another source carries its query in source_config.
+        source = layer.source or "osm"
+        connector = connectors.get_connector(source)
         area = connectors.Area(bbox=layer.bbox, resolution=layer.resolution)
+        query = {"tags": layer.tags} if source == "osm" else (layer.source_config or {})
 
         # Replace earlier data so a re-ingest never leaves duplicates behind.
         db.query(LayerFeature).filter(LayerFeature.layer_id == layer.id).delete()
 
         cells = set()
         feature_count = 0
-        for fact in connector.stream_geofacts({"tags": layer.tags}, area, None, db):
+        for fact in connector.stream_geofacts(query, area, None, db):
             h3_index = cell_of(fact.lat, fact.lon, layer.resolution)
             cells.add(h3_index)
             db.add(

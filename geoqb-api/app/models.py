@@ -140,6 +140,12 @@ class Layer(Base):
     # OSM tag whose number becomes the value of a feature, e.g. "capacity"
     value_tag = Column(String(64), nullable=True)
 
+    # Which Data Market connector builds this layer's facts. "osm" (the default)
+    # fetches from Overpass using `tags`; another source carries its query in
+    # `source_config`. See app/services/connectors.
+    source = Column(String(32), default="osm", nullable=False)
+    source_config = Column(JSON, nullable=True)
+
     status = Column(SQLEnum(LayerStatus), default=LayerStatus.PENDING, nullable=False)
     error_message = Column(Text, nullable=True)
 
