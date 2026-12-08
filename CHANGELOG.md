@@ -11,6 +11,11 @@ this work.
 
 ### Added
 
+- **Potential overlay.** `GET …/query/potential-grid` returns every scorable cell with its H3
+  boundary and each built layer's potential there (0 to 1), plus each layer's weight. A client
+  colours the cells by the score (the weighted mean of the potentials) and can switch a layer
+  off by dropping its term, recomputing locally with no further request; the time filter limits
+  the facts that count. It feeds the dashboard's soft potential overlay with per-layer toggles.
 - **Time per fact.** Uploaded points may carry an `observed_at` time (UTC) and an `entity_id`.
   `describe`, `score`, `top-cells` and `stats` take an optional time filter — `at`, `window_s`
   (a window of `at ± window_s`) and `include_timeless` — so an answer can be limited to the
