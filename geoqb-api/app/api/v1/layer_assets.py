@@ -27,7 +27,7 @@ from app.schemas import (
     LayerResponse,
 )
 from app.services import layer_preview, overpass
-from app.services.ingestion import OSM_LICENSE, OSM_SOURCE
+from app.services.connectors.osm import OSM_LICENSE, OSM_SOURCE
 
 router = APIRouter(tags=["layer library"])
 

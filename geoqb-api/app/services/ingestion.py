@@ -7,11 +7,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models import Layer, LayerFeature, LayerStatus
-from app.services import overpass
+from app.services import connectors
 from app.services.geo import cell_of
-
-OSM_SOURCE = "OpenStreetMap via Overpass API"
-OSM_LICENSE = "Open Database License (ODbL), © OpenStreetMap contributors"
 
 # Builds run as background tasks of the API process that queued them, and die
 # with it. A layer that is still pending or processing and was last changed
@@ -69,37 +66,44 @@ def ingest_layer_task(layer_id: str, db: Session):
         layer.error_message = None
         db.commit()
 
-        result = overpass.fetch_osm_features(layer.tags, layer.bbox, db)
+        # Dispatch to the Data Market connector for the layer's source. Only OSM
+        # builds through this path today (uploads do not ingest); the layer.source
+        # column that lets other sources dispatch is a later step.
+        connector = connectors.get_connector("osm")
+        area = connectors.Area(bbox=layer.bbox, resolution=layer.resolution)
 
         # Replace earlier data so a re-ingest never leaves duplicates behind.
         db.query(LayerFeature).filter(LayerFeature.layer_id == layer.id).delete()
 
         cells = set()
-        for feature in result["features"]:
-            h3_index = cell_of(feature["lat"], feature["lon"], layer.resolution)
+        feature_count = 0
+        for fact in connector.stream_geofacts({"tags": layer.tags}, area, None, db):
+            h3_index = cell_of(fact.lat, fact.lon, layer.resolution)
             cells.add(h3_index)
             db.add(
                 LayerFeature(
                     layer_id=layer.id,
-                    osm_type=feature["osm_type"],
-                    osm_id=feature["osm_id"],
-                    name=(feature.get("name") or "")[:255] or None,
-                    lat=feature["lat"],
-                    lon=feature["lon"],
+                    osm_type=fact.source_type,
+                    osm_id=fact.source_id,
+                    name=(fact.name or "")[:255] or None,
+                    lat=fact.lat,
+                    lon=fact.lon,
                     h3_index=h3_index,
-                    value=feature_value(feature.get("tags"), layer.value_tag),
-                    tags=feature.get("tags"),
+                    value=feature_value(fact.tags, layer.value_tag),
+                    tags=fact.tags,
                 )
             )
+            feature_count += 1
 
+        provenance = connector.provenance()
         layer.status = LayerStatus.COMPLETED
-        layer.feature_count = len(result["features"])
+        layer.feature_count = feature_count
         layer.ingestion_completed_at = datetime.utcnow()
         layer.extra_metadata = {
-            "source": OSM_SOURCE,
-            "license": OSM_LICENSE,
-            "fetched_at": result["fetched_at"].isoformat(),
-            "from_cache": result["from_cache"],
+            "source": provenance["source"],
+            "license": provenance["license"],
+            "fetched_at": provenance["fetched_at"].isoformat(),
+            "from_cache": provenance["from_cache"],
             "cell_count": len(cells),
             "h3_resolution": layer.resolution,
         }

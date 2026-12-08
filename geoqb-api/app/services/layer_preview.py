@@ -15,7 +15,8 @@ from app.config import get_settings
 from app.models import Workspace
 from app.services import overpass
 from app.services.geo import bbox_from_center, bbox_span_km, cell_area_km2, cell_of
-from app.services.ingestion import OSM_LICENSE, OSM_SOURCE, feature_value
+from app.services.connectors.osm import OSM_LICENSE, OSM_SOURCE
+from app.services.ingestion import feature_value
 
 settings = get_settings()
 
