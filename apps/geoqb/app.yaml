@@ -1,0 +1,47 @@
+# PCL AppDefinition for GeoQB (candidate).
+#
+# This describes GeoQB to the Private Connectivity Layer's catalog (PCL spec
+# sect. 9.2). It is a PROPOSED contract: the final JSON Schema, the catalog
+# repository/branch/folder and the released image digests are still open on the
+# PCL side (PCL spec sect. 19), so the digest below is a synthetic placeholder,
+# not a shippable image.
+#
+# GeoQB exposes a SINGLE customer endpoint, `web`. The dashboard runs same-origin
+# (geoqb-web, NEXT_PUBLIC_API_URL empty): it serves the UI and proxies /api/*,
+# /openapi.json, /docs and /redoc to the API server-side. The API is NOT a customer
+# endpoint and is never published; the customer reaches it only through `web`.
+# GeoQB keeps its own login and authorization (appAuthentication: required).
+#
+# GeoQB is multi-container (web + api); per sect. 9.2 a multi-container app uses a
+# vetted compose template referenced by a fixed ref rather than free shell hooks.
+apiVersion: plm.connectivity/v1
+kind: AppDefinition
+metadata:
+  id: geoqb
+  displayName: GeoQB
+  version: 0.1.0
+spec:
+  # Multi-container app: the vetted compose template is this repository's demo stack
+  # at a fixed commit. The placeholder digest stands in until PCL pins a release.
+  composeRef: demo/docker-compose.yml
+  image: ghcr.io/geoqb/geoqb-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  isolation: dedicated-tenant-vm
+  resources:
+    cpuLimit: "2"
+    memoryLimit: 2Gi
+  endpoints:
+    - id: web
+      protocol: http
+      targetService: web
+      targetPort: 3000
+      localBinding: dynamic-loopback
+      appAuthentication: required
+  health:
+    endpointId: web
+    path: /readyz
+  allowedOverrides:
+    - NEXT_PUBLIC_DEMO_EMAIL
+    - NEXT_PUBLIC_DEMO_PASSWORD
+  secretRefs: []
+  dataBindings:
+    - geoqb-demo-data

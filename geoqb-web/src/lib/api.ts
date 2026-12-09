@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+// Empty = same-origin: the browser calls /api/v1 on the dashboard's own origin and
+// the Next server proxies it to the API (see next.config.js). A non-empty value is an
+// absolute API base the browser calls directly.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || ''
 const TOKEN_KEY = 'geoqb_access_token'
 
 export interface User {
