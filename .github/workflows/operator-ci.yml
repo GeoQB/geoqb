@@ -1,0 +1,50 @@
+name: Operator CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'operator/**'
+      - '.github/workflows/operator-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'operator/**'
+
+# The job only reads the repository and builds the Go module.
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./operator
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: operator/go.sum
+
+      - name: Verify formatting
+        run: test -z "$(gofmt -l .)" || { echo 'gofmt needed on:'; gofmt -l .; exit 1; }
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Install envtest
+        run: go install sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.19
+
+      - name: Test (unit, fake-client and envtest integration)
+        run: |
+          export KUBEBUILDER_ASSETS="$("$(go env GOPATH)/bin/setup-envtest" use 1.31.0 -p path)"
+          go test ./... -race -coverprofile=cover.out
