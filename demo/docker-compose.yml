@@ -44,12 +44,20 @@ services:
     build:
       context: ../geoqb-web
       args:
-        NEXT_PUBLIC_API_URL: ${GEOQB_PUBLIC_API_URL:-http://127.0.0.1:${GEOQB_API_PORT:-8000}}
+        # Empty = same-origin: the browser calls /api/* on the dashboard's own origin
+        # and the Next server proxies to the `api` service below. The browser never
+        # sees the API host, so one tunnelled endpoint is enough (no second port).
+        # Set GEOQB_PUBLIC_API_URL to expose the API on its own origin instead.
+        NEXT_PUBLIC_API_URL: ${GEOQB_PUBLIC_API_URL:-}
+        GEOQB_API_INTERNAL: http://api:8000
         # Pre-fill the login form with the demo account (demo/connect_agent.py).
         NEXT_PUBLIC_DEMO_EMAIL: demo@geoqb.io
         NEXT_PUBLIC_DEMO_PASSWORD: demodemo
     image: geoqb-demo-web:latest
     container_name: geoqb-demo-web
+    environment:
+      # Server-side proxy target for the /docs, /redoc and /readyz route handlers.
+      GEOQB_API_INTERNAL: http://api:8000
     ports:
       - "127.0.0.1:${GEOQB_WEB_PORT:-3000}:3000"
     depends_on:
