@@ -19,7 +19,8 @@
 #   up (default)  build + start the demo, then run the tunnel in the foreground
 #   build         build + start the demo only (no tunnel)
 #   tunnel        run the reverse tunnel in the foreground (demo must be up)
-#   autossh       run the tunnel via autossh (auto-reconnect; needs autossh installed)
+#   keep          like tunnel, but reconnect automatically on drop (Ctrl-C to stop)
+#   autossh       run the tunnel via autossh over direct SSH (needs autossh installed)
 #   setup-vm      one-time, re-runnable relay prep: GatewayPorts + VPC & host firewall
 #   status        container status + demo info
 #   logs          follow the demo logs
@@ -29,8 +30,9 @@
 # Relay defaults (GeoQB test relay on GCP) - override any via the environment:
 #   RELAY_VM RELAY_IP RELAY_ZONE RELAY_PROJECT RELAY_WEB_PORT RELAY_API_PORT RELAY_SRC_RANGE
 # SSH to the relay (its sshd listens on 2222; port 22 is IAP-only):
-#   RELAY_SSH_PORT  direct SSH port on the relay (default 2222)
-#   RELAY_IAP       set to 1 to reach the relay via `gcloud ... --tunnel-through-iap` instead
+#   RELAY_SSH_PORT  direct SSH port on the relay (default 2222; used only when RELAY_IAP is empty)
+#   RELAY_IAP       reach the relay via `gcloud ... --tunnel-through-iap` (default on; set RELAY_IAP= for
+#                   direct SSH). The GeoQB relay only authorises the gcloud key on the IAP (port 22) sshd.
 # Local demo ports (must match docker-compose): GEOQB_WEB_PORT (3000) GEOQB_API_PORT (8000)
 set -euo pipefail
 
@@ -44,7 +46,7 @@ RELAY_SRC_RANGE="${RELAY_SRC_RANGE:-0.0.0.0/0}"  # firewall source for the publi
 RELAY_FW_RULE="${RELAY_FW_RULE:-geoqb-demo-relay}"
 RELAY_FW_TAG="${RELAY_FW_TAG:-geoqb-relay}"
 RELAY_SSH_PORT="${RELAY_SSH_PORT:-2222}"
-RELAY_IAP="${RELAY_IAP:-}"
+RELAY_IAP="${RELAY_IAP-1}"   # default on for the GeoQB relay; RELAY_IAP= forces direct SSH
 
 export GEOQB_WEB_PORT="${GEOQB_WEB_PORT:-3000}"
 export GEOQB_API_PORT="${GEOQB_API_PORT:-8000}"
@@ -148,6 +150,19 @@ run_autossh() {
     "${user}@${RELAY_IP}"
 }
 
+# keep_tunnel runs the reverse tunnel and reconnects when it drops, using the same
+# gssh path (IAP or direct). ssh-add your key first to avoid passphrase prompts.
+keep_tunnel() {
+  trap 'printf "\n"; log "Stopped."; exit 0' INT
+  log "Persistent tunnel (reconnects on drop; Ctrl-C to stop)."
+  echo "Tip: 'ssh-add --apple-use-keychain ~/.ssh/google_compute_engine' once avoids passphrase prompts."
+  while true; do
+    run_tunnel || true
+    log "Tunnel ended; reconnecting in 5s..."
+    sleep 5
+  done
+}
+
 summary() {
   printf '\n\033[1;32mDemo is exposed via the relay.\033[0m\n'
   printf '  Public dashboard : %s   (login pre-filled: demo@geoqb.io / demodemo)\n' "$WEB_URL"
@@ -159,11 +174,12 @@ case "${1:-up}" in
   up)       build_and_start; summary; run_tunnel ;;
   build)    build_and_start; summary ;;
   tunnel)   run_tunnel ;;
+  keep)     keep_tunnel ;;
   autossh)  run_autossh ;;
   setup-vm) setup_vm ;;
   status)   compose ps; docker exec geoqb-demo geoqb-demo info || true ;;
   logs)     compose logs -f ;;
   down)     compose down ;;
   url)      echo "$WEB_URL" ;;
-  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | autossh | setup-vm | status | logs | down | url)" ;;
+  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | keep | autossh | setup-vm | status | logs | down | url)" ;;
 esac
