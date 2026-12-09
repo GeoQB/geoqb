@@ -119,11 +119,17 @@ Das SSH zur Relay-VM läuft über **IAP** (`gcloud … --tunnel-through-iap`, De
 IAP-sshd (Port 22) den gcloud-Key akzeptiert; mit `RELAY_IAP=` erzwingt man direktes SSH auf
 `RELAY_SSH_PORT` (Default `2222`).
 
+Klemmt etwas, misst **`./demo/relay.sh doctor`** die ganze Kette (lokale Demo → Tunnel-Prozess →
+VPC-Firewall + VM-Tag → Relay-sshd/GatewayPorts → Tunnel zurück zum Mac → öffentlicher Zugriff)
+und sagt pro Schritt, wo es hakt. Wie die Verbindung im Ganzen läuft, steht in
+[`ARCHITECTURE-relay.md`](ARCHITECTURE-relay.md).
+
 Weitere Befehle, falls man die Schritte einzeln braucht: `setup-vm` (nur Relay-Prep), `build` (nur
 bauen/starten), `tunnel` (einmaliger Tunnel, macht vorher Ports frei), `keep` (Tunnel mit
-Auto-Reconnect, Demo muss laufen), `free` (nur verwaiste Relay-Ports freimachen), `autossh`,
-`status`, `logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet). Gegen
-wiederholte Passphrase-Abfragen einmal `ssh-add --apple-use-keychain ~/.ssh/google_compute_engine`.
+Auto-Reconnect, Demo muss laufen), `free` (nur verwaiste Relay-Ports freimachen), `doctor`
+(Kette durchmessen), `autossh`, `status`, `logs`, `down`, `url`. Es braucht Docker und die
+`gcloud`-CLI (angemeldet). Gegen wiederholte Passphrase-Abfragen einmal
+`ssh-add --apple-use-keychain ~/.ssh/google_compute_engine`.
 
 Von Hand macht das Script im Kern das Folgende:
 
