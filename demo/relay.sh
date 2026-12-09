@@ -6,34 +6,39 @@
 # Safe to re-run (idempotent): firewall rules are create-or-update, the VM tag and
 # the GatewayPorts drop-in are set unconditionally, and `build` is just compose.
 #
-# Typical use on the Mac that runs the demo (e.g. macpro2), after `git pull`:
+# No variables needed. After `git pull`, on the Mac that runs the demo (e.g. macpro2):
 #
-#   ./demo/relay.sh setup-vm    # once (re-runnable): GatewayPorts, VPC + host firewall
-#   ./demo/relay.sh             # build + start the demo, then open the tunnel (Ctrl-C ends it)
+#   ./demo/relay.sh
+#
+# That single command does everything: prepare the relay (GatewayPorts, keepalive,
+# firewall), build + start the demo, free any stale tunnel ports on the relay, open
+# the reverse tunnel, and reconnect automatically if it drops (Ctrl-C stops it).
+# Every setting below has a working default for the GeoQB relay, so you never pass
+# RELAY_* or GEOQB_* yourself - they are optional overrides, not requirements.
 #
 # The demo's public URL is baked into the dashboard at build time (see
 # demo/docker-compose.yml, GEOQB_PUBLIC_*), so this script sets it to the relay
 # before building. The containers stay bound to 127.0.0.1; only the tunnel exposes them.
 #
 # Commands:
-#   up (default)  build + start the demo, then run the tunnel in the foreground
+#   up (default)  prepare relay + build + start + free stale ports + keep tunnel up
 #   build         build + start the demo only (no tunnel)
-#   tunnel        run the reverse tunnel in the foreground (demo must be up)
-#   keep          like tunnel, but reconnect automatically on drop (Ctrl-C to stop)
+#   tunnel        run the reverse tunnel once in the foreground (frees stale ports first)
+#   keep          keep the tunnel up, reconnecting on drop (demo must already be up)
+#   free          free the relay's public ports if a stale tunnel is holding them
 #   autossh       run the tunnel via autossh over direct SSH (needs autossh installed)
-#   setup-vm      one-time, re-runnable relay prep: GatewayPorts + VPC & host firewall
+#   setup-vm      relay prep only: GatewayPorts + keepalive + VPC & host firewall
 #   status        container status + demo info
 #   logs          follow the demo logs
 #   down          stop the demo containers
 #   url           print the public URL
 #
-# Relay defaults (GeoQB test relay on GCP) - override any via the environment:
+# Overrides (all optional - the defaults target the GeoQB relay on GCP):
 #   RELAY_VM RELAY_IP RELAY_ZONE RELAY_PROJECT RELAY_WEB_PORT RELAY_API_PORT RELAY_SRC_RANGE
-# SSH to the relay (its sshd listens on 2222; port 22 is IAP-only):
 #   RELAY_SSH_PORT  direct SSH port on the relay (default 2222; used only when RELAY_IAP is empty)
 #   RELAY_IAP       reach the relay via `gcloud ... --tunnel-through-iap` (default on; set RELAY_IAP= for
 #                   direct SSH). The GeoQB relay only authorises the gcloud key on the IAP (port 22) sshd.
-# Local demo ports (must match docker-compose): GEOQB_WEB_PORT (3000) GEOQB_API_PORT (8000)
+#   GEOQB_WEB_PORT GEOQB_API_PORT  local demo ports (3000 / 8000; must match docker-compose)
 set -euo pipefail
 
 RELAY_VM="${RELAY_VM:-intelmac-relay}"
@@ -88,6 +93,16 @@ ensure_fw() {
   fi
 }
 
+# Free the relay's public ports if a previous tunnel session died without releasing
+# them - the usual cause of "remote port forwarding failed for listen port ...".
+# Runs on the relay over the same SSH path; best-effort, so a missing fuser or an
+# unreachable relay is not fatal (the tunnel retry loop will catch up).
+free_remote_ports() {
+  log "Freeing any stale tunnel on relay ports ${RELAY_WEB_PORT}/${RELAY_API_PORT}"
+  gssh --command="sudo fuser -k ${RELAY_WEB_PORT}/tcp ${RELAY_API_PORT}/tcp 2>/dev/null; true" >/dev/null 2>&1 \
+    || echo "  (relay not reachable to free ports yet; the reconnect loop will retry)"
+}
+
 wait_health() {
   log "Waiting for the API (http://localhost:${GEOQB_API_PORT}/health)"
   local i
@@ -113,7 +128,7 @@ build_and_start() {
 vm_setup_remote() {
   local web="$RELAY_WEB_PORT" api="$RELAY_API_PORT"
   printf '%s' \
-"echo 'GatewayPorts yes' | sudo tee /etc/ssh/sshd_config.d/10-geoqb-relay.conf >/dev/null && (sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd) && if command -v ufw >/dev/null 2>&1 && sudo ufw status 2>/dev/null | grep -qi active; then sudo ufw allow ${web}/tcp && sudo ufw allow ${api}/tcp; elif command -v iptables >/dev/null 2>&1; then sudo iptables -C INPUT -p tcp --dport ${web} -j ACCEPT 2>/dev/null || sudo iptables -I INPUT -p tcp --dport ${web} -j ACCEPT; sudo iptables -C INPUT -p tcp --dport ${api} -j ACCEPT 2>/dev/null || sudo iptables -I INPUT -p tcp --dport ${api} -j ACCEPT; fi; echo -n 'sshd: ' && sudo sshd -T | grep -i '^gatewayports'"
+"printf 'GatewayPorts yes\nClientAliveInterval 30\nClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/10-geoqb-relay.conf >/dev/null && (sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd) && if command -v ufw >/dev/null 2>&1 && sudo ufw status 2>/dev/null | grep -qi active; then sudo ufw allow ${web}/tcp && sudo ufw allow ${api}/tcp; elif command -v iptables >/dev/null 2>&1; then sudo iptables -C INPUT -p tcp --dport ${web} -j ACCEPT 2>/dev/null || sudo iptables -I INPUT -p tcp --dport ${web} -j ACCEPT; sudo iptables -C INPUT -p tcp --dport ${api} -j ACCEPT 2>/dev/null || sudo iptables -I INPUT -p tcp --dport ${api} -j ACCEPT; fi; echo -n 'sshd: ' && sudo sshd -T | grep -iE '^(gatewayports|clientaliveinterval)'"
 }
 
 setup_vm() {
@@ -122,15 +137,15 @@ setup_vm() {
   gcloud compute instances add-tags "$RELAY_VM" --zone="$RELAY_ZONE" --project="$RELAY_PROJECT" --tags="$RELAY_FW_TAG"
   log "VPC firewall for the public ports ${RELAY_WEB_PORT}/${RELAY_API_PORT} (idempotent)"
   ensure_fw "$RELAY_FW_RULE" "tcp:${RELAY_WEB_PORT},tcp:${RELAY_API_PORT}"
-  log "On the relay: GatewayPorts + host firewall for the ports (via SSH :${RELAY_SSH_PORT}${RELAY_IAP:+ / IAP})"
+  log "On the relay: GatewayPorts + keepalive + host firewall (via SSH :${RELAY_SSH_PORT}${RELAY_IAP:+ / IAP})"
   gssh --command="$(vm_setup_remote)"
-  log "Relay prepared. Now run: $0"
+  log "Relay prepared: GatewayPorts, keepalive, VPC + host firewall for ${RELAY_WEB_PORT}/${RELAY_API_PORT}."
 }
 
 run_tunnel() {
   need gcloud "Install the Google Cloud CLI and run: gcloud auth login"
   log "Reverse tunnel: ${RELAY_IP}:${RELAY_WEB_PORT}->local:${GEOQB_WEB_PORT}, ${RELAY_IP}:${RELAY_API_PORT}->local:${GEOQB_API_PORT}"
-  echo "Ctrl-C ends the tunnel; the demo containers keep running. (Port already forwarded? a tunnel is still up.)"
+  echo "Ctrl-C ends the tunnel; the demo containers keep running."
   gssh -- -N -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
     -R "${RELAY_WEB_PORT}:localhost:${GEOQB_WEB_PORT}" \
     -R "${RELAY_API_PORT}:localhost:${GEOQB_API_PORT}"
@@ -157,6 +172,7 @@ keep_tunnel() {
   log "Persistent tunnel (reconnects on drop; Ctrl-C to stop)."
   echo "Tip: 'ssh-add --apple-use-keychain ~/.ssh/google_compute_engine' once avoids passphrase prompts."
   while true; do
+    free_remote_ports
     run_tunnel || true
     log "Tunnel ended; reconnecting in 5s..."
     sleep 5
@@ -171,15 +187,16 @@ summary() {
 }
 
 case "${1:-up}" in
-  up)       build_and_start; summary; run_tunnel ;;
+  up)       setup_vm; build_and_start; summary; keep_tunnel ;;
   build)    build_and_start; summary ;;
-  tunnel)   run_tunnel ;;
+  tunnel)   free_remote_ports; run_tunnel ;;
   keep)     keep_tunnel ;;
+  free)     free_remote_ports ;;
   autossh)  run_autossh ;;
-  setup-vm) setup_vm ;;
+  setup-vm) setup_vm; log "Relay ready. Now start the demo and tunnel with: $0" ;;
   status)   compose ps; docker exec geoqb-demo geoqb-demo info || true ;;
   logs)     compose logs -f ;;
   down)     compose down ;;
   url)      echo "$WEB_URL" ;;
-  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | keep | autossh | setup-vm | status | logs | down | url)" ;;
+  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | keep | free | autossh | setup-vm | status | logs | down | url)" ;;
 esac
