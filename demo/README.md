@@ -105,14 +105,19 @@ nutzen Port 8000.
 Schritt — nach `git pull` genügt:
 
 ```bash
-./demo/relay.sh setup-vm   # einmalig: GatewayPorts yes + Firewall auf der Relay-VM (via gcloud)
+./demo/relay.sh setup-vm   # einmalig & beliebig oft wiederholbar: GatewayPorts + VPC- & Host-Firewall
 ./demo/relay.sh            # baut + startet die Demo und öffnet den reverse Tunnel (Ctrl-C beendet ihn)
 ```
 
+Beide Schritte sind idempotent (Firewall per create-or-update, Tag/GatewayPorts überschreibend);
+`setup-vm` öffnet die Ports sowohl in der VPC-Firewall als auch auf der VM (ufw/iptables).
+
 Danach ist die Demo unter `http://<relay-ip>:8080` erreichbar (Login vorausgefüllt). Relay-IP,
 Zone, GCP-Projekt und Ports stehen als überschreibbare Defaults im Script (`RELAY_IP`,
-`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …). Weitere Befehle: `build`, `tunnel`, `autossh`
-(dauerhaft), `status`, `logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet).
+`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …). Das SSH zur Relay-VM nutzt Port
+`RELAY_SSH_PORT` (Default `2222`); mit `RELAY_IAP=1` geht es stattdessen über
+`gcloud … --tunnel-through-iap`. Weitere Befehle: `build`, `tunnel`, `autossh` (dauerhaft),
+`status`, `logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet).
 
 Von Hand macht das Script im Kern das Folgende:
 
