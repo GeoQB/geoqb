@@ -26,6 +26,7 @@
 #   tunnel        run the reverse tunnel once in the foreground (frees stale ports first)
 #   keep          keep the tunnel up, reconnecting on drop (demo must already be up)
 #   free          free the relay's public ports if a stale tunnel is holding them
+#   doctor        measure every hop (local demo, tunnel, firewall, relay, public) + verdict
 #   autossh       run the tunnel via autossh over direct SSH (needs autossh installed)
 #   setup-vm      relay prep only: GatewayPorts + keepalive + VPC & host firewall
 #   status        container status + demo info
@@ -82,9 +83,11 @@ gssh() {
 ensure_fw() {
   local rule="$1" ports="$2"
   if gcloud compute firewall-rules describe "$rule" --project="$RELAY_PROJECT" >/dev/null 2>&1; then
+    # Re-assert target-tags too: a rule left targeting the wrong tag (or all
+    # instances) is a classic reason external traffic is silently dropped.
     gcloud compute firewall-rules update "$rule" --project="$RELAY_PROJECT" \
-      --rules="$ports" --source-ranges="$RELAY_SRC_RANGE" >/dev/null
-    echo "firewall '$rule' updated ($ports from $RELAY_SRC_RANGE)"
+      --rules="$ports" --source-ranges="$RELAY_SRC_RANGE" --target-tags="$RELAY_FW_TAG" >/dev/null
+    echo "firewall '$rule' updated ($ports from $RELAY_SRC_RANGE, tag $RELAY_FW_TAG)"
   else
     gcloud compute firewall-rules create "$rule" --project="$RELAY_PROJECT" \
       --direction=INGRESS --action=ALLOW --rules="$ports" \
@@ -101,6 +104,71 @@ free_remote_ports() {
   log "Freeing any stale tunnel on relay ports ${RELAY_WEB_PORT}/${RELAY_API_PORT}"
   gssh --command="sudo fuser -k ${RELAY_WEB_PORT}/tcp ${RELAY_API_PORT}/tcp 2>/dev/null; true" >/dev/null 2>&1 \
     || echo "  (relay not reachable to free ports yet; the reconnect loop will retry)"
+}
+
+# ---- doctor: measure the whole path and say exactly where it breaks ---------
+ok()   { printf '  \033[1;32m[OK]\033[0m   %s\n' "$*"; }
+bad()  { printf '  \033[1;31m[FAIL]\033[0m %s\n' "$*"; }
+info() { printf '       %s\n' "$*"; }
+hcode(){ local c; c=$(curl -sS -o /dev/null --max-time "${2:-8}" -w '%{http_code}' "$1" 2>/dev/null || true); printf '%s' "${c:-000}"; }
+
+# Remote one-liner: ports substituted locally so there is nothing to escape.
+doctor_remote() {
+  local web="$RELAY_WEB_PORT" api="$RELAY_API_PORT"
+  printf '%s' \
+"echo '== listen =='; sudo ss -tlnp 2>/dev/null | grep -E ':${web}|:${api}' || echo NONE; echo '== gatewayports =='; sudo sshd -T 2>/dev/null | grep -i gatewayports; echo -n '== relay->api(tunnel) =='; curl -sS --max-time 8 -o /dev/null -w ' %{http_code}\n' http://localhost:${api}/health || echo ' FAIL'; echo -n '== relay->web(tunnel) =='; curl -sS --max-time 8 -o /dev/null -w ' %{http_code}\n' http://localhost:${web}/ || echo ' FAIL'; echo '== ufw =='; sudo ufw status 2>/dev/null | grep -Ei 'status|${web}|${api}' || echo 'inactive/none'; echo '== iptables INPUT =='; sudo iptables -S INPUT 2>/dev/null | grep -E '${web}|${api}' || echo 'no explicit rule (default ACCEPT)'"
+}
+
+doctor() {
+  need gcloud "Install the Google Cloud CLI and run: gcloud auth login"
+  printf '\n\033[1mGeoQB relay doctor\033[0m  relay=%s  public %s/%s -> local %s/%s\n' \
+    "$RELAY_IP" "$RELAY_WEB_PORT" "$RELAY_API_PORT" "$GEOQB_WEB_PORT" "$GEOQB_API_PORT"
+
+  log "[1] Local demo on this Mac"
+  local capi cweb
+  capi=$(hcode "http://localhost:${GEOQB_API_PORT}/health")
+  cweb=$(hcode "http://localhost:${GEOQB_WEB_PORT}/")
+  [ "$capi" = 200 ] && ok "API  localhost:${GEOQB_API_PORT}/health -> $capi" \
+                     || bad "API  localhost:${GEOQB_API_PORT}/health -> $capi  (start it: $0 build)"
+  case "$cweb" in 2??|3??) ok "web  localhost:${GEOQB_WEB_PORT}/ -> $cweb" ;; *) bad "web  localhost:${GEOQB_WEB_PORT}/ -> $cweb" ;; esac
+
+  log "[2] Reverse-tunnel process on this Mac"
+  if pgrep -f "${RELAY_WEB_PORT}:localhost:${GEOQB_WEB_PORT}" >/dev/null 2>&1; then
+    ok "ssh -R ${RELAY_WEB_PORT}/${RELAY_API_PORT} is running (pid $(pgrep -f "${RELAY_WEB_PORT}:localhost:${GEOQB_WEB_PORT}" | tr '\n' ' '))"
+  else
+    bad "no 'ssh -R ${RELAY_WEB_PORT}:...' process -> start it in another terminal: $0  (or: $0 keep)"
+  fi
+
+  log "[3] VPC firewall '$RELAY_FW_RULE' + VM network tag"
+  if gcloud compute firewall-rules describe "$RELAY_FW_RULE" --project="$RELAY_PROJECT" \
+       --format='yaml(allowed,sourceRanges,targetTags,disabled)' 2>/dev/null | sed 's/^/       /'; then :; \
+  else bad "rule '$RELAY_FW_RULE' not found  (run: $0 setup-vm)"; fi
+  local tags
+  tags=$(gcloud compute instances describe "$RELAY_VM" --zone="$RELAY_ZONE" --project="$RELAY_PROJECT" \
+           --format='value(tags.items.list())' 2>/dev/null || true)
+  case ",$tags," in
+    *",$RELAY_FW_TAG,"*) ok "VM carries tag '$RELAY_FW_TAG' (tags: ${tags:-none})" ;;
+    *) bad "VM is MISSING tag '$RELAY_FW_TAG' (tags: ${tags:-none}) -> rule can't match  (run: $0 setup-vm)" ;;
+  esac
+
+  log "[4-6] On the relay: listener bind, GatewayPorts, host firewall, tunnel back to this Mac"
+  gssh --command="$(doctor_remote)" 2>/dev/null | sed 's/^/       /' \
+    || bad "could not SSH to the relay (check gcloud auth / IAP)"
+
+  log "[7] Public ingress from THIS Mac (subject to this Mac's outbound network)"
+  local papi
+  papi=$(hcode "http://${RELAY_IP}:${RELAY_API_PORT}/health" 15)
+  [ "$papi" = 200 ] && ok "http://${RELAY_IP}:${RELAY_API_PORT}/health -> 200  (public access works!)" \
+                    || bad "http://${RELAY_IP}:${RELAY_API_PORT}/health -> $papi"
+
+  printf '\n\033[1mHow to read this\033[0m\n'
+  info "- [1]-[6] OK but [7] FAIL      -> relay is healthy; THIS Mac's network blocks outbound ${RELAY_WEB_PORT}/${RELAY_API_PORT}."
+  info "                                 Eric on another network still works. Confirm on your PHONE via CELLULAR:"
+  info "                                 ${WEB_URL}"
+  info "- 'relay->api(tunnel)' not 200 -> the tunnel isn't forwarding; make sure '$0' is running (see [2])."
+  info "- 'listen' shows 127.0.0.1 only-> GatewayPorts not in effect; re-run '$0 setup-vm', then restart the tunnel."
+  info "- [3] rule/tag wrong           -> re-run '$0 setup-vm' (now also re-asserts the target tag)."
+  printf '\n'
 }
 
 wait_health() {
@@ -194,9 +262,10 @@ case "${1:-up}" in
   free)     free_remote_ports ;;
   autossh)  run_autossh ;;
   setup-vm) setup_vm; log "Relay ready. Now start the demo and tunnel with: $0" ;;
+  doctor)   doctor ;;
   status)   compose ps; docker exec geoqb-demo geoqb-demo info || true ;;
   logs)     compose logs -f ;;
   down)     compose down ;;
   url)      echo "$WEB_URL" ;;
-  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | keep | free | autossh | setup-vm | status | logs | down | url)" ;;
+  *)        die "Unknown command '${1:-}' (use: up | build | tunnel | keep | free | doctor | autossh | setup-vm | status | logs | down | url)" ;;
 esac
