@@ -101,6 +101,21 @@ nutzen Port 8000.
 
 ### Hinter einem Tunnel oder Proxy erreichbar machen
 
+**Einfachster Weg (GeoQB-Test-Relay):** `demo/relay.sh` baut, startet und verbindet in einem
+Schritt — nach `git pull` genügt:
+
+```bash
+./demo/relay.sh setup-vm   # einmalig: GatewayPorts yes + Firewall auf der Relay-VM (via gcloud)
+./demo/relay.sh            # baut + startet die Demo und öffnet den reverse Tunnel (Ctrl-C beendet ihn)
+```
+
+Danach ist die Demo unter `http://<relay-ip>:8080` erreichbar (Login vorausgefüllt). Relay-IP,
+Zone, GCP-Projekt und Ports stehen als überschreibbare Defaults im Script (`RELAY_IP`,
+`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …). Weitere Befehle: `build`, `tunnel`, `autossh`
+(dauerhaft), `status`, `logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet).
+
+Von Hand macht das Script im Kern das Folgende:
+
 Die Ports bleiben an `127.0.0.1` gebunden; um die Demo von aussen erreichbar zu machen (etwa
 über einen reverse SSH-Tunnel zu einer VM), legt man **nicht** die Bindung um, sondern baut das
 Dashboard mit der öffentlichen URL. Die API-Adresse ist ins Browser-Bundle eingebacken — zeigt
