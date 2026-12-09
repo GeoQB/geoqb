@@ -8,13 +8,19 @@ import { Globe, Mail, Lock, AlertCircle } from 'lucide-react'
 import { authApi, loginErrorMessage } from '@/lib/api'
 import { useAuthStore } from '@/lib/store'
 
+// Demo convenience: the login form is pre-filled from these when the image was
+// built for the demo (demo/docker-compose.yml sets them). They are empty in a
+// normal/production build, so this never leaks credentials outside the demo.
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || ''
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || ''
+
 export default function LoginPage() {
   const router = useRouter()
   const setUser = useAuthStore((state) => state.setUser)
 
   const [formData, setFormData] = useState({
-    email: '',
-    password: '',
+    email: DEMO_EMAIL,
+    password: DEMO_PASSWORD,
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -73,6 +79,12 @@ export default function LoginPage() {
 
         {/* Login Form */}
         <div className="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl p-8">
+          {DEMO_EMAIL && !error && (
+            <div className="mb-6 p-3 bg-blue-500/10 border border-blue-500/40 rounded-lg text-sm text-blue-200 text-center">
+              Demo login pre-filled — just click <span className="font-semibold">Sign In</span>.
+            </div>
+          )}
+
           {error && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/50 rounded-lg flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
