@@ -9,10 +9,17 @@
 # Both ports are bound to 127.0.0.1 only, because the demo account's password is public.
 #
 # Optional settings, set in the environment before "up":
-#   GEOQB_API_PORT  host port of the API (default 8000)
-#   GEOQB_WEB_PORT  host port of the dashboard (default 3000)
-#   OVERPASS_URLS   JSON list of Overpass servers to try instead of the default list
+#   GEOQB_API_PORT       host port of the API (default 8000)
+#   GEOQB_WEB_PORT       host port of the dashboard (default 3000)
+#   OVERPASS_URLS        JSON list of Overpass servers to try instead of the default list
+#   GEOQB_PUBLIC_API_URL public URL of the API as the browser reaches it, for when the demo
+#                        is exposed through a reverse SSH tunnel / proxy, e.g.
+#                        http://203.0.113.5:8081 (default http://127.0.0.1:<api-port>).
+#                        It is baked into the dashboard, so changing it needs "up -d --build".
+#   GEOQB_PUBLIC_WEB_URL public URL of the dashboard, added to the API's CORS allow-list,
+#                        e.g. http://203.0.113.5:8080 (default http://localhost:<web-port>).
 # Changing a port needs "up -d --build", because the dashboard has the API URL built in.
+# The ports stay bound to 127.0.0.1; put your own tunnel/proxy in front to expose them.
 
 name: geoqb-demo
 
@@ -27,9 +34,9 @@ services:
       - "127.0.0.1:${GEOQB_API_PORT:-8000}:8000"
     environment:
       OVERPASS_URLS: ${OVERPASS_URLS:-}
-      CORS_ORIGINS: '["http://localhost:${GEOQB_WEB_PORT:-3000}", "http://127.0.0.1:${GEOQB_WEB_PORT:-3000}"]'
-      GEOQB_PUBLIC_API_URL: http://localhost:${GEOQB_API_PORT:-8000}
-      GEOQB_PUBLIC_WEB_URL: http://localhost:${GEOQB_WEB_PORT:-3000}
+      CORS_ORIGINS: '["http://localhost:${GEOQB_WEB_PORT:-3000}", "http://127.0.0.1:${GEOQB_WEB_PORT:-3000}", "${GEOQB_PUBLIC_WEB_URL:-http://localhost:${GEOQB_WEB_PORT:-3000}}"]'
+      GEOQB_PUBLIC_API_URL: ${GEOQB_PUBLIC_API_URL:-http://localhost:${GEOQB_API_PORT:-8000}}
+      GEOQB_PUBLIC_WEB_URL: ${GEOQB_PUBLIC_WEB_URL:-http://localhost:${GEOQB_WEB_PORT:-3000}}
     volumes:
       - geoqb-demo-data:/data
 
@@ -37,7 +44,7 @@ services:
     build:
       context: ../geoqb-web
       args:
-        NEXT_PUBLIC_API_URL: http://127.0.0.1:${GEOQB_API_PORT:-8000}
+        NEXT_PUBLIC_API_URL: ${GEOQB_PUBLIC_API_URL:-http://127.0.0.1:${GEOQB_API_PORT:-8000}}
         # Pre-fill the login form with the demo account (demo/connect_agent.py).
         NEXT_PUBLIC_DEMO_EMAIL: demo@geoqb.io
         NEXT_PUBLIC_DEMO_PASSWORD: demodemo
