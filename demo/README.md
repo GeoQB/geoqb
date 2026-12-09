@@ -99,6 +99,37 @@ GEOQB_API_PORT=8001 docker compose up -d --build
 Läuft schon eine Demo über `demo/start.sh`, vorher `demo/start.sh stop` aufrufen, denn beide
 nutzen Port 8000.
 
+### Hinter einem Tunnel oder Proxy erreichbar machen
+
+Die Ports bleiben an `127.0.0.1` gebunden; um die Demo von aussen erreichbar zu machen (etwa
+über einen reverse SSH-Tunnel zu einer VM), legt man **nicht** die Bindung um, sondern baut das
+Dashboard mit der öffentlichen URL. Die API-Adresse ist ins Browser-Bundle eingebacken — zeigt
+sie auf `127.0.0.1`, ruft der Browser des Gegenübers seinen eigenen localhost auf. Zwei Schalter
+regeln das (Default bleibt das lokale Verhalten):
+
+- `GEOQB_PUBLIC_API_URL` — die öffentliche API-URL, wie der Browser sie erreicht; wird als
+  `NEXT_PUBLIC_API_URL` ins Dashboard gebacken.
+- `GEOQB_PUBLIC_WEB_URL` — die öffentliche Dashboard-URL; wird in die CORS-Liste der API
+  aufgenommen.
+
+Mit nur einer VM-IP (ohne Domain) über `http://`, zwei Ports getrennt für Web und API:
+
+```bash
+GEOQB_PUBLIC_WEB_URL=http://203.0.113.5:8080 \
+GEOQB_PUBLIC_API_URL=http://203.0.113.5:8081 \
+docker compose up -d --build
+```
+
+Den Tunnel davor legt man selbst, z. B. von diesem Rechner aus:
+
+```bash
+ssh -N -R 8080:localhost:3000 -R 8081:localhost:8000 user@203.0.113.5
+```
+
+Auf der VM dafür `GatewayPorts yes` in `sshd_config` setzen und die Ports in der Firewall öffnen.
+Über `http://` geht der Login im Klartext; das öffentliche Demo-Passwort ist dafür gedacht, für
+dauerhaften Betrieb eine Domain mit TLS davorsetzen.
+
 ## Starten
 
 Voraussetzung ist Python 3.10 bis 3.12 mit dem Modul `venv` (unter Debian und Ubuntu das Paket
