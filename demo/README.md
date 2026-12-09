@@ -101,25 +101,29 @@ nutzen Port 8000.
 
 ### Hinter einem Tunnel oder Proxy erreichbar machen
 
-**Einfachster Weg (GeoQB-Test-Relay):** `demo/relay.sh` baut, startet und verbindet in einem
-Schritt — nach `git pull` genügt:
+**Einfachster Weg (GeoQB-Test-Relay) — ein Befehl, keine Variablen:** Nach `git pull` genügt
 
 ```bash
-./demo/relay.sh setup-vm   # einmalig & beliebig oft wiederholbar: GatewayPorts + VPC- & Host-Firewall
-./demo/relay.sh            # baut + startet die Demo und öffnet den reverse Tunnel (Ctrl-C beendet ihn)
+./demo/relay.sh
 ```
 
-Beide Schritte sind idempotent (Firewall per create-or-update, Tag/GatewayPorts überschreibend);
-`setup-vm` öffnet die Ports sowohl in der VPC-Firewall als auch auf der VM (ufw/iptables).
+Das macht alles in einem Durchgang: Relay vorbereiten (GatewayPorts, Keepalive, VPC- & Host-Firewall),
+Demo bauen und starten, etwaige **verwaiste Tunnel-Ports auf dem Relay freimachen**, den reverse
+Tunnel öffnen und bei Abbruch **automatisch neu verbinden** (Ctrl-C beendet). Alles ist idempotent
+und beliebig oft wiederholbar; es sind keine `RELAY_*`/`GEOQB_*`-Variablen nötig.
 
 Danach ist die Demo unter `http://<relay-ip>:8080` erreichbar (Login vorausgefüllt). Relay-IP,
 Zone, GCP-Projekt und Ports stehen als überschreibbare Defaults im Script (`RELAY_IP`,
-`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …). Das SSH zur Relay-VM läuft über **IAP**
-(`gcloud … --tunnel-through-iap`, Default), weil nur der IAP-sshd (Port 22) den gcloud-Key
-akzeptiert; mit `RELAY_IAP=` erzwingt man direktes SSH auf `RELAY_SSH_PORT` (Default `2222`).
-Weitere Befehle: `build`, `tunnel`, `keep` (Tunnel mit Auto-Reconnect), `autossh`, `status`,
-`logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet). Gegen wiederholte
-Passphrase-Abfragen einmal `ssh-add --apple-use-keychain ~/.ssh/google_compute_engine`.
+`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …) — gebraucht werden sie im Normalfall nicht.
+Das SSH zur Relay-VM läuft über **IAP** (`gcloud … --tunnel-through-iap`, Default), weil nur der
+IAP-sshd (Port 22) den gcloud-Key akzeptiert; mit `RELAY_IAP=` erzwingt man direktes SSH auf
+`RELAY_SSH_PORT` (Default `2222`).
+
+Weitere Befehle, falls man die Schritte einzeln braucht: `setup-vm` (nur Relay-Prep), `build` (nur
+bauen/starten), `tunnel` (einmaliger Tunnel, macht vorher Ports frei), `keep` (Tunnel mit
+Auto-Reconnect, Demo muss laufen), `free` (nur verwaiste Relay-Ports freimachen), `autossh`,
+`status`, `logs`, `down`, `url`. Es braucht Docker und die `gcloud`-CLI (angemeldet). Gegen
+wiederholte Passphrase-Abfragen einmal `ssh-add --apple-use-keychain ~/.ssh/google_compute_engine`.
 
 Von Hand macht das Script im Kern das Folgende:
 
