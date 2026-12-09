@@ -38,6 +38,9 @@ services:
       context: ../geoqb-web
       args:
         NEXT_PUBLIC_API_URL: http://127.0.0.1:${GEOQB_API_PORT:-8000}
+        # Pre-fill the login form with the demo account (demo/connect_agent.py).
+        NEXT_PUBLIC_DEMO_EMAIL: demo@geoqb.io
+        NEXT_PUBLIC_DEMO_PASSWORD: demodemo
     image: geoqb-demo-web:latest
     container_name: geoqb-demo-web
     ports:
