@@ -99,68 +99,42 @@ GEOQB_API_PORT=8001 docker compose up -d --build
 Läuft schon eine Demo über `demo/start.sh`, vorher `demo/start.sh stop` aufrufen, denn beide
 nutzen Port 8000.
 
-### Hinter einem Tunnel oder Proxy erreichbar machen
+### Hinter dem Private Connectivity Layer (PCL) erreichbar machen
 
-**Einfachster Weg (GeoQB-Test-Relay) — ein Befehl, keine Variablen:** Nach `git pull` genügt
+Die Demo wird **nicht** über offene Ports erreichbar gemacht, sondern über den **Private
+Connectivity Layer (PCL)**. Die Container bleiben an `127.0.0.1` gebunden. Anbieter **und**
+Kunde verbinden sich jeweils **ausgehend** per SSH zum PCL-Relay; der PCL-Host-Connector
+veröffentlicht die App nur auf einem **Loopback-Port des Relays**. Kein öffentlicher
+App-Port, kein `ssh -R` von Hand, kein `GatewayPorts`, keine Firewallregel.
+
+Das Dashboard wird **Same-Origin** gebaut (leeres `NEXT_PUBLIC_API_URL`): Der Browser ruft
+`/api/*` auf demselben Ursprung auf, das Web proxyt serverseitig zur API. Der Kunde braucht
+also genau **einen** getunnelten Endpunkt und konfiguriert keine Ports `3000`/`8000`.
+
+Auf dem Host, der die Demo betreibt (keine Variablen nötig):
 
 ```bash
 ./demo/relay.sh
 ```
 
-Das macht alles in einem Durchgang: Relay vorbereiten (GatewayPorts, Keepalive, VPC- & Host-Firewall),
-Demo bauen und starten, etwaige **verwaiste Tunnel-Ports auf dem Relay freimachen**, den reverse
-Tunnel öffnen und bei Abbruch **automatisch neu verbinden** (Ctrl-C beendet). Alles ist idempotent
-und beliebig oft wiederholbar; es sind keine `RELAY_*`/`GEOQB_*`-Variablen nötig.
+Das baut und startet die Same-Origin-Demo lokal und übergibt an den **provisionierten**
+PCL-Host-Connector (`pcl host-private`). Ist `pcl` nicht installiert oder das Host-Profil
+(Schlüssel) nicht eingerichtet, läuft die Demo lokal weiter und das Skript meldet klar:
+*App lokal gestartet, Remote-Kanal nicht bereit*.
 
-Danach ist die Demo unter `http://<relay-ip>:8080` erreichbar (Login vorausgefüllt). Relay-IP,
-Zone, GCP-Projekt und Ports stehen als überschreibbare Defaults im Script (`RELAY_IP`,
-`RELAY_ZONE`, `RELAY_PROJECT`, `RELAY_WEB_PORT`, …) — gebraucht werden sie im Normalfall nicht.
-Das SSH zur Relay-VM läuft über **IAP** (`gcloud … --tunnel-through-iap`, Default), weil nur der
-IAP-sshd (Port 22) den gcloud-Key akzeptiert; mit `RELAY_IAP=` erzwingt man direktes SSH auf
-`RELAY_SSH_PORT` (Default `2222`).
+Weitere Befehle: `demo` (nur lokal bauen/starten), `host` (nur an PCL übergeben),
+`diagnose` (lokale, rein lesende Prüfung: Demo-Health + PCL-Bereitschaft), `status`,
+`logs`, `down`. `relay.sh` ist bewusst ein **dünner Wrapper**: keine SSH-, Firewall-,
+GatewayPorts- oder Credential-Steuerung — das alles besitzt PCL.
 
-Klemmt etwas, misst **`./demo/relay.sh doctor`** die ganze Kette (lokale Demo → Tunnel-Prozess →
-VPC-Firewall + VM-Tag → Relay-sshd/GatewayPorts → Tunnel zurück zum Mac → öffentlicher Zugriff)
-und sagt pro Schritt, wo es hakt. Wie die Verbindung im Ganzen läuft, steht in
-[`ARCHITECTURE-relay.md`](ARCHITECTURE-relay.md).
+Für Eric (den Kunden) ist das **PCL-Client-Programm** der Einstieg, kein Bash/OpenSSH-Setup.
+Wie die Verbindung im Ganzen läuft, steht in [`ARCHITECTURE-relay.md`](ARCHITECTURE-relay.md);
+maßgeblich ist die PCL-Engineering-Spezifikation (Abschnitt 20).
 
-Weitere Befehle, falls man die Schritte einzeln braucht: `setup-vm` (nur Relay-Prep), `build` (nur
-bauen/starten), `tunnel` (einmaliger Tunnel, macht vorher Ports frei), `keep` (Tunnel mit
-Auto-Reconnect, Demo muss laufen), `free` (nur verwaiste Relay-Ports freimachen), `doctor`
-(Kette durchmessen), `autossh`, `status`, `logs`, `down`, `url`. Es braucht Docker und die
-`gcloud`-CLI (angemeldet). Gegen wiederholte Passphrase-Abfragen einmal
-`ssh-add --apple-use-keychain ~/.ssh/google_compute_engine`.
-
-Von Hand macht das Script im Kern das Folgende:
-
-Die Ports bleiben an `127.0.0.1` gebunden; um die Demo von aussen erreichbar zu machen (etwa
-über einen reverse SSH-Tunnel zu einer VM), legt man **nicht** die Bindung um, sondern baut das
-Dashboard mit der öffentlichen URL. Die API-Adresse ist ins Browser-Bundle eingebacken — zeigt
-sie auf `127.0.0.1`, ruft der Browser des Gegenübers seinen eigenen localhost auf. Zwei Schalter
-regeln das (Default bleibt das lokale Verhalten):
-
-- `GEOQB_PUBLIC_API_URL` — die öffentliche API-URL, wie der Browser sie erreicht; wird als
-  `NEXT_PUBLIC_API_URL` ins Dashboard gebacken.
-- `GEOQB_PUBLIC_WEB_URL` — die öffentliche Dashboard-URL; wird in die CORS-Liste der API
-  aufgenommen.
-
-Mit nur einer VM-IP (ohne Domain) über `http://`, zwei Ports getrennt für Web und API:
-
-```bash
-GEOQB_PUBLIC_WEB_URL=http://203.0.113.5:8080 \
-GEOQB_PUBLIC_API_URL=http://203.0.113.5:8081 \
-docker compose up -d --build
-```
-
-Den Tunnel davor legt man selbst, z. B. von diesem Rechner aus:
-
-```bash
-ssh -N -R 8080:localhost:3000 -R 8081:localhost:8000 user@203.0.113.5
-```
-
-Auf der VM dafür `GatewayPorts yes` in `sshd_config` setzen und die Ports in der Firewall öffnen.
-Über `http://` geht der Login im Klartext; das öffentliche Demo-Passwort ist dafür gedacht, für
-dauerhaften Betrieb eine Domain mit TLS davorsetzen.
+**Absoluter API-Modus (optional, Alt-Verhalten):** Soll die API auf einem eigenen Ursprung
+laufen statt Same-Origin, setzt man beim Build `GEOQB_PUBLIC_API_URL` (wird als
+`NEXT_PUBLIC_API_URL` ins Dashboard gebacken); dann ruft der Browser die API direkt dort auf.
+Ohne diese Variable bleibt es bei Same-Origin.
 
 ## Starten
 

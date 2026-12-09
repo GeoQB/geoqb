@@ -16,6 +16,7 @@ export async function GET() {
     headers: { accept: 'text/html' },
     redirect: 'manual',
     cache: 'no-store',
+    signal: AbortSignal.timeout(10000),
   })
   const body = await upstream.arrayBuffer()
   return new NextResponse(body, {
