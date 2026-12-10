@@ -72,6 +72,16 @@ find_pcl() {
   return 1
 }
 
+# True if a PCL host connector is already running. PCL may keep one alive itself
+# (a launchd agent dev.pcl.host.<instance> that it installs on host-apply), in which
+# case the demo is already exposed and starting a second host-private just collides
+# on its local gateway port. Checked before any handoff.
+connector_running() {
+  command -v launchctl >/dev/null 2>&1 && launchctl list 2>/dev/null | grep -qi 'pcl\.host' && return 0
+  pgrep -f 'host-private' >/dev/null 2>&1 && return 0
+  return 1
+}
+
 remote_not_ready() {
   printf '\n\033[1;33mApp is running LOCALLY only - the remote PCL channel is NOT ready.\033[0m\n'
   printf '  reason : %s\n' "$1"
@@ -83,6 +93,14 @@ remote_not_ready() {
 
 start_pcl_host() {
   local bin
+  if connector_running; then
+    printf '\n\033[1;32mPCL host connector already running (managed) - not starting a second.\033[0m\n'
+    printf '  A host-private connector is already active (e.g. launchd agent dev.pcl.host.*),\n'
+    printf '  so the demo is already exposed through PCL; a second one would only collide.\n'
+    printf '  Inspect : launchctl list | grep pcl   ·   lsof -nP -iTCP -sTCP:ESTABLISHED | grep -i pcl\n'
+    printf '  App only: %s demo\n' "$0"
+    return 0
+  fi
   if ! bin="$(find_pcl)"; then
     remote_not_ready "PCL host connector ('pcl') is not installed"
     return 0
@@ -117,6 +135,7 @@ diagnose() {
   else
     warn "PCL binary not installed - remote channel not ready (local demo only)"
   fi
+  if connector_running; then ok "PCL host connector already running (managed) - link active"; else warn "no running host connector (start it / let PCL's launchd agent run)"; fi
 }
 
 case "${1:-up}" in
